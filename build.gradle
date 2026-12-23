@@ -539,6 +539,17 @@ android {
     }
   }
 
+  // A fork's own release build, signed with its own key: -PforkRelease gives it its own
+  // applicationId and name, because Android refuses to install it over the upstream app (same id,
+  // other signature). Opt-in, so the release type above, which upstream and F-Droid ship, is
+  // untouched.
+  if (project.hasProperty('forkRelease')) {
+    buildTypes.release {
+      applicationIdSuffix '.fork'
+      resValue "string", "app_name", "CleverKeys (Fork)"
+    }
+  }
+
   // Same JaCoCo as gradle/coverage.gradle, so the JVM and instrumented execution data merge
   // into one report without format or class-id differences.
   testCoverage { jacocoVersion = '0.8.12' }
