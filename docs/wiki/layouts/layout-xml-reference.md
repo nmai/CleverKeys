@@ -64,7 +64,7 @@ Your Appearance settings are never changed by a layout.
 | `embedded_number_row` | `true` / `false` (default) | The layout has its own number row; none is added. |
 | `locale_extra_keys` | `true` (default) / `false` | Add the language's extra keys. |
 | `numpad_height` | `true` / `false` (default) | Opt in to **Scale numpad height**. |
-| `symbols` | built-in pane name (`symbols_samsung_1`) | The pane a `switch_symbols` key opens instead of CleverKeys' number pane (QWERTY (Samsung-style)'s two pages; each page names the next). Without it `switch_symbols` opens the number pane. |
+| `symbols` | built-in pane name (`symbols_samsung_1`) | The pane a `switch_symbols` key opens instead of CleverKeys' number pane (QWERTY (Samsung-style)'s two pages, and QWERTY (Gboard-style)'s `symbols_gboard_1` / `symbols_gboard_2`; each page names the next). Without it `switch_symbols` opens the number pane. |
 | `width` | number | Total width in key units (default: the widest row). |
 | `language` | language code (`de`, `fa`, `pt_br`) | Default language binding. |
 | `theme` | theme ID (`rosepine`, `look_gboard`, `custom_…`) | Default theme binding (beats `<theme>`). |

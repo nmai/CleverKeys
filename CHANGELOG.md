@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Gboard-style symbol pages.** On QWERTY (Gboard-style), ?123 opens Gboard's two symbol pages
+  (`=\<` turns to the second, ABC returns to the letters) with every symbol where Gboard has it,
+  and the keyboard keeps its height. CleverKeys' own number pane is the 0-9 key there, or a swipe
+  right on ?123.
+
 ### Planned for v2.1
 
 - 50,000-word dictionaries for the languages that ship fewer (most bundled and downloadable

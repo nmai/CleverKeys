@@ -54,8 +54,10 @@ on the comma); and the space bar still moves the cursor when you slide along it.
 
 What they cannot copy:
 
-- **Symbol pages.** 123 / ?123 / !#1 opens CleverKeys' own number pane, not the other
-  keyboard's symbol pages.
+- **Symbol pages on iOS-style and SwiftKey-style.** 123 opens CleverKeys' own number pane, not
+  the other keyboard's symbol pages. Gboard-style (?123, then `=\<`) and Samsung-style (!#1, then
+  1/2) do have their keyboard's two pages; ABC returns to the letters, and the number pane is a
+  right swipe on ?123 or !#1 (on Gboard-style's pages also the 0-9 key, where Gboard has 1234).
 - **Press-and-hold menus.** Hints are swipe corners here: swipe toward the hint or, with
   the subkey popover on, hold the key. iOS-style accents come from your language's extra
   keys.

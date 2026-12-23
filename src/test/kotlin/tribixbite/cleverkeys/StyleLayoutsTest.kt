@@ -74,6 +74,10 @@ class StyleLayoutsTest {
         /** Samsung-style's two symbol pages (unnamed layouts: not in the picker). */
         const val SAMSUNG_SYMBOLS_1 = "symbols_samsung_1"
         const val SAMSUNG_SYMBOLS_2 = "symbols_samsung_2"
+
+        /** Gboard-style's two symbol pages (unnamed layouts: not in the picker). */
+        const val GBOARD_SYMBOLS_1 = "symbols_gboard_1"
+        const val GBOARD_SYMBOLS_2 = "symbols_gboard_2"
     }
 
     @Before
@@ -224,7 +228,7 @@ class StyleLayoutsTest {
             // Gboard: ?123 | , | emoji | space | . | enter (the real Gboard on the Pixel,
             // 2026-10-27: a dedicated emoji key between comma and space)
             GBOARD to listOf(
-                numeric("?123", 1.5f), Slot(key(","), 1f), Slot(key("switch_emoji"), 1f),
+                Slot(key("?123:switch_symbols"), 1.5f), Slot(key(","), 1f), Slot(key("switch_emoji"), 1f),
                 Slot(key("space"), 4f), Slot(key("."), 1f), Slot(key("enter"), 1.5f),
             ),
             // SwiftKey: 123 | emoji | , | space | . | enter
@@ -253,18 +257,22 @@ class StyleLayoutsTest {
 
     @Test
     fun theRelabelledNumbersKeyStillSwitchesToTheNumberPane() {
-        for ((id, label) in mapOf(IOS to "123", GBOARD to "?123", SWIFTKEY to "123")) {
+        for ((id, label) in mapOf(IOS to "123", SWIFTKEY to "123")) {
             val kv = parse(id).rows.last().keys.first().getKeyValue(0)!!
             assertThat(kv.getKind()).isEqualTo(KeyValue.Kind.Event)
             assertThat(kv.getEvent()).isEqualTo(KeyValue.Event.SWITCH_NUMERIC)
             assertWithMessage("$id numbers-key label").that(kv.getString()).isEqualTo(label)
         }
-        // Samsung's !#1 opens its own two symbol pages; CleverKeys' number pane stays a corner.
-        val bang = parse(SAMSUNG).rows.last().keys.first()
-        assertThat(bang.getKeyValue(0)!!.getEvent()).isEqualTo(KeyValue.Event.SWITCH_SYMBOLS)
-        assertThat(bang.getKeyValue(0)!!.getString()).isEqualTo("!#1")
-        assertThat(bang.keys.filterNotNull().any { it.getKind() == KeyValue.Kind.Event && it.getEvent() == KeyValue.Event.SWITCH_NUMERIC })
-            .isTrue()
+        // Samsung's !#1 and Gboard's ?123 open their own two symbol pages; CleverKeys' number
+        // pane stays a corner.
+        for ((id, label) in mapOf(SAMSUNG to "!#1", GBOARD to "?123")) {
+            val numbers = parse(id).rows.last().keys.first()
+            assertThat(numbers.getKeyValue(0)!!.getEvent()).isEqualTo(KeyValue.Event.SWITCH_SYMBOLS)
+            assertWithMessage("$id numbers-key label").that(numbers.getKeyValue(0)!!.getString()).isEqualTo(label)
+            assertWithMessage("$id number pane corner")
+                .that(numbers.keys.filterNotNull().any { it.getKind() == KeyValue.Kind.Event && it.getEvent() == KeyValue.Event.SWITCH_NUMERIC })
+                .isTrue()
+        }
     }
 
     @Test
@@ -489,8 +497,52 @@ class StyleLayoutsTest {
     }
 
     @Test
-    fun samsungSymbolPagesUseRealKeysOnceEach() {
-        for (id in listOf(SAMSUNG_SYMBOLS_1, SAMSUNG_SYMBOLS_2)) {
+    fun gboardStyleOpensGboardsTwoSymbolPages() {
+        // A user's Gboard screenshots, dark, 1080 px (2026-12-23): ?123 opens page 1, =\< turns to
+        // page 2, ?123 there turns back, ABC returns to the letters. Gboard's "1234" key opens
+        // its number pad; here that key opens CleverKeys' number pane, labelled "0-9" because
+        // four digits do not fit a one-unit key at the look's label size.
+        val letters = parse(GBOARD)
+        assertWithMessage("?123 opens page 1").that(letters.symbols_pane).isEqualTo(GBOARD_SYMBOLS_1)
+        val p1 = parse(GBOARD_SYMBOLS_1)
+        val p2 = parse(GBOARD_SYMBOLS_2)
+        assertWithMessage("=\\< turns to page 2").that(p1.symbols_pane).isEqualTo(GBOARD_SYMBOLS_2)
+        assertWithMessage("?123 turns back to page 1").that(p2.symbols_pane).isEqualTo(GBOARD_SYMBOLS_1)
+
+        fun labels(kw: KeyboardData, row: Int) = centres(kw, row).map { it.getString() }
+        assertThat(labels(p1, 0)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "0").inOrder()
+        assertThat(labels(p1, 1)).containsExactly("@", "#", "$", "_", "&", "-", "+", "(", ")", "/").inOrder()
+        assertThat(labels(p1, 2).dropLast(1)).containsExactly("=\\<", "*", "\"", "'", ":", ";", "!", "?").inOrder()
+        assertThat(labels(p2, 0)).containsExactly("~", "`", "|", "•", "√", "π", "÷", "×", "§", "∆").inOrder()
+        assertThat(labels(p2, 1)).containsExactly("£", "¢", "€", "¥", "^", "°", "=", "{", "}", "\\").inOrder()
+        assertThat(labels(p2, 2).dropLast(1)).containsExactly("?123", "%", "©", "®", "™", "✓", "[", "]").inOrder()
+
+        for ((page, sides) in listOf(p1 to ("," to "."), p2 to ("<" to ">"))) {
+            assertThat(page.bottom_row).isFalse()
+            // Key for key on the letter pane's grid: the same number of rows and row heights (the
+            // keyboard keeps its height when a page opens) and the same widths, so the page
+            // key sits on Shift, ABC on ?123, and Delete, the space bar and Enter do not move.
+            assertThat(page.rows.map { it.height }).isEqualTo(letters.rows.map { it.height })
+            assertThat(page.keysHeight).isEqualTo(letters.keysHeight)
+            assertThat(page.keysWidth).isEqualTo(letters.keysWidth)
+            for (row in listOf(0, 2, 3)) {
+                assertWithMessage("row $row widths").that(page.rows[row].keys.map { it.width to it.shift })
+                    .isEqualTo(letters.rows[row].keys.map { it.width to it.shift })
+            }
+            // The second symbol row has ten keys, not the letters' nine indented ones.
+            assertThat(page.rows[1].keys.map { it.width to it.shift }).isEqualTo(page.rows[0].keys.map { it.width to it.shift })
+
+            assertThat(page.rows[2].keys.first().getKeyValue(0)!!.getEvent()).isEqualTo(KeyValue.Event.SWITCH_SYMBOLS)
+            assertThat(page.rows[2].keys.last().getKeyValue(0)).isEqualTo(key("backspace"))
+            assertThat(centres(page, 3)).containsExactly(
+                key("switch_text"), key(sides.first), key("0-9:switch_numeric"), key("space"), key(sides.second), key("enter"),
+            ).inOrder()
+        }
+    }
+
+    @Test
+    fun symbolPagesUseRealKeysOnceEach() {
+        for (id in listOf(SAMSUNG_SYMBOLS_1, SAMSUNG_SYMBOLS_2, GBOARD_SYMBOLS_1, GBOARD_SYMBOLS_2)) {
             val kw = parse(id)
             val all = kw.rows.flatMap { row -> row.keys.flatMap { it.keys.filterNotNull() } }
             // One UI's page 1 has a comma in its third row AND on the bottom row (2.jpg): the one

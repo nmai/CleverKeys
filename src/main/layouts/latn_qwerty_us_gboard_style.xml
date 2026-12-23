@@ -18,8 +18,9 @@ What is mimicked:
   (reference screenshot 2026-10-27, build/oct27-looks/, Gboard 16 beta).
 
 How the Gboard features map onto CleverKeys keys:
-- ?123 is `switch_numeric` with a "?123" label. It opens CleverKeys' own number pane; the
-  Gboard ?123 / =\< symbol panes cannot be expressed by a layout file.
+- ?123 is `switch_symbols` with a "?123" label: it opens Gboard's two symbol pages
+  (symbols_gboard_1.xml, symbols_gboard_2.xml). CleverKeys' own number pane stays a right swipe
+  on ?123 (`switch_numeric`) and is the pages' "0-9" key.
 - Emoji key: settings, clipboard, GIF and the keyboard picker (Gboard's language key) sit
   on its corners.
 - Period: Gboard's hold-period punctuation popup becomes ? ! ' - : on its corners.
@@ -33,7 +34,7 @@ Look: theme="look_gboard" binds the matching keyboard look (colours, key shapes,
 and dark follow the system; theme/KeyboardLooks.kt), so switching to this layout switches
 the whole appearance. Layout Manager's Theme chip can override it ("Follow global theme").
 -->
-<keyboard name="QWERTY (Gboard-style)" theme="look_gboard" script="latin" bottom_row="false">
+<keyboard name="QWERTY (Gboard-style)" theme="look_gboard" script="latin" bottom_row="false" symbols="symbols_gboard_1">
   <row>
     <key c="q" ne="1"/>
     <key c="w" ne="2"/>
@@ -69,7 +70,7 @@ the whole appearance. Layout Manager's Theme chip can override it ("Follow globa
     <key width="1.5" c="backspace" nw="delete_last_word" ne="delete" sw="loc esc" se="loc menu" n="loc page_up" s="loc page_down"/>
   </row>
   <row height="0.95">
-    <key width="1.5" c="?123:switch_numeric" nw="ctrl" ne="fn" sw="loc switch_greekmath" se="loc meta" n="loc alt" s="loc compose"/>
+    <key width="1.5" c="?123:switch_symbols" nw="ctrl" ne="fn" e="switch_numeric" sw="loc switch_greekmath" se="loc meta" n="loc alt" s="loc compose"/>
     <key c=","/>
     <key c="switch_emoji" nw="loc change_method" ne="config" sw="loc switch_clipboard" se="switch_gif" s="switch_back_clipboard"/>
     <key width="4" c="space" n="loc switch_forward" s="loc switch_backward" w="cursor_left" e="cursor_right"/>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gboard-style symbol page 2: what "=\<" opens on page 1 (a user's Gboard screenshots, portrait,
+2026-12-23). Unnamed, so it is not in the layout picker; "?123" turns back to page 1, ABC returns
+to the letters. As in Gboard, the comma and period keys are < and > here. Layout only; not
+affiliated with Google. -->
+<keyboard bottom_row="false" symbols="symbols_gboard_1">
+  <row>
+    <key c="~"/><key c="`"/><key c="|"/><key c="•"/><key c="√"/><key c="π"/><key c="÷"/><key c="×"/><key c="§"/><key c="∆"/>
+  </row>
+  <row>
+    <key c="£"/><key c="¢"/><key c="€"/><key c="¥"/><key c="^"/><key c="°"/><key c="="/><key c="{"/><key c="}"/><key c="\\"/>
+  </row>
+  <row>
+    <key width="1.5" c="?123:switch_symbols"/>
+    <key c="%"/><key c="©"/><key c="®"/><key c="™"/><key c="✓"/><key c="["/><key c="]"/>
+    <key width="1.5" c="backspace" nw="delete_last_word" ne="delete"/>
+  </row>
+  <row height="0.95">
+    <key width="1.5" c="switch_text"/>
+    <key c="&lt;"/>
+    <key c="0-9:switch_numeric"/>
+    <key width="4" c="space" n="loc switch_forward" s="loc switch_backward" w="cursor_left" e="cursor_right"/>
+    <key c="&gt;"/>
+    <key width="1.5" c="enter" ne="action"/>
+  </row>
+</keyboard>

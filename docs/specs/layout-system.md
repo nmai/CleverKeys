@@ -530,7 +530,10 @@ keeps it through the release resource shrinker — it is reached only by `getIde
 SCREEN (`LayoutManager.loadSymbols`), so a page names the next page; `LayoutModifier.modify_symbols`
 maps it like the number pane without the numpad's digit inversion; with no pane (or one that does
 not resolve) it opens CleverKeys' number pane. Like the number pane it is not a special layout:
-ABC (`switch_text`) returns to the letters. QWERTY (Samsung-style) uses it for One UI's two pages.
+ABC (`switch_text`) returns to the letters. QWERTY (Samsung-style) uses it for One UI's two pages,
+and QWERTY (Gboard-style) for Gboard's (`symbols_gboard_1` / `_2`, 2026-12-23: ?123, then `=\<`;
+four rows on the letter pane's grid, so the keyboard keeps its height; the key where Gboard has
+"1234" is `0-9:switch_numeric`, CleverKeys' number pane).
 Tests: `StyleLayoutsTest` (pages, drift: every `symbols` names an existing `symbols_*` file),
 `theme/SpaceLanguageLabelTest`, `theme/KeyboardLooksTest`.
 
