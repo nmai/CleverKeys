@@ -70,7 +70,9 @@ object KeyboardGeometry {
      *  - left-of-row slop: if `tx < marginLeft` and the row has an 'a' key,
      *    return 'a' (extends 'a''s zone to the left margin).
      *  - gap slop: if `tx < xRight` for a key, return that key (the gap before a
-     *    key belongs to it).
+     *    key belongs to it). The gap of a split keyboard ([WIDE_GAP_KEYS] or more, 2026-12-23) is
+     *    shared instead: its near half belongs to the key on its left, so a tap just past `t`
+     *    does not type `y` from the other half of the keyboard.
      *  - right slop: if past the last key's right edge, return the last key.
      *  - top slop: the `margin_top` band above the first row (`0 <= ty < marginTop`) belongs to
      *    the first row (2026-12-20).
@@ -116,10 +118,13 @@ object KeyboardGeometry {
             return null
         }
 
-        for (key in row.keys) {
+        for ((index, key) in row.keys.withIndex()) {
             val xLeft = x + key.shift * params.keyWidth
             val xRight = xLeft + key.width * params.keyWidth
 
+            if (tx < zoneLeft(index, key, x, xLeft)) {
+                return row.keys[index - 1]
+            }
             // GAP FIX: If touch is in the gap before this key (xLeft),
             // consider it part of this key for swiping purposes.
             if (tx < xRight) {
@@ -136,6 +141,16 @@ object KeyboardGeometry {
 
         return null
     }
+
+    /** The gap between two keys, in key units, from which it is a split keyboard's gap. */
+    private const val WIDE_GAP_KEYS = 1f
+
+    /**
+     * Where the touch zone of the [index]th key of a row starts: at [gapLeft], the right edge of
+     * the key before it, so that the gap is its own; or, for a split keyboard's gap, at the middle.
+     */
+    private fun zoneLeft(index: Int, key: KeyboardData.Key, gapLeft: Float, keyLeft: Float): Float =
+        if (index > 0 && key.shift >= WIDE_GAP_KEYS) (gapLeft + keyLeft) / 2f else gapLeft
 
     /**
      * Verbatim transplant of `Keyboard2View.getRowAtPosition`. The a/l special
@@ -277,8 +292,10 @@ object KeyboardGeometry {
                 val physicalRight = physicalLeft + key.width * params.keyWidth
                 val kv = key.keys[0]
                 if (kv != null) {
-                    val left = if (extendLeftToEdge && isCharacterKey(key, 'a')) 0f else x
-                    val right = if (index == row.keys.lastIndex) hostWidth else physicalRight
+                    val left = if (extendLeftToEdge && isCharacterKey(key, 'a')) 0f else zoneLeft(index, key, x, physicalLeft)
+                    val next = row.keys.getOrNull(index + 1)
+                    val right = if (next == null) hostWidth
+                    else zoneLeft(index + 1, next, physicalRight, physicalRight + next.shift * params.keyWidth)
                     val boundedLeft = left.coerceIn(0f, hostWidth)
                     val boundedRight = right.coerceIn(0f, hostWidth)
                     if (boundedRight > boundedLeft && yBottom > rowTop) {

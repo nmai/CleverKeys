@@ -15,6 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`=\<` turns to the second, ABC returns to the letters) with every symbol where Gboard has it,
   and the keyboard keeps its height. CleverKeys' own number pane is the 0-9 key there, or a swipe
   right on ?123.
+- **A split keyboard for folding phones.** QWERTY (Gboard-style, split) puts the letters, both
+  symbol pages and a number pad in two halves with a gap between them, as Gboard does on an open
+  folding phone, with G and V on both halves. It splits only on a large screen: closed, the same
+  layout is the ordinary QWERTY (Gboard-style), so you add it once and never switch. A tap in the
+  gap goes to the nearer half, and swipe typing works across it.
+
+### Fixed
+
+- A layout's `width` attribute (a keyboard wider than its rows, for a margin on the right) was
+  ignored on the keyboard.
 
 ### Planned for v2.1
 

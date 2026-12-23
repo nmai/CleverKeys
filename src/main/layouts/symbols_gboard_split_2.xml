@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gboard-style split symbol page 2: symbols_gboard_2.xml in two halves, as Gboard shows it on an
+unfolded phone (a user's screenshots, 2026-12-23). Unnamed, so it is not in the layout picker;
+"?123" turns back to page 1, "0-9" opens the split number pad, ABC returns to the letters. Layout
+only; not affiliated with Google. -->
+<keyboard bottom_row="false" width="13.425" symbols="symbols_gboard_split_1" numbers="symbols_gboard_split_numbers">
+  <row>
+    <key shift="0.4" c="~"/><key c="`"/><key c="|"/><key c="•"/><key c="√"/>
+    <key shift="2.625" c="π"/><key c="÷"/><key c="×"/><key c="§"/><key c="∆"/>
+  </row>
+  <row>
+    <key shift="0.4" c="£"/><key c="¢"/><key c="€"/><key c="¥"/><key c="^"/>
+    <key shift="2.625" c="°"/><key c="="/><key c="{"/><key c="}"/><key c="\\"/>
+  </row>
+  <row>
+    <key shift="0.4" width="1.25" c="?123:switch_symbols"/>
+    <key width="1.25" c="%"/><key width="1.25" c="©"/><key width="1.25" c="®"/>
+    <key shift="2.625" width="0.9375" c="™"/><key width="0.9375" c="✓"/><key width="0.9375" c="["/><key width="0.9375" c="]"/>
+    <key width="1.25" c="backspace" nw="delete_last_word" ne="delete"/>
+  </row>
+  <row height="0.95">
+    <key shift="0.4" width="1.25" c="switch_text"/>
+    <key width="1.25" c="&lt;"/>
+    <key width="1.25" c="0-9:switch_numeric"/>
+    <key width="6.6875" c="space" n="loc switch_forward" s="loc switch_backward" w="cursor_left" e="cursor_right"/>
+    <key width="0.9375" c="&gt;"/>
+    <key width="1.25" c="enter" ne="action"/>
+  </row>
+</keyboard>

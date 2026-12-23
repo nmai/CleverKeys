@@ -1550,6 +1550,10 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.swipe.ContinuousSwipeTransitReplayTest',
     // 2026-12-20: the cross-keyboard bench pilot's CleverKeys swipes replayed on the JVM.
     'tribixbite.cleverkeys.swipe.KbBenchPilotReplayTest',
+    // 2026-12-23: the split keyboard's gap and second G/V in the CTC mapping, and recorded swipes
+    // moved onto the split layout.
+    'tribixbite.cleverkeys.swipe.SplitGapTest',
+    'tribixbite.cleverkeys.swipe.SplitLayoutSwipeReplayTest',
     // Wave U2 custom-word calibration replay: measures + pins the merge-time mapping of
     // stored custom frequencies onto the base lexicon's byte scale (the "custom words are
     // harder to swipe than they should be" fix). Skips only when the ORT natives are absent.

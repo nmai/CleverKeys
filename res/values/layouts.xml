@@ -70,6 +70,7 @@
     <item>latn_qwerty_sr</item>
     <item>latn_qwerty_tly</item>
     <item>latn_qwerty_tr</item>
+    <item>latn_qwerty_us_gboard_split</item>
     <item>latn_qwerty_us_gboard_style</item>
     <item>latn_qwerty_us_ios_style</item>
     <item>latn_qwerty_us_julow</item>
@@ -162,6 +163,7 @@
     <item>QWERTY (Srpski, latinica)</item>
     <item>QWERTY (Talysh New Latin)</item>
     <item>QWERTY (Türkçe)</item>
+    <item>QWERTY (Gboard-style, split)</item>
     <item>QWERTY (Gboard-style)</item>
     <item>QWERTY (iOS-style)</item>
     <item>Julow QWERTY (US)</item>
@@ -254,6 +256,7 @@
     <item>@raw/latn_qwerty_sr</item>
     <item>@raw/latn_qwerty_tly</item>
     <item>@raw/latn_qwerty_tr</item>
+    <item>@raw/latn_qwerty_us_gboard_split</item>
     <item>@raw/latn_qwerty_us_gboard_style</item>
     <item>@raw/latn_qwerty_us_ios_style</item>
     <item>@raw/latn_qwerty_us_julow</item>

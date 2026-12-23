@@ -61,6 +61,10 @@ An index past the end of the list resolves to layout 0 (`current_layout_unmodifi
 are persisted (`current_layout_landscape`, `current_layout_portrait`), so rotating can
 change the selected layout.
 
+A layout with a `narrow` attribute (QWERTY (Gboard-style, split)) also changes form within its one
+entry: `LayoutsPreference.loadLayoutsWithBindings` loads the layout it names while
+`smallestScreenWidthDp` is under the same threshold.
+
 ## Language Change on Switch
 
 `set_current_layout` resolves the active languages immediately and re-publishes the config

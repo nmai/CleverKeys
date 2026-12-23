@@ -16,6 +16,7 @@ object PredefinedLayoutThemes {
     val DECLARED: Map<String, String> = mapOf(
         "latn_qwerty_us_ios_style" to KeyboardLooks.IOS,
         "latn_qwerty_us_gboard_style" to KeyboardLooks.GBOARD,
+        "latn_qwerty_us_gboard_split" to KeyboardLooks.GBOARD,
         "latn_qwerty_us_swiftkey_style" to KeyboardLooks.SWIFTKEY,
         "latn_qwerty_us_samsung_style" to KeyboardLooks.SAMSUNG,
     )

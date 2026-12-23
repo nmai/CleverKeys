@@ -1,10 +1,14 @@
 package tribixbite.cleverkeys
 
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.util.Log
 import android.util.Xml
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.io.File
@@ -13,7 +17,9 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.kxml2.io.KXmlParser
+import org.objenesis.ObjenesisStd
 import org.w3c.dom.Element
+import tribixbite.cleverkeys.prefs.LayoutsPreference
 
 /**
  * Pins the four "-style" predefined layouts — `QWERTY (iOS-style)`, `QWERTY (Gboard-style)`,
@@ -78,6 +84,12 @@ class StyleLayoutsTest {
         /** Gboard-style's two symbol pages (unnamed layouts: not in the picker). */
         const val GBOARD_SYMBOLS_1 = "symbols_gboard_1"
         const val GBOARD_SYMBOLS_2 = "symbols_gboard_2"
+
+        /** QWERTY (Gboard-style, split) and its panes, for a folding phone's inner screen. */
+        const val SPLIT = "latn_qwerty_us_gboard_split"
+        const val SPLIT_SYMBOLS_1 = "symbols_gboard_split_1"
+        const val SPLIT_SYMBOLS_2 = "symbols_gboard_split_2"
+        const val SPLIT_NUMBERS = "symbols_gboard_split_numbers"
     }
 
     @Before
@@ -403,7 +415,8 @@ class StyleLayoutsTest {
             f.name.removeSuffix(".xml") to LayoutThemeBinding.declaredThemeOfXml(f.readText())
         }.filterValues { it != null }
         assertThat(declared).containsExactlyEntriesIn(PredefinedLayoutThemes.DECLARED)
-        assertThat(PredefinedLayoutThemes.DECLARED).containsExactlyEntriesIn(LOOKS)
+        assertThat(PredefinedLayoutThemes.DECLARED)
+            .containsExactlyEntriesIn(LOOKS + (SPLIT to tribixbite.cleverkeys.theme.KeyboardLooks.GBOARD))
     }
 
     @Test
@@ -542,7 +555,11 @@ class StyleLayoutsTest {
 
     @Test
     fun symbolPagesUseRealKeysOnceEach() {
-        for (id in listOf(SAMSUNG_SYMBOLS_1, SAMSUNG_SYMBOLS_2, GBOARD_SYMBOLS_1, GBOARD_SYMBOLS_2)) {
+        val pages = listOf(
+            SAMSUNG_SYMBOLS_1, SAMSUNG_SYMBOLS_2, GBOARD_SYMBOLS_1, GBOARD_SYMBOLS_2,
+            SPLIT_SYMBOLS_1, SPLIT_SYMBOLS_2, SPLIT_NUMBERS,
+        )
+        for (id in pages) {
             val kw = parse(id)
             val all = kw.rows.flatMap { row -> row.keys.flatMap { it.keys.filterNotNull() } }
             // One UI's page 1 has a comma in its third row AND on the bottom row (2.jpg): the one
@@ -556,15 +573,138 @@ class StyleLayoutsTest {
             assertWithMessage("$id unresolved names").that(unresolved).isEmpty()
             assertWithMessage("$id is not in the layout picker").that(stringArray("pref_layout_values")).doesNotContain(id)
         }
-        // Drift: every `symbols` pane a layout names exists and is a `symbols_*` file, which the
-        // release resource shrinker keeps (res/raw/keep_symbol_panes.xml) although only
-        // Resources.getIdentifier reaches it.
+        // Drift: every `symbols` or `numbers` pane a layout names exists and is a `symbols_*` file,
+        // which the release resource shrinker keeps (res/raw/keep_symbol_panes.xml) although only
+        // Resources.getIdentifier reaches it. A `narrow` layout is looked up in the picker arrays.
         for (f in LAYOUT_DIR.listFiles()!!.filter { it.name.endsWith(".xml") }) {
-            val pane = KeyboardData.load_string_exn(f.readText()).symbols_pane ?: continue
-            assertWithMessage("${f.name} symbols=$pane").that(pane).startsWith("symbols_")
-            assertWithMessage("${f.name} symbols=$pane exists").that(File(LAYOUT_DIR, "$pane.xml").exists()).isTrue()
+            val kw = KeyboardData.load_string_exn(f.readText())
+            for (pane in listOfNotNull(kw.symbols_pane, kw.numbers_pane)) {
+                assertWithMessage("${f.name} pane $pane").that(pane).startsWith("symbols_")
+                assertWithMessage("${f.name} pane $pane exists").that(file(pane).exists()).isTrue()
+            }
+            kw.narrow_layout?.let {
+                assertWithMessage("${f.name} narrow=$it").that(stringArray("pref_layout_values")).contains(it)
+            }
         }
         assertThat(File("res/raw/keep_symbol_panes.xml").readText()).contains("@raw/symbols_*")
+    }
+
+    // ── Gboard-style, split (a user's unfolded-phone screenshots, 2026-12-23) ───────────
+
+    /** The left and right edge of every key of a row, in key units. */
+    private fun edges(row: KeyboardData.Row): List<Pair<Float, Float>> {
+        var x = 0f
+        return row.keys.map { k ->
+            val left = x + k.shift
+            x = left + k.width
+            left to x
+        }
+    }
+
+    @Test
+    fun splitPanesHaveTheUnsplitOnesKeysPlusASecondGAndV() {
+        for ((split, whole) in listOf(SPLIT to GBOARD, SPLIT_SYMBOLS_1 to GBOARD_SYMBOLS_1, SPLIT_SYMBOLS_2 to GBOARD_SYMBOLS_2)) {
+            val a = parse(split)
+            val b = parse(whole)
+            assertThat(a.rows.map { it.height }).isEqualTo(b.rows.map { it.height })
+            assertThat(a.keysHeight).isEqualTo(b.keysHeight)
+            for ((i, row) in a.rows.withIndex()) {
+                val repeated = row.keys.map { it.getKeyValue(0) }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+                val expected = if (split == SPLIT) listOf(null, key("g"), key("v"), null)[i] else null
+                assertWithMessage("$split row $i keys on both halves").that(repeated).containsExactlyElementsIn(listOfNotNull(expected))
+                // Values and corners alike, so the two layouts cannot drift apart.
+                val once = row.keys.filterIndexed { k, key -> k == 0 || key.getKeyValue(0) != row.keys[k - 1].getKeyValue(0) }
+                assertWithMessage("$split row $i").that(once.map { it.keys }).isEqualTo(b.rows[i].keys.map { it.keys })
+            }
+        }
+    }
+
+    @Test
+    fun splitPanesShareTheirHalvesGapAndMargins() {
+        for (id in listOf(SPLIT, SPLIT_SYMBOLS_1, SPLIT_SYMBOLS_2, SPLIT_NUMBERS)) {
+            val kw = parse(id)
+            assertWithMessage("$id width, right margin included").that(kw.keysWidth).isEqualTo(13.425f)
+            // Every layout is rewritten once before it is drawn; the margin must survive that.
+            assertWithMessage("$id width after a modification").that(kw.mapKeys { it }.keysWidth).isEqualTo(13.425f)
+            assertThat(kw.rows).hasSize(4)
+            for ((i, row) in kw.rows.withIndex()) {
+                val e = edges(row)
+                // The letters' second row is indented on both sides.
+                val indent = if (id == SPLIT && i == 1) 0.3125f else 0f
+                assertWithMessage("$id row $i left").that(e.first().first).isWithin(1e-4f).of(0.4f + indent)
+                assertWithMessage("$id row $i right").that(e.last().second).isWithin(1e-4f).of(13.025f - indent)
+                val gaps = (1 until e.size).filter { row.keys[it].shift > 0f }.map { e[it - 1].second to e[it].first }
+                if (i == 3) {
+                    assertWithMessage("$id: the space bar joins the halves").that(gaps).isEmpty()
+                } else {
+                    val gap = gaps.single()
+                    assertWithMessage("$id row $i left half").that(gap.first).isWithin(1e-4f).of(5.4f)
+                    assertWithMessage("$id row $i right half").that(gap.second).isWithin(1e-4f).of(8.025f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun splitPanesOpenEachOtherAndTheNumberPadIsGboards() {
+        val letters = parse(SPLIT)
+        val p1 = parse(SPLIT_SYMBOLS_1)
+        val p2 = parse(SPLIT_SYMBOLS_2)
+        val pad = parse(SPLIT_NUMBERS)
+        assertThat(listOf(letters, p1, p2, pad).map { it.symbols_pane })
+            .containsExactly(SPLIT_SYMBOLS_1, SPLIT_SYMBOLS_2, SPLIT_SYMBOLS_1, SPLIT_SYMBOLS_1).inOrder()
+        assertThat(listOf(letters, p1, p2).map { it.numbers_pane }.toSet()).containsExactly(SPLIT_NUMBERS)
+        fun labels(row: Int) = centres(pad, row).map { it.getString() }
+        assertThat(labels(0)).containsExactly("-", "+", "*", "/", "1", "2", "3", "%").inOrder()
+        assertThat(labels(1)).containsExactly("(", ")", "{", "}", "4", "5", "6", "=").inOrder()
+        assertThat(labels(2).dropLast(1)).containsExactly("√", "π", "×", "÷", "7", "8", "9").inOrder()
+        assertThat(centres(pad, 2).last()).isEqualTo(key("backspace"))
+        assertThat(centres(pad, 3)).containsExactly(
+            key("switch_text"), key(","), key("!?#:switch_symbols"), key("space"), key("0"), key("."), key("enter"),
+        ).inOrder()
+        assertThat(pad.rows.map { it.height }).isEqualTo(letters.rows.map { it.height })
+    }
+
+    @Test
+    fun splitIsOnePickerEntryThatIsUnsplitOnASmallScreen() {
+        val kw = parse(SPLIT)
+        val i = stringArray("pref_layout_values").indexOf(SPLIT)
+        assertWithMessage("selectable (tools/gen_layouts.py)").that(i).isGreaterThan(0)
+        assertThat(kw.name).isEqualTo("QWERTY (Gboard-style, split)")
+        assertThat(stringArray("pref_layout_entries")[i]).isEqualTo(kw.name)
+        assertThat(stringArray("layout_ids")[i]).isEqualTo("@raw/$SPLIT")
+        assertThat(file(SPLIT).readText().replace(Regex("\\s+"), " ")).contains("not affiliated with or endorsed by")
+        assertThat(kw.script).isEqualTo("latin")
+        assertThat(kw.bottom_row).isFalse()
+
+        // An outer screen (or any phone) 360 and 411 dp wide; the unfolded inner screen of the
+        // screenshots, 752 dp.
+        for (dp in listOf(360, 411, 599)) assertThat(kw.narrowLayoutFor(dp)).isEqualTo(GBOARD)
+        for (dp in listOf(600, 752)) assertThat(kw.narrowLayoutFor(dp)).isNull()
+        assertWithMessage("the unsplit form is final").that(parse(GBOARD).narrow_layout).isNull()
+        assertThat(parse(GBOARD).narrowLayoutFor(360)).isNull()
+        // Which one is shown is the only difference: same theme, so folding does not restyle.
+        assertThat(kw.declared_theme).isEqualTo(parse(GBOARD).declared_theme)
+    }
+
+    @Test
+    fun theStoredSplitEntryLoadsAsTheLayoutForTheScreen() {
+        // One entry in the user's list; which of the two layouts it is follows the screen, so
+        // folding and unfolding (each refreshes Config) needs no switch and no second entry.
+        mockkObject(LayoutsPreference.Companion)
+        every { LayoutsPreference.layoutOfString(any(), any()) } answers { parse(secondArg()) }
+        val prefs = MockSharedPreferences()
+        val editor = prefs.edit()
+        LayoutsPreference.saveToPreferences(editor, listOf(LayoutsPreference.NamedLayout(SPLIT), LayoutsPreference.NamedLayout(SAMSUNG)))
+        editor.commit()
+        fun shownAt(dp: Int): List<String?> {
+            val configuration = ObjenesisStd().newInstance(Configuration::class.java).apply { smallestScreenWidthDp = dp }
+            val resources = mockk<Resources>(relaxed = true)
+            every { resources.configuration } returns configuration
+            return LayoutsPreference.loadLayoutsWithBindings(resources, prefs).layouts.map { it?.name }
+        }
+        assertThat(shownAt(752)).containsExactly(parse(SPLIT).name, NAMES[SAMSUNG]).inOrder()
+        assertThat(shownAt(360)).containsExactly(NAMES[GBOARD], NAMES[SAMSUNG]).inOrder()
     }
 
     /**

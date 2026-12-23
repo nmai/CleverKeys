@@ -534,7 +534,26 @@ ABC (`switch_text`) returns to the letters. QWERTY (Samsung-style) uses it for O
 and QWERTY (Gboard-style) for Gboard's (`symbols_gboard_1` / `_2`, 2026-12-23: ?123, then `=\<`;
 four rows on the letter pane's grid, so the keyboard keeps its height; the key where Gboard has
 "1234" is `0-9:switch_numeric`, CleverKeys' number pane).
-Tests: `StyleLayoutsTest` (pages, drift: every `symbols` names an existing `symbols_*` file),
+**Split keyboard for a folding phone's inner screen** (2026-12-23). `latn_qwerty_us_gboard_split`
+is the letter pane; `symbols_gboard_split_1` / `_2` are its symbol pages and
+`symbols_gboard_split_numbers` its number pad, all measured from a user's Gboard screenshots (two
+halves of 5 top-row keys, a 2.625-key gap, G and V on both halves). What the app does for it:
+- `<keyboard numbers="…">`: `switch_numeric` opens the pane named by the layout on screen
+  (`LayoutManager.loadNumbers`, handled like `symbols`), else CleverKeys' number pane.
+- `<keyboard narrow="latn_qwerty_us_gboard_style">`: `LayoutsPreference.loadLayoutsWithBindings`
+  loads that layout for the entry while `smallestScreenWidthDp` is under `WIDE_DEVICE_THRESHOLD`
+  (600). Config refreshes on every fold and configuration change, so one list entry is split when
+  the phone is open and whole when it is closed. The smallest width and not `wide_screen`: an
+  outer screen held sideways is wide too. A tablet counts as open.
+- `KeyboardGeometry`: a gap of one key or more between two keys belongs to the nearer one (every
+  other gap still belongs to the key on its right), in hit testing and in the TalkBack rects.
+- `KeyboardData`'s copy keeps a declared `width` wider than the rows: the right margin.
+- Swipe typing: `ctc-swipe-engine.md`, "Split boards". The geometric engine needs nothing (it
+  allows a letter on several keys).
+- Not adapted: CleverKeys' own number row and side number pad, when turned on, are not split.
+Tests: `StyleLayoutsTest` (pages, the split panes against the unsplit ones key by key, which form
+loads at which width, drift: every `symbols` / `numbers` names an existing `symbols_*` file),
+`KeyboardGeometryTest`, `swipe/SplitGapTest`, `swipe/SplitLayoutSwipeReplayTest`,
 `theme/SpaceLanguageLabelTest`, `theme/KeyboardLooksTest`.
 
 **Built-ins** (`theme/KeyboardLooks.kt`; values, sources and confidence in

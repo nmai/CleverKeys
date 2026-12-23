@@ -65,7 +65,9 @@ Your Appearance settings are never changed by a layout.
 | `locale_extra_keys` | `true` (default) / `false` | Add the language's extra keys. |
 | `numpad_height` | `true` / `false` (default) | Opt in to **Scale numpad height**. |
 | `symbols` | built-in pane name (`symbols_samsung_1`) | The pane a `switch_symbols` key opens instead of CleverKeys' number pane (QWERTY (Samsung-style)'s two pages, and QWERTY (Gboard-style)'s `symbols_gboard_1` / `symbols_gboard_2`; each page names the next). Without it `switch_symbols` opens the number pane. |
-| `width` | number | Total width in key units (default: the widest row). |
+| `numbers` | built-in pane name (`symbols_gboard_split_numbers`) | The number pad a `switch_numeric` key opens instead of CleverKeys' number pane; its digits keep the order the layout gives them. |
+| `narrow` | built-in layout name (`latn_qwerty_us_gboard_style`) | The layout shown instead of this one while the screen's smallest width is under 600 dp: the unsplit form of a layout made for a folding phone's inner screen. |
+| `width` | number | Total width in key units (default: the widest row). Wider than the rows, it leaves a margin on the right. |
 | `language` | language code (`de`, `fa`, `pt_br`) | Default language binding. |
 | `theme` | theme ID (`rosepine`, `look_gboard`, `custom_…`) | Default theme binding (beats `<theme>`). |
 | `key_horizontal_gap` | 0–5 | Horizontal key gap, in the Appearance slider's unit. |
@@ -185,7 +187,7 @@ Gaps here are relative so they fit any keyboard height; the `key_*` gaps on `<ke
 | `nw` `ne` `sw` `se` `w` `e` `n` `s` (or `key1`–`key8`) | key value | Swipe-direction values (`loc …` only when that key is enabled). |
 | `anticircle` | key value | Value of the anticlockwise circle gesture. |
 | `width` | number (default 1) | Key width in key units. |
-| `shift` | number | Empty space to the left of the key. |
+| `shift` | number | Empty space to the left of the key. A touch there counts as this key; from 1 key on, between two keys (a split keyboard's gap), the nearer key gets it. |
 | `indication` | text | Small text printed on the key. |
 | styling | see below | This key's own styling (beats its row's). |
 

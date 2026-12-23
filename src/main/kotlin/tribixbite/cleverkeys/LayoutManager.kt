@@ -224,12 +224,21 @@ class LayoutManager(
      * pane but without digit inversion; CleverKeys' number pane when it declares none or the name
      * does not resolve. Like the number pane it is not a "special layout": ABC returns to text.
      */
-    fun loadSymbols(shown: KeyboardData?): KeyboardData? {
-        val text = current_layout_unmodified()
-        val name = (shown ?: text).symbols_pane
+    fun loadSymbols(shown: KeyboardData?): KeyboardData? =
+        loadOwnPane((shown ?: current_layout_unmodified()).symbols_pane)
+
+    /**
+     * The number pad `switch_numeric` opens from [shown], the layout on screen: its own `numbers`
+     * pane, handled like [loadSymbols] (its digits keep the order the layout gives them), or
+     * CleverKeys' number pane.
+     */
+    fun loadNumbers(shown: KeyboardData?): KeyboardData? =
+        loadOwnPane((shown ?: current_layout_unmodified()).numbers_pane)
+
+    private fun loadOwnPane(name: String?): KeyboardData? {
         val id = if (name == null) 0 else context.resources.getIdentifier(name, "raw", context.packageName)
         val pane = if (id == 0) null else loadLayout(id)
-        return if (pane == null) loadNumpad(R.raw.numeric) else LayoutModifier.modify_symbols(pane, text)
+        return if (pane == null) loadNumpad(R.raw.numeric) else LayoutModifier.modify_symbols(pane, current_layout_unmodified())
     }
 
     /**

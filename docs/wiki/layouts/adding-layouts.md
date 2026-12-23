@@ -45,6 +45,16 @@ Add one from **Settings > Layout Manager > Add Layout**.
 | **QWERTY (SwiftKey-style)** | none | digits 1–0 up on the top row (symbols `% ^ ~ \| [ ] < > { }` up-right), `@ # & * - + = ( )` and `_ $ " ' : ; /` up below — not drawn | 123 (1) · emoji (1) · comma, mic above (1) · space (4.5) · period, `? !` (1) · enter (1.5) |
 | **QWERTY (Samsung-style)** | none | none | !#1 (1.5) · comma, emoji above (1) · space (5) · period (1) · enter (1.5) |
 
+**On a folding phone**, add **QWERTY (Gboard-style, split)** instead of QWERTY (Gboard-style).
+While the phone is open it is Gboard's split keyboard: two halves with a gap between them, G and V
+on both, and the symbol pages and number pad split the same way (the 0-9 key opens the number
+pad). While the phone is closed the same layout is the ordinary QWERTY (Gboard-style), so there is
+nothing to switch. It goes by the screen's smallest width: 600 dp or more is split, which includes
+tablets. To type on an unsplit keyboard with the phone open, use QWERTY (Gboard-style) there;
+CleverKeys remembers the layout you chose on a wide screen and on a narrow one separately.
+Short-swipe customizations are stored per key, so both forms share them. A copy made by changing a
+layout's own subkeys applies to the form it was made from only.
+
 All four keep the half-key indent of the second row and have all 26 letters as keys, so
 both swipe engines serve them as they serve standard QWERTY. Their own bottom row replaces
 CleverKeys' standard one, so the standard row's keys moved to corners: Ctrl and Fn on the

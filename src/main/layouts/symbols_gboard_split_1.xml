@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gboard-style split symbol page 1: symbols_gboard_1.xml in two halves, as Gboard shows it on an
+unfolded phone (a user's screenshots, 2026-12-23). Unnamed, so it is not in the layout picker;
+opened by `switch_symbols` from QWERTY (Gboard-style, split), from page 2 and from the split
+number pad. The halves, gap and margins are the split letter pane's. "0-9" opens the split number
+pad (`numbers`). Layout only; not affiliated with Google. -->
+<keyboard bottom_row="false" width="13.425" symbols="symbols_gboard_split_2" numbers="symbols_gboard_split_numbers">
+  <row>
+    <key shift="0.4" c="1"/><key c="2"/><key c="3"/><key c="4"/><key c="5"/>
+    <key shift="2.625" c="6"/><key c="7"/><key c="8"/><key c="9"/><key c="0"/>
+  </row>
+  <row>
+    <key shift="0.4" c="\@"/><key c="\#"/><key c="$"/><key c="_"/><key c="&amp;"/>
+    <key shift="2.625" c="-"/><key c="+"/><key c="("/><key c=")"/><key c="/"/>
+  </row>
+  <row>
+    <key shift="0.4" width="1.25" c="=\&lt;:switch_symbols"/>
+    <key width="1.25" c="*"/><key width="1.25" c="&quot;"/><key width="1.25" c="'"/>
+    <key shift="2.625" width="0.9375" c=":"/><key width="0.9375" c=";"/><key width="0.9375" c="!"/><key width="0.9375" c="\?"/>
+    <key width="1.25" c="backspace" nw="delete_last_word" ne="delete"/>
+  </row>
+  <row height="0.95">
+    <key shift="0.4" width="1.25" c="switch_text"/>
+    <key width="1.25" c=","/>
+    <key width="1.25" c="0-9:switch_numeric"/>
+    <key width="6.6875" c="space" n="loc switch_forward" s="loc switch_backward" w="cursor_left" e="cursor_right"/>
+    <key width="0.9375" c="."/>
+    <key width="1.25" c="enter" ne="action"/>
+  </row>
+</keyboard>

@@ -428,6 +428,8 @@ class CtcEngineAdapter(
          * multi-script adapter. Inert at the shipped default offset of 0.
          */
         val letterRowCount: Int,
+        /** A split board's gap, cut out of [layout]; every trace is closed the same way. */
+        val gap: SplitGap?,
     )
 
     private class LayoutMemo(
@@ -542,7 +544,7 @@ class CtcEngineAdapter(
         ) ?: return null
         return MappedLayout(
             built.layout, CtcFeaturizer.buildPaddedLayout(built.layout),
-            built.originX, built.originY, built.invW, built.invH, built.letterRowCount,
+            built.originX, built.originY, built.invW, built.invH, built.letterRowCount, built.gap,
         )
     }
 
@@ -1242,11 +1244,15 @@ class CtcEngineAdapter(
                         letterRowCount = mapped.letterRowCount,
                     )
 
-                    val px = DoubleArray(n) { ((rawX[it] - mapped.originX) * mapped.invW).toDouble() }
-                    val py = DoubleArray(n) {
-                        ((rawY[it] + yShift - mapped.originY) * mapped.invH).toDouble()
+                    // On a split board, the two halves side by side (SplitGap); any other board
+                    // decodes the raw trace.
+                    val trace = mapped.gap?.closeTrace(rawX, rawY, rawT) ?: SplitGap.Trace(rawX, rawY, rawT)
+                    val points = trace.x.size
+                    val px = DoubleArray(points) { ((trace.x[it] - mapped.originX) * mapped.invW).toDouble() }
+                    val py = DoubleArray(points) {
+                        ((trace.y[it] + yShift - mapped.originY) * mapped.invH).toDouble()
                     }
-                    val pt = DoubleArray(n) { rawT[it].toDouble() }
+                    val pt = DoubleArray(points) { trace.t[it].toDouble() }
                     val beamWidth = Config.globalConfig().ctc_beam_width.coerceIn(SettingsRanges.CTC_BEAM_WIDTH)
                     // Run the encoder ONCE, then decode each active language against its own
                     // trie/preset. Raw final scores use different frequency scales and are never

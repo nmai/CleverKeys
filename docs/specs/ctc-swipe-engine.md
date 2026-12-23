@@ -262,6 +262,14 @@ path, geometric always gets the smoothed path, the ML capture records both).
    here). The raw `PointF` trace is normalized under the SAME letter-box affine. Layouts
    missing any a–z letter build no `CtcLayout` → `supportsLayout` is false → the dispatcher
    hands the swipe to geometric before any CTC work starts.
+   **Split boards (2026-12-23, `swipe/SplitGap.kt`).** On `latn_qwerty_us_gboard_split` no key
+   of the letter rows reaches into a strip 2.6 keys wide. `CtcMappedLayoutBuilder` finds such a strip
+   (a key wide or more; no other shipped layout has one), cuts it out of the key centres, and the
+   adapter cuts it out of the trace: samples over the gap are dropped and the crossing's time
+   shrinks with its length, so the finger does not seem to rest at the seam. The second G and V
+   are alias slots of their own letters. Measured on 283 human swipes moved onto the split board
+   (`SplitLayoutSwipeReplayTest`), first choice right: 263 on the unsplit layout; split 236 with
+   neither change, 247 with the aliases only, 262 with the gap closed only, 263 with both.
    **Accented centre keys (2026-10-25, `swipe/CtcMappedLayoutBuilder.kt`).** A single-letter
    centre key outside the alphabet whose a–z projection is ONE letter (bépo `é`, QWERTZ
    `ü ö ä`, Swedish `å`, Spanish `ñ`, Swiss-French `è é à ê`) is an ALIAS slot after the 26:

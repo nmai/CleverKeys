@@ -471,11 +471,15 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
             val geometry = mutableListOf<Map<KeyGeometryField, Float>>()
             val embedded = mutableListOf<tribixbite.cleverkeys.theme.ThemeSpec?>()
             for (l in loadFromPreferences(KEY, prefs, DEFAULT, SERIALIZER) ?: DEFAULT) {
-                val data = when (l) {
+                val declared = when (l) {
                     is NamedLayout -> layoutOfString(res, l.name)
                     is CustomLayout -> l.parsed
                     else -> null
                 }
+                // A split layout on a small (outer) screen: its unsplit form, same list entry.
+                val data = if (declared?.narrow_layout == null) declared
+                else declared.narrowLayoutFor(res.configuration.smallestScreenWidthDp)
+                    ?.let { layoutOfString(res, it) } ?: declared
                 layouts.add(data)
                 languages.add(LayoutLanguageBinding.effective(l.language, data?.declared_language))
                 themes.add(LayoutThemeBinding.effective(l.theme, data?.declared_theme))

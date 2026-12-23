@@ -164,6 +164,24 @@ class KeyboardGeometryTest {
     }
 
     @Test
+    fun aSplitKeyboardsGapIsSharedByTheKeysBesideIt() {
+        // t [2.6-key gap] y: a tap just past `t` must not type `y` from the other half.
+        val t = charKey('t'); val y = charKey('y', shift = 2.6f)
+        val split = listOf(row(charKey('r'), t, y))
+        val p = params(keyWidth = 100f, marginLeft = 50f) // t: 150..250, y: 510..610, middle 380
+        for ((x, key) in listOf(249f to t, 251f to t, 379f to t, 381f to y, 509f to y, 511f to y)) {
+            assertWithMessage("x=$x").that(KeyboardGeometry.keyAt(split, p, x, 60f)).isSameInstanceAs(key)
+        }
+        // TalkBack's boxes divide it at the same place.
+        val rects = KeyboardGeometry.computeAccessibilityKeyRects(split, p, hostWidth = 660f)
+        assertThat(rects.map { it.bounds.left to it.bounds.right })
+            .containsExactly(50f to 150f, 150f to 380f, 380f to 660f).inOrder()
+        // The gap before the FIRST key is a margin: all of it stays that key's.
+        val indented = listOf(row(charKey('q', shift = 2f)))
+        assertThat(KeyboardGeometry.keyAt(indented, p, 60f, 60f)).isSameInstanceAs(indented[0].keys[0])
+    }
+
+    @Test
     fun accessibilityRectsOwnTheSameFiniteSlopAsKeyAt() {
         val p = params(keyWidth = 100f, marginLeft = 50f)
         val gapRows = listOf(row(charKey('a'), charKey('b', shift = 0.5f), charKey('l')))

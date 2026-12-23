@@ -22,6 +22,11 @@ import tribixbite.cleverkeys.swipe.ctc.CtcLayout
  * The model frame is then the box of the alphabet AND alias keys' rects, so a path over QWERTZ `ü` (right of `p`) is no longer clipped to the alphabet box's edge. A board
  * with no such key gets a byte-identical layout and frame. Measured on real human FUTO traces
  * (`docs/eval/2026-10-25-ctc-accent-keys.md`): German umlaut-key layout top-1 81.46 → 83.75 %.
+ *
+ * **Split boards** (2026-12-23, `latn_qwerty_us_gboard_split`). A letter that is on the board
+ * twice (G and V, one per half) is an alias of itself at its second key, whatever the [project]ion,
+ * and the gap between the halves is cut out of the frame ([SplitGap]; [Built.gap] tells the caller
+ * to close the trace too). Measured by `SplitLayoutSwipeReplayTest`.
  */
 internal object CtcMappedLayoutBuilder {
 
@@ -37,6 +42,8 @@ internal object CtcMappedLayoutBuilder {
         val invW: Float,
         val invH: Float,
         val letterRowCount: Int,
+        /** The gap cut out of a split board, or null; the trace must be closed the same way. */
+        val gap: SplitGap? = null,
     )
 
     /**
@@ -61,7 +68,9 @@ internal object CtcMappedLayoutBuilder {
         val aliasY = ArrayList<Float>()
         var left = Float.MAX_VALUE; var top = Float.MAX_VALUE
         var right = -Float.MAX_VALUE; var bottom = -Float.MAX_VALUE
+        val letterRowTops = HashSet<Float>()
         fun include(b: KeyboardGeometry.KeyBounds) {
+            letterRowTops.add(b.top)
             if (b.left < left) left = b.left
             if (b.top < top) top = b.top
             if (b.right > right) right = b.right
@@ -82,13 +91,30 @@ internal object CtcMappedLayoutBuilder {
                 include(rect.bounds)
                 continue
             }
-            if (seen[i]) continue
+            if (seen[i]) {
+                // The same letter again: the split board's second G and V.
+                if (k + aliasTargets.size >= CtcFeaturizer.MAX_KEYS) continue
+                aliasTargets.add(i)
+                aliasSecondTargets.add(-1)
+                aliasX.add((rect.bounds.left + rect.bounds.right) / 2f)
+                aliasY.add((rect.bounds.top + rect.bounds.bottom) / 2f)
+                include(rect.bounds)
+                continue
+            }
             seen[i] = true
             cx[i] = (rect.bounds.left + rect.bounds.right) / 2f
             cy[i] = (rect.bounds.top + rect.bounds.bottom) / 2f
             include(rect.bounds)
         }
         if (seen.any { !it }) return null // the board does not expose this alphabet
+        // Every key of the letter rows counts, not only the letters: a symbol or a vowel sign
+        // between two letters is no gap. The space bar's row is not one of them.
+        val gap = SplitGap.of(rects.filter { it.bounds.top in letterRowTops }.map { it.bounds })
+        if (gap != null) {
+            for (i in cx.indices) cx[i] = gap.close(cx[i])
+            for (i in aliasX.indices) aliasX[i] = gap.close(aliasX[i])
+            right = gap.close(right)
+        }
         val w = right - left
         val h = bottom - top
         if (w <= 0f || h <= 0f) return null
@@ -109,7 +135,7 @@ internal object CtcMappedLayoutBuilder {
         // Row count from the geometry: every letter key in one row shares a row rect, so the
         // distinct centre-y values ARE the rows. Three on every board the adapter serves today.
         val letterRowCount = cy.toSortedSet().size.coerceAtLeast(1)
-        return Built(layout, left, top, invW, invH, letterRowCount)
+        return Built(layout, left, top, invW, invH, letterRowCount, gap)
     }
 
     /**

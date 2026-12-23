@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gboard-style split number pad: what Gboard's "1234" key opens on an unfolded phone (a user's
+screenshots, 2026-12-23): operators on the left half, the digits on the right one. Unnamed, so it
+is not in the layout picker; opened by `switch_numeric` from the split letter pane and symbol pages
+(their `numbers` attribute). "!?#" opens symbol page 1, ABC returns to the letters. The digits run
+1-2-3 from the top, as in Gboard, whatever the "Numpad layout" setting says. Layout only; not
+affiliated with Google. -->
+<keyboard bottom_row="false" width="13.425" symbols="symbols_gboard_split_1">
+  <row>
+    <key shift="0.4" width="1.25" c="-"/><key width="1.25" c="+"/><key width="1.25" c="*"/><key width="1.25" c="/"/>
+    <key shift="2.625" width="1.25" c="1"/><key width="1.25" c="2"/><key width="1.25" c="3"/><key width="1.25" c="%"/>
+  </row>
+  <row>
+    <key shift="0.4" width="1.25" c="("/><key width="1.25" c=")"/><key width="1.25" c="{"/><key width="1.25" c="}"/>
+    <key shift="2.625" width="1.25" c="4"/><key width="1.25" c="5"/><key width="1.25" c="6"/><key width="1.25" c="="/>
+  </row>
+  <row>
+    <key shift="0.4" width="1.25" c="√"/><key width="1.25" c="π"/><key width="1.25" c="×"/><key width="1.25" c="÷"/>
+    <key shift="2.625" width="1.25" c="7"/><key width="1.25" c="8"/><key width="1.25" c="9"/>
+    <key width="1.25" c="backspace" nw="delete_last_word" ne="delete"/>
+  </row>
+  <row height="0.95">
+    <key shift="0.4" width="1.25" c="switch_text"/>
+    <key width="1.25" c=","/>
+    <key width="1.25" c="!?#:switch_symbols"/>
+    <key width="5.125" c="space" w="cursor_left" e="cursor_right"/>
+    <key width="1.25" c="0"/>
+    <key width="1.25" c="."/>
+    <key width="1.25" c="enter" ne="action"/>
+  </row>
+</keyboard>

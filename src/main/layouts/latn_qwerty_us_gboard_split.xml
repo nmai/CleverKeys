@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QWERTY (Gboard-style, split): the letter pane Gboard shows on the inner screen of a folding
+phone, in two halves with a gap between them. Layout only: "Gboard-style" describes the
+arrangement; this layout is not affiliated with or endorsed by Google, and copies no artwork or
+fonts.
+
+Reference: a user's Gboard screenshots on an unfolded phone about 750 dp wide (2026-12-23).
+
+One entry for both screens: `narrow` names the layout shown while the screen's smallest width is
+under 600 dp (the outer screen in either orientation, any ordinary phone), so this layout splits
+only when the phone is open. To keep the unsplit layout on the inner screen, add QWERTY
+(Gboard-style) instead.
+
+Geometry, in top-row keys, measured from those screenshots: each half is 5 wide and the gap is
+2.625; a 0.4 margin on both sides (the right one is what `width` leaves over). The second and
+third rows' letters are 0.9375 wide, Shift, Delete, ?123 and enter 1.25.
+
+As in Gboard, G and V are on both halves, so either thumb reaches them. Swipe typing reads both
+(CtcMappedLayoutBuilder), and the gap is shared between the keys beside it
+(a11y/KeyboardGeometry). `symbols` and `numbers` name the split symbol pages and number pad.
+Everything else is QWERTY (Gboard-style): see that file for how the keys map.
+-->
+<keyboard name="QWERTY (Gboard-style, split)" theme="look_gboard" script="latin" bottom_row="false" width="13.425" symbols="symbols_gboard_split_1" numbers="symbols_gboard_split_numbers" narrow="latn_qwerty_us_gboard_style">
+  <row>
+    <key shift="0.4" c="q" ne="1"/>
+    <key c="w" ne="2"/>
+    <key c="e" ne="3" se="loc €"/>
+    <key c="r" ne="4"/>
+    <key c="t" ne="5"/>
+    <key shift="2.625" c="y" ne="6"/>
+    <key c="u" ne="7"/>
+    <key c="i" ne="8"/>
+    <key c="o" ne="9"/>
+    <key c="p" ne="0"/>
+  </row>
+  <row>
+    <key shift="0.7125" width="0.9375" c="a"/>
+    <key width="0.9375" c="s" sw="loc ß"/>
+    <key width="0.9375" c="d"/>
+    <key width="0.9375" c="f"/>
+    <key width="0.9375" c="g"/>
+    <key shift="2.625" width="0.9375" c="g"/>
+    <key width="0.9375" c="h"/>
+    <key width="0.9375" c="j"/>
+    <key width="0.9375" c="k"/>
+    <key width="0.9375" c="l"/>
+  </row>
+  <row>
+    <key shift="0.4" width="1.25" c="shift" nw="home" ne="end" se="loc tab" n="capslock"/>
+    <key width="0.9375" c="z"/>
+    <key width="0.9375" c="x" ne="loc †"/>
+    <key width="0.9375" c="c"/>
+    <key width="0.9375" c="v"/>
+    <key shift="2.625" width="0.9375" c="v"/>
+    <key width="0.9375" c="b"/>
+    <key width="0.9375" c="n"/>
+    <key width="0.9375" c="m"/>
+    <key width="1.25" c="backspace" nw="delete_last_word" ne="delete" sw="loc esc" se="loc menu" n="loc page_up" s="loc page_down"/>
+  </row>
+  <row height="0.95">
+    <key shift="0.4" width="1.25" c="?123:switch_symbols" nw="ctrl" ne="fn" e="switch_numeric" sw="loc switch_greekmath" se="loc meta" n="loc alt" s="loc compose"/>
+    <key width="0.9375" c=","/>
+    <key width="0.9375" c="switch_emoji" nw="loc change_method" ne="config" sw="loc switch_clipboard" se="switch_gif" s="switch_back_clipboard"/>
+    <key width="7.3125" c="space" n="loc switch_forward" s="loc switch_backward" w="cursor_left" e="cursor_right"/>
+    <key width="0.9375" c="." nw="'" n="\?" ne="!" sw="-" se=":"/>
+    <key width="1.25" c="enter" nw="loc voice_typing" ne="action" n="up" s="down" w="left" e="right" sw="doc_home" se="doc_end"/>
+  </row>
+</keyboard>
