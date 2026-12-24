@@ -1283,6 +1283,8 @@
     <string name="autocorrect_inflection_guard_desc">Een woord ongemoeid laten als het een bekend woord plus een uitgang zoals -s, -ed of -ing is, zodat vormen die niet in het woordenboek staan (immunizations) niet worden veranderd</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Minimale bekende stam</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Kortste bekende woord vóór de uitgang waarbij het getypte woord behouden blijft</string>
+    <string name="autocorrect_tap_positions_title">Tikpositie gebruiken</string>
+    <string name="autocorrect_tap_positions_desc">Kijkt waar op de toets elke tik terechtkwam, zodat een net gemiste letter eerder wordt gecorrigeerd dan een duidelijke aanslag. Posities worden alleen bewaard terwijl je het woord typt.</string>
     <string name="autocorrect_channel_distance_cost_title">Kosten van verre toets</string>
     <string name="autocorrect_channel_distance_cost_desc">Extra kosten van een foute letter ver van de bedoelde toets. 0 = elke foute letter kost evenveel.</string>
     <string name="autocorrect_channel_indel_cost_title">Kosten van ontbrekende of extra letter</string>

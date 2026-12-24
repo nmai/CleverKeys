@@ -1,6 +1,7 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import tribixbite.cleverkeys.contextaware.ContextContinuation
 import tribixbite.cleverkeys.personalization.BoostExplanation
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
@@ -103,6 +104,9 @@ interface Predictor {
 
     /** Best-effort single-word correction of [typedWord]; returns [typedWord] when none applies. */
     fun autoCorrect(typedWord: String): String
+
+    /** [autoCorrect] of a word whose key presses are known: [taps], one entry per character. */
+    fun autoCorrect(typedWord: String, taps: WordTaps): String = autoCorrect(typedWord)
 
     /** @return true if [word] is in the loaded (primary or secondary) dictionary. */
     fun isInDictionary(word: String): Boolean

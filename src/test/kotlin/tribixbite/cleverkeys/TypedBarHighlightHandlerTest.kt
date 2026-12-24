@@ -17,6 +17,8 @@ import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
+import tribixbite.cleverkeys.autocorrect.LetterKeys
+import tribixbite.cleverkeys.autocorrect.WordTaps
 
 /**
  * Bar highlight == space commit, end to end through [SuggestionHandler] (Pixel report
@@ -42,6 +44,9 @@ class TypedBarHighlightHandlerTest {
     private lateinit var bar: SuggestionBar
     private lateinit var ic: InputConnection
     private lateinit var handler: SuggestionHandler
+
+    /** Letter keys side by side in one row, one unit wide. */
+    private val keys = LetterKeys(('a'..'z').associateWith { listOf((it - 'a').toFloat() to 0f) }, 1f)
 
     private val editor = StringBuilder()
     private val pendingTasks = ArrayList<Runnable>()
@@ -152,6 +157,15 @@ class TypedBarHighlightHandlerTest {
         }
     }
 
+    /** Types [text] with every letter tapped [off] of a key's width to the right of its centre. */
+    private fun tap(text: String, off: Float, info: EditorInfo) {
+        for (c in text) {
+            tracker.offerTap(keys.tap(c, (c - 'a') + off, 0f))
+            type("$c", info)
+            tracker.offerTap(null)
+        }
+    }
+
     private fun runPredictions() {
         val queued = pendingTasks.toList()
         pendingTasks.clear()
@@ -185,6 +199,39 @@ class TypedBarHighlightHandlerTest {
         assertWithMessage("absent target inserted in committed casing").that(highlighted(lastPost())).isEqualTo("Help")
         type(" ", info)
         assertWithMessage("space commits it").that(editor.toString()).isEqualTo("Help ")
+    }
+
+    // ------------------------------------------------------------------ tap positions
+
+    @Test
+    fun theBarAndTheSpaceUseTheSameTaps() {
+        every { predictor.autoCorrect("helo", any<WordTaps>()) } answers {
+            if (secondArg<WordTaps>()[3]!!.excess('p') < 0.5f) "help" else "hello"
+        }
+        val info = field()
+        tap("helo", 0.4f, info)
+        runPredictions()
+        assertWithMessage("the bar reads the taps").that(highlighted(lastPost())).isEqualTo("help")
+        type(" ", info)
+        assertWithMessage("and space commits what it showed").that(editor.toString()).isEqualTo("help ")
+        verify(exactly = 1) { predictor.autoCorrect("helo", any<WordTaps>()) }
+        verify(exactly = 0) { predictor.autoCorrect("helo") }
+    }
+
+    @Test
+    fun theSameWordTappedElsewhereIsCorrectedAgain() {
+        every { predictor.autoCorrect("helo", any<WordTaps>()) } answers {
+            if (secondArg<WordTaps>()[3]!!.excess('p') < 0.5f) "help" else "hello"
+        }
+        val info = field()
+        tap("helo", 0.4f, info)
+        runPredictions()
+        // Backspace, then the same letter again, this time squarely on its key.
+        editor.setLength(editor.length - 1)
+        handler.handleBackspace(ic, info)
+        tap("o", 0f, info)
+        type(" ", info)
+        assertWithMessage("not the answer for the first tap").that(editor.toString()).isEqualTo("hello ")
     }
 
     // ------------------------------------------------------------------ no replacement highlighted

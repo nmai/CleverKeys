@@ -1299,6 +1299,8 @@
     <string name="autocorrect_inflection_guard_desc">Zostaw słowo bez zmian, jeśli jest znanym słowem z końcówką, np. -s, -ed lub -ing, aby nie zmieniać form, których brak w słowniku (immunizations)</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Minimalny znany rdzeń</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Najkrótsze znane słowo przed końcówką, przy którym wpisane słowo zostaje zachowane</string>
+    <string name="autocorrect_tap_positions_title">Uwzględniaj miejsce dotknięcia</string>
+    <string name="autocorrect_tap_positions_desc">Sprawdza, w które miejsce klawisza trafiło każde dotknięcie, więc niewielkie chybienie jest poprawiane łatwiej niż wyraźne naciśnięcie. Pozycje są przechowywane tylko podczas pisania słowa.</string>
     <string name="autocorrect_channel_distance_cost_title">Koszt odległego klawisza</string>
     <string name="autocorrect_channel_distance_cost_desc">Dodatkowy koszt błędnej litery daleko od zamierzonego klawisza. 0 = każda błędna litera kosztuje tyle samo.</string>
     <string name="autocorrect_channel_indel_cost_title">Koszt brakującej lub nadmiarowej litery</string>

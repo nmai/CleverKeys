@@ -1289,6 +1289,8 @@
     <string name="autocorrect_inflection_guard_desc">Ponechat slovo beze změny, pokud je to známé slovo s koncovkou jako -s, -ed nebo -ing, aby se neměnily tvary, které ve slovníku chybí (immunizations)</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Minimální známý kmen</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Nejkratší známé slovo před koncovkou, při kterém se napsané slovo zachová</string>
+    <string name="autocorrect_tap_positions_title">Zohlednit místo klepnutí</string>
+    <string name="autocorrect_tap_positions_desc">Sleduje, kam na klávesu každé klepnutí dopadlo, takže těsné minutí se opraví snáz než jasný stisk. Pozice se uchovávají jen během psaní slova.</string>
     <string name="autocorrect_channel_distance_cost_title">Cena vzdálené klávesy</string>
     <string name="autocorrect_channel_distance_cost_desc">Příplatek za chybné písmeno daleko od zamýšlené klávesy. 0 = každé chybné písmeno stojí stejně.</string>
     <string name="autocorrect_channel_indel_cost_title">Cena chybějícího nebo přebývajícího písmene</string>

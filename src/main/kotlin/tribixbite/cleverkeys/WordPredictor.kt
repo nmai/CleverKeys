@@ -16,6 +16,7 @@ import tribixbite.cleverkeys.autocorrect.CorrectionLanguages
 import tribixbite.cleverkeys.autocorrect.CorrectionSource
 import tribixbite.cleverkeys.autocorrect.CorrectionTargets
 import tribixbite.cleverkeys.autocorrect.WordOrigins
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import tribixbite.cleverkeys.autocorrect.FrequencyFloor
 import tribixbite.cleverkeys.autocorrect.FuzzyPrefixMatcher
 import tribixbite.cleverkeys.autocorrect.isDoubleReduction
@@ -4271,6 +4272,9 @@ class WordPredictor : Predictor {
     override fun autoCorrect(typedWord: String): String =
         autoCorrect(typedWord, AutocorrectTuning.of(config))
 
+    override fun autoCorrect(typedWord: String, taps: WordTaps): String =
+        autoCorrect(typedWord, AutocorrectTuning.of(config), taps = taps)
+
     /**
      * [autoCorrect] under the BAND ranking with step 1.45's margin as a parameter — the
      * evaluation seam for `DroppedDoubleMarginEval`, which needs the
@@ -4292,8 +4296,8 @@ class WordPredictor : Predictor {
 
     /**
      * What rule C saw for one input, for `ChannelRankingEval`: the gated candidates (in the
-     * order the sweep met them), the guard-G stem if step 1.5 deferred to the sweep, and the
-     * frequency floor and dictionary maximum the decision used.
+     * order the sweep met them), the guard-G stem if step 1.5 deferred to the sweep, the
+     * frequency floor and dictionary maximum the decision used, and step 1.4's word if it deferred.
      */
     internal class ChannelProbe(
         val lowerTypedWord: String,
@@ -4301,19 +4305,23 @@ class WordPredictor : Predictor {
         val guardStem: String?,
         val frequencyFloor: Int,
         val maxFrequency: Int,
+        val collapse: String?,
     )
 
     /**
      * Space-bar autocorrect of [typedWord] under [tuning]. [probe], when given, receives the
      * channel ranking's inputs just before its decision (eval seam; never set in production).
+     * [taps] are the presses that typed the word, one entry per character; only the channel
+     * ranking reads them, and only with `tapPositionsEnabled`.
      */
     internal fun autoCorrect(
         typedWord: String,
         tuning: AutocorrectTuning,
         secondaryBypassMargin: Int = SECONDARY_BYPASS_MARGIN_STEPS,
+        taps: WordTaps? = null,
         probe: ((ChannelProbe) -> Unit)? = null,
     ): String {
-        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, probe)
+        val result = autoCorrectWord(typedWord, tuning, secondaryBypassMargin, taps, probe)
         // [Int.MIN_VALUE] is the eval's "no secondary step" (the recursive primary-only reading):
         // the apostrophe route is a multilingual step, so it is skipped there.
         if (secondaryBypassMargin == Int.MIN_VALUE) return result
@@ -4353,6 +4361,7 @@ class WordPredictor : Predictor {
         typedWord: String,
         tuning: AutocorrectTuning,
         secondaryBypassMargin: Int,
+        taps: WordTaps?,
         probe: ((ChannelProbe) -> Unit)?,
     ): String {
         if (config?.autocorrect_enabled != true || typedWord.isEmpty()) {
@@ -4443,7 +4452,7 @@ class WordPredictor : Predictor {
             isInSecondaryLexiconExactly(lowerTypedWord) && !isSecondaryWordDisabled(lowerTypedWord)
         ) {
             if (secondaryBypassMargin == Int.MAX_VALUE) return typedWord
-            val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
+            val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, taps, probe)
             if (primaryCorrection.equals(typedWord, ignoreCase = true)) return typedWord
             return if (secondaryWordYields(lowerTypedWord, primaryCorrection, secondaryBypassMargin)) {
                 primaryCorrection
@@ -4469,7 +4478,7 @@ class WordPredictor : Predictor {
         ) {
             secondaryAccentTwin(lowerTypedWord)?.let { twin ->
                 val corrected = preserveCapitalization(typedWord, twin)
-                val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, probe)
+                val primaryCorrection = autoCorrect(typedWord, tuning, Int.MIN_VALUE, taps, probe)
                 val margin = if (isOneEditApart(lowerTypedWord, primaryCorrection.lowercase())) {
                     SECONDARY_ACCENT_TWIN_MARGIN_STEPS
                 } else {
@@ -4505,6 +4514,9 @@ class WordPredictor : Predictor {
             }
         }
 
+        val channel = tuning.ranking == AutocorrectRanking.CHANNEL
+        val pressed = taps?.takeIf { channel && tuning.tapPositionsEnabled && it.size == lowerTypedWord.length }
+
         // 1.4. Doubled-letter elongation collapse ("gamees" → "games",
         // "embeer" → "ember"). Key auto-repeat / a lingering finger doubles a
         // letter; when removing one half of a doubled pair yields a dictionary
@@ -4520,6 +4532,7 @@ class WordPredictor : Predictor {
         // correction, and a user who configured same-length-only corrections
         // keeps that guarantee. The collapsed word must still meet the
         // min-word-length bar (typed length must exceed it by the removed char).
+        var collapse: String? = null
         if (tuning.elongationCollapseEnabled &&
             lowerTypedWord.length > (config?.autocorrect_min_word_length ?: Defaults.AUTOCORRECT_MIN_WORD_LENGTH) &&
             (config?.autocorrect_max_length_diff ?: Defaults.AUTOCORRECT_MAX_LENGTH_DIFF) >= 1
@@ -4540,7 +4553,12 @@ class WordPredictor : Predictor {
                     collapseBestFreq = freq
                 }
             }
-            if (collapseBest != null) {
+            // With the taps known a doubled letter may be a near miss instead (`goos`: "good" with
+            // the last tap close to D), so the collapse waits for the channel ranking's answer
+            // (channelDecide). An apostrophe word goes on to step 1.6, which has no ranking.
+            if (collapseBest != null && pressed != null && typedWord.none { it == '\'' || it == '’' }) {
+                collapse = collapseBest
+            } else if (collapseBest != null) {
                 // Re-route alias-keyed hits ("doont" → collapse "dont" →
                 // "don't"), mirroring the sweep-winner re-route in step 5;
                 // C-5 guard #4 symmetry lives in finalizeCorrection.
@@ -4572,7 +4590,6 @@ class WordPredictor : Predictor {
         // -ing. If D loses, the input continues down the unchanged path and step
         // 4 reuses this sweep. BAND ranking only: the channel ranking prices a
         // re-doubled letter inside its edit cost (ChannelWeights.doubleCost).
-        val channel = tuning.ranking == AutocorrectRanking.CHANNEL
         val droppedDoubleMarginSteps = tuning.droppedDoubleMarginSteps
         val insertion = if (!channel && tuning.droppedDoubleEnabled) {
             droppedDoubleTarget(lowerTypedWord, targets, frequencyFloor)
@@ -4618,7 +4635,7 @@ class WordPredictor : Predictor {
                 .filter { it.length >= tuning.inflectionGuardMinStem && targets.isListWord(it) }
                 .maxByOrNull { targets.listFrequency(it) }
             if (stem != null) {
-                if (!channel || tuning.channel.inflectionCost == Float.POSITIVE_INFINITY) {
+                if (collapse == null && (!channel || tuning.channel.inflectionCost == Float.POSITIVE_INFINITY)) {
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT skip (valid inflection): '$typedWord'")
                     return typedWord
                 }
@@ -4667,7 +4684,7 @@ class WordPredictor : Predictor {
                 }
                 // AC-4: base is a typo — correct it alone, keep the suffix.
                 val originalBase = typedWord.substring(0, apostropheIdx)
-                val correctedBase = autoCorrect(originalBase, tuning)
+                val correctedBase = autoCorrect(originalBase, tuning, taps = taps?.take(apostropheIdx))
                 if (correctedBase != originalBase) {
                     val corrected = correctedBase + typedWord.substring(apostropheIdx)
                     if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "AUTO-CORRECT (possessive base): '$typedWord' → '$corrected'")
@@ -4686,15 +4703,15 @@ class WordPredictor : Predictor {
         // 3.–4. Channel ranking (rule C): gated candidates, minimum edit cost +
         // λ · rank, then guard G and the frequency floor (channelDecide).
         if (channel) {
-            val candidates = gatedCandidates(lowerTypedWord, targets, if (diagnosticsEnabled) rejectionLog else null, tuning)
+            val candidates = gatedCandidates(lowerTypedWord, targets, if (diagnosticsEnabled) rejectionLog else null, tuning, pressed)
                 .map { ChannelCandidate(it.word, it.frequency, it.isAlias) }
             val maxFrequency = targets.maxFrequency
-            probe?.invoke(ChannelProbe(lowerTypedWord, candidates, guardStem, frequencyFloor, maxFrequency))
+            probe?.invoke(ChannelProbe(lowerTypedWord, candidates, guardStem, frequencyFloor, maxFrequency, collapse))
             val editCosts = FloatArray(candidates.size) {
-                ChannelEditCost.cost(lowerTypedWord, candidates[it].word, tuning.channel)
+                ChannelEditCost.cost(lowerTypedWord, candidates[it].word, tuning.channel, pressed)
             }
             return channelDecide(typedWord, candidates, editCosts, guardStem,
-                tuning.channel, frequencyFloor, maxFrequency, targets)
+                tuning.channel, frequencyFloor, maxFrequency, targets, collapse)
         }
 
         // 3.–4. Candidate sweep (see autocorrectSweep); reuse step 1.45's run.
@@ -4765,14 +4782,18 @@ class WordPredictor : Predictor {
      * active-language view of the dictionary) that passes the prefix, length, disabled-word and
      * dual gates and scores at least `autocorrect_char_match_threshold`, in dictionary iteration
      * order. When [diagnostics] is non-null, every candidate scoring >= 0.4 is appended for
-     * rejection logging.
+     * rejection logging. With [taps], a letter the finger barely missed counts as matching in the
+     * same-length gate (`rge` is no farther from `the` than `tge` when R was tapped beside T).
      */
     private fun gatedCandidates(
         lowerTypedWord: String,
         targets: CorrectionTargets,
         diagnostics: MutableList<Pair<String, Float>>?,
-        tuning: AutocorrectTuning
+        tuning: AutocorrectTuning,
+        taps: WordTaps? = null,
     ): List<AutocorrectCandidate> {
+        val nearMisses = taps?.nearMisses(tuning.channel.tapNearMiss)
+
         // 3. Required-prefix rule. Configurable via `autocorrect_prefix_length`:
         //   - >0: candidate must share that many leading chars with typed word
         //   - 0:  no prefix required — typo on first char (e.g. "wuestion" →
@@ -4884,7 +4905,7 @@ class WordPredictor : Predictor {
                 // sum (a keyDistance/hypot per position) entirely.
                 var exactCount = 0
                 for (i in 0 until wordLength) {
-                    if (lowerTypedWord[i] == dictWord[i]) exactCount++
+                    if (lowerTypedWord[i] == dictWord[i] || nearMisses?.get(i)?.contains(dictWord[i]) == true) exactCount++
                 }
                 val substitutions = wordLength - exactCount
                 isMultiSub = substitutions >= 2
@@ -4999,6 +5020,23 @@ class WordPredictor : Predictor {
         frequencyFloor: Int,
         maxFrequency: Int,
         targets: CorrectionTargets = correctionTargets(),
+        collapse: String? = null,
+    ): String {
+        val ranked = channelWinner(typedWord, candidates, editCosts, guardStem, weights, frequencyFloor, maxFrequency, targets)
+        // Step 1.4's word stands unless the ranking found a better reading of the taps.
+        return if (collapse != null && ranked == typedWord) finalizeCorrection(typedWord, collapse) else ranked
+    }
+
+    /** [channelDecide] before step 1.4's deferred word is considered. */
+    private fun channelWinner(
+        typedWord: String,
+        candidates: List<ChannelCandidate>,
+        editCosts: FloatArray,
+        guardStem: String?,
+        weights: ChannelWeights,
+        frequencyFloor: Int,
+        maxFrequency: Int,
+        targets: CorrectionTargets,
     ): String {
         var index = ChannelRanker.pick(candidates, editCosts, maxFrequency, weights.frequencyWeight, weights.aliasBonus)
         if (index < 0) {

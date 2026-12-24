@@ -1295,6 +1295,8 @@
     <string name="autocorrect_inflection_guard_desc">Huwag galawin ang salita kapag kilalang salita ito na may hulaping gaya ng -s, -ed o -ing, para hindi mabago ang mga anyong wala sa diksyunaryo (immunizations)</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Minimum na kilalang ugat</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Pinakamaikling kilalang salita bago ang hulapi na nagpapanatili sa na-type na salita</string>
+    <string name="autocorrect_tap_positions_title">Gamitin ang puwesto ng tap</string>
+    <string name="autocorrect_tap_positions_desc">Tinitingnan kung saan sa key tumama ang bawat tap, para mas madaling itama ang bahagyang sablay kaysa sa malinaw na pindot. Itinatago lang ang mga puwesto habang tina-type ang salita.</string>
     <string name="autocorrect_channel_distance_cost_title">Gastos ng malayong key</string>
     <string name="autocorrect_channel_distance_cost_desc">Dagdag na gastos ng maling titik na malayo sa key na sinadya. 0 = pareho ang gastos ng bawat maling titik.</string>
     <string name="autocorrect_channel_indel_cost_title">Gastos ng nawawala o sobrang titik</string>

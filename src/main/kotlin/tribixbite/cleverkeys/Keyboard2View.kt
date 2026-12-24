@@ -30,6 +30,8 @@ import androidx.core.view.ViewCompat
 import tribixbite.cleverkeys.a11y.KeyLabels
 import tribixbite.cleverkeys.a11y.KeyboardAccessibilityHelper
 import tribixbite.cleverkeys.a11y.KeyboardGeometry
+import tribixbite.cleverkeys.autocorrect.LetterKeys
+import tribixbite.cleverkeys.autocorrect.LetterTap
 import tribixbite.cleverkeys.a11y.ShortSwipeAccessibilityActions
 import tribixbite.cleverkeys.customization.CommandRouting
 import tribixbite.cleverkeys.customization.ActionType
@@ -283,6 +285,10 @@ class Keyboard2View @JvmOverloads constructor(
     private var continuousDwell: Runnable? = null
     private var continuousAbort: (() -> Unit)? = null
     private var continuousSpaceCache: Triple<KeyboardData, KeyboardGeometry.Params, KeyboardGeometry.KeyBounds?>? = null
+
+    /** Where the key release being handled was tapped, for autocorrect; null for anything but a letter. */
+    private var letterTap: LetterTap? = null
+    private var letterKeysCache: Triple<KeyboardData, KeyboardGeometry.Params, LetterKeys>? = null
 
     init {
         // The ONE acquisition of the live Config in this file (ARC-072). A View inflated
@@ -905,9 +911,18 @@ class Keyboard2View @JvmOverloads constructor(
         vibrate()
     }
 
+    override fun onLetterTap(letter: Char, x: Float, y: Float) {
+        letterTap = letterKeys()?.tap(letter, x, y)
+    }
+
     override fun onPointerUp(k: KeyValue?, mods: Pointers.Modifiers) {
+        // The letter reaches the typed word inside [key_up], so its position is there just that long.
+        val tap = letterTap
+        letterTap = null
+        if (tap != null) _keyboard2?.offerLetterTap(tap)
         // [key_up] must be called before [updateFlags]. The latter might disable flags.
         _config.handler?.key_up(k, mods)
+        if (tap != null) _keyboard2?.offerLetterTap(null)
         updateFlags()
         invalidate()
     }
@@ -967,6 +982,17 @@ class Keyboard2View @JvmOverloads constructor(
         val abort = continuousAbort
         if (abort != null && (continuousSegmenter?.hasBoundary == true || continuousQueue?.hasOutstandingWork == true)) abort()
         else stopContinuousSwipe(reportLoss = false)
+    }
+
+    /** The letter keys as the user sees them now; recomputed only when the layout or its size changes. */
+    private fun letterKeys(): LetterKeys? {
+        val layout = _keyboard ?: return null
+        val params = geometryParams() ?: return null
+        letterKeysCache?.let { (cachedLayout, cachedParams, keys) ->
+            if (cachedLayout === layout && cachedParams == params) return keys
+        }
+        return LetterKeys.of(KeyboardGeometry.computeKeyRects(layout, params))
+            .also { letterKeysCache = Triple(layout, params, it) }
     }
 
     /** Space-key bounds per (layout, geometry); recomputed only when either changes. */

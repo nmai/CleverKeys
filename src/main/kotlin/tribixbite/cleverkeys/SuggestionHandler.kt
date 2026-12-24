@@ -19,6 +19,7 @@ import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
 import tribixbite.cleverkeys.autocorrect.SpaceCommit
 import tribixbite.cleverkeys.autocorrect.SpaceCommitResolver
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import tribixbite.cleverkeys.swipe.ContractionContextChooser
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
 import tribixbite.cleverkeys.swipe.SwipeSentenceContext
@@ -934,11 +935,13 @@ class SuggestionHandler(
          * pre-tag audit P5: a set compared equal) are memo misses.
          */
         val languages: List<String>,
+        /** Where the word's letters were tapped: the same word typed again is another reading. */
+        val taps: WordTaps?,
         /** [Predictor.correctionStateToken]: any dictionary load or secondary publish is a miss. */
         val correctionState: Any?,
     )
 
-    private fun autocorrectSettings(predictor: Predictor) = AutocorrectSettings(
+    private fun autocorrectSettings(predictor: Predictor, taps: WordTaps?) = AutocorrectSettings(
         config.autocorrect_enabled,
         config.autocorrect_min_word_length,
         config.autocorrect_char_match_threshold,
@@ -947,6 +950,7 @@ class SuggestionHandler(
         config.autocorrect_prefix_length,
         AutocorrectTuning.of(config),
         predictor.correctionLanguages().toList(),
+        taps,
         predictor.correctionStateToken(),
     )
 
@@ -959,6 +963,7 @@ class SuggestionHandler(
      */
     private fun resolveSpaceCommit(
         word: String,
+        taps: WordTaps?,
         inTerminal: Boolean,
         stemUnmerged: Boolean,
         resumed: Boolean,
@@ -974,7 +979,7 @@ class SuggestionHandler(
             capitalizeI = ::capitalizeIWord,
             isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
-            autoCorrect = { w -> memoizedAutoCorrect(predictor, w) },
+            autoCorrect = { w -> memoizedAutoCorrect(predictor, w, taps) },
             // English `'s`: the same gate as the possessive suggestions. In any other typing
             // language a typed `she's` / `geht's` is not a possessive whose base may be corrected.
             possessiveLanguage = shouldAugmentPossessives(
@@ -1001,9 +1006,11 @@ class SuggestionHandler(
         typedFormIsKnownContraction(word, contractionManager, predictionCoordinator.getWordPredictor())
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
-    private fun memoizedAutoCorrect(predictor: Predictor?, word: String): String =
+    private fun memoizedAutoCorrect(predictor: Predictor?, word: String, taps: WordTaps?): String =
         if (predictor == null) word
-        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor)) { predictor.autoCorrect(it) }
+        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor, taps)) {
+            if (taps == null) predictor.autoCorrect(it) else predictor.autoCorrect(it, taps)
+        }
 
     /** W7: [word] is only the tail after a held joiner stem ("don'" + "t"), not a whole word. */
     private fun isStemUnmerged(word: String): Boolean =
@@ -4921,7 +4928,7 @@ class SuggestionHandler(
                     val spaceCommit = if (text == " ") {
                         // r36: a resumed word (pasted, or picked up at the caret) is the user's
                         // only once they typed or deleted a letter in it; until then it stays.
-                        resolveSpaceCommit(completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession) {
+                        resolveSpaceCommit(completedWord, contextTracker.getCurrentWordTaps(), inTermuxApp, stemUnmerged, resumed = !typedThisSession) {
                             inNonProseToken
                         }
                     } else {
@@ -5559,6 +5566,7 @@ class SuggestionHandler(
     private fun updatePredictionsForCurrentWord(ic: InputConnection?, editorInfo: EditorInfo?) {
         if (contextTracker.getCurrentWordLength() > 0) {
             val partial = contextTracker.getCurrentWord()
+            val taps = contextTracker.getCurrentWordTaps()
             // Bar highlight == space commit (2026-10-11): read on the main thread, which owns them.
             val inTerminal = isTerminalEditor(editorInfo)
             // The `+word` chip is a dictionary offer too: never in a URI / e-mail field (D3).
@@ -5778,7 +5786,7 @@ class SuggestionHandler(
                 // correction HERE, on the worker, so the main-thread resolve in the post below
                 // (and the space press) hits the memo. Its guards are evaluated there.
                 val wouldCorrect = config.autocorrect_enabled && !inTerminal &&
-                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial) != partial
+                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial, taps) != partial
                 if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
 
                 // Post result to UI thread
@@ -5808,7 +5816,7 @@ class SuggestionHandler(
                         // A resumed word (no pending typed word) keeps its spelling at the space,
                         // so nothing is highlighted as its replacement either (r36).
                         val spaceCommit = resolveSpaceCommit(
-                            partial, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
+                            partial, taps, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
                         ) {
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }

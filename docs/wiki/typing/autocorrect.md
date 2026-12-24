@@ -187,6 +187,7 @@ you can test the result on your own typos.
 | **Remove Extra Repeated Letter** | On | Correct an accidental extra copy of a letter (`gamees → games`) |
 | **Keep Unknown Word Forms** | On | Leave a known word plus `-s`, `-ed`, `-ing` alone (`immunizations`) |
 | **Minimum Known Stem** | 4 | Shortest known word, before the ending, that keeps the typed word |
+| **Use Tap Position** | On | (Edit-cost method) look at where on the key each tap landed. See [Tap position](#tap-position) |
 | **Distant-Key Cost** | 2.0 | (Edit-cost method) extra cost of a wrong letter far from the key you meant; 0 makes every wrong letter cost the same |
 | **Missing or Extra Letter Cost** | 1.5 | (Edit-cost method) cost of a missing or extra letter; one wrong neighbouring key costs 1 |
 | **Double-Letter Cost** | 1.0 | (Edit-cost method) cost of a missing or extra letter that repeats the letter beside it (`helo → hello`) |
@@ -205,6 +206,17 @@ if they differ. Engineering detail: `docs/eval/2026-10-18-channel-autocorrect-ra
 
 > [!NOTE]
 > Autocorrect's tap-typing path uses the absolute dictionary frequency directly via `autocorrect_confidence_min_frequency`. The swipe engines score candidates with their own per-language constants, which are calibrated offline and not user-tunable.
+
+### Tap position
+
+With **Use Tap Position** on (the default), autocorrect knows where on each key your finger landed,
+not only which key it hit. A tap at the edge of `g`, right beside `h`, is easily read as an `h`; a tap
+in the middle of `g` is taken to mean `g`. So `weat` becomes `wear` when the last tap was close to
+`r`, and `west` when the third was close to `s`.
+
+The positions of the word you are typing are held in memory until the word is finished. They are
+never saved, logged or sent anywhere, and nothing is recorded in password fields. Swiped words are
+not affected.
 
 ### Unfinished words
 

@@ -17,6 +17,7 @@ import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
 import tribixbite.cleverkeys.autocorrect.FrequencyFloor
 import tribixbite.cleverkeys.autocorrect.KeyAdjacency
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -202,10 +203,10 @@ class RetiredPredictorReleaseTest {
         val serving = mockk<Predictor>(relaxed = true)
         every { serving.autoCorrect(any()) } returns "the"
         val method = SuggestionHandler::class.java.getDeclaredMethod(
-            "memoizedAutoCorrect", Predictor::class.java, String::class.java
+            "memoizedAutoCorrect", Predictor::class.java, String::class.java, WordTaps::class.java
         )
         method.isAccessible = true
-        return method.invoke(this, serving, word) as String
+        return method.invoke(this, serving, word, null) as String
     }
 
     private fun SuggestionHandler.memo(): AutocorrectMemo {

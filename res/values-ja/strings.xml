@@ -1279,6 +1279,8 @@
     <string name="autocorrect_inflection_guard_desc">既知の単語に -s、-ed、-ing などの語尾が付いた単語はそのままにし、辞書にない語形（immunizations）を変更しません</string>
     <string name="autocorrect_inflection_guard_min_stem_title">既知の語幹の最小長</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">入力した単語を残すために必要な、語尾の前の既知の単語の最短の長さ</string>
+    <string name="autocorrect_tap_positions_title">タップ位置を使う</string>
+    <string name="autocorrect_tap_positions_desc">キーのどこをタップしたかを考慮し、はっきり押した文字よりも、わずかに外れた文字を訂正しやすくします。位置は単語の入力中だけ保持されます。</string>
     <string name="autocorrect_channel_distance_cost_title">遠いキーのコスト</string>
     <string name="autocorrect_channel_distance_cost_desc">意図したキーから離れた誤り文字の追加コスト。0 = どの誤り文字も同じコスト。</string>
     <string name="autocorrect_channel_indel_cost_title">欠落・余分な文字のコスト</string>

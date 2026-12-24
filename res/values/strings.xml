@@ -1739,6 +1739,8 @@
     <string name="autocorrect_inflection_guard_desc">Leave a word alone when it is a known word plus an ending such as -s, -ed or -ing, so forms missing from the dictionary (immunizations) are not changed</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Minimum Known Stem</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Shortest known word, before the ending, that keeps the typed word</string>
+    <string name="autocorrect_tap_positions_title">Use Tap Position</string>
+    <string name="autocorrect_tap_positions_desc">Look at where on the key each tap landed, so a near miss is corrected more easily than a clear press. Positions are only kept while you type the word.</string>
     <string name="autocorrect_channel_distance_cost_title">Distant-Key Cost</string>
     <string name="autocorrect_channel_distance_cost_desc">Extra cost of a wrong letter far from the key you meant. 0 = every wrong letter costs the same.</string>
     <string name="autocorrect_channel_indel_cost_title">Missing or Extra Letter Cost</string>

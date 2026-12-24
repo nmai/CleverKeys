@@ -15,6 +15,7 @@ import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
 import tribixbite.cleverkeys.autocorrect.FrequencyFloor
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -125,10 +126,10 @@ class AutocorrectMemoPredictorStateTest {
     /** `SuggestionHandler.memoizedAutoCorrect` (private): what the space path and the bar call. */
     private fun memoized(word: String): String {
         val method = SuggestionHandler::class.java.getDeclaredMethod(
-            "memoizedAutoCorrect", Predictor::class.java, String::class.java
+            "memoizedAutoCorrect", Predictor::class.java, String::class.java, WordTaps::class.java
         )
         method.isAccessible = true
-        return method.invoke(handler, predictor, word) as String
+        return method.invoke(handler, predictor, word, null) as String
     }
 
     /** `WordPredictor.publishSecondary` (private): what every secondary load and unload calls. */

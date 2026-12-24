@@ -1,6 +1,6 @@
 # Autocorrect ranking (tap-typing space-bar autocorrect)
 
-**Status (2026-10-27):** as built (round 6 ρ added). Scope: `WordPredictor.autoCorrect` — what the space bar
+**Status (2026-12-24):** as built (tap positions added, §4.3). Scope: `WordPredictor.autoCorrect` — what the space bar
 commits for a tap-typed word. Swipe decoding is a different pipeline (`ctc-swipe-engine.md`).
 Every number below is read from `Config.kt` `object Defaults`, `autocorrect/AutocorrectTuning.kt`
 and `autocorrect/ChannelRanking.kt` at HEAD; the measurements that chose them are in the two
@@ -14,6 +14,7 @@ evaluation documents named at the end.
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/AutocorrectTuning.kt` | `AutocorrectTuning`, `ChannelWeights`, `AutocorrectRanking { BAND, CHANNEL }`, `ShortDeletionScope { HEBREW, ALL }`, `AutocorrectTuning.Keys` | every weight as one immutable snapshot; keys, defaults and ranges in one place |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/ChannelRanking.kt` | `ChannelEditCost.cost`, `ChannelRanker.totalCost` / `pick` / `rankSteps` | the noisy-channel cost and the argmin |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/KeyAdjacency.kt`, `LayoutLetterGrid.kt` | `keyDistance`, `substitutionScore`, `weightedEditDistance`, `areNeighbors` | key geometry (QWERTY and the Hebrew `hebr_1_il` grid) |
+| `src/main/kotlin/tribixbite/cleverkeys/autocorrect/TapPositions.kt` | `LetterKeys`, `LetterTap.excess`, `WordTaps` | where each letter of the word was tapped (§4.3) |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/FrequencyFloor.kt` | `FrequencyFloor.effective(sliderValue, dictMaxFrequency)` | maps the 100..2000 slider onto the loaded dictionary's frequency scale |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/Morphology.kt` | inflection candidates for guard G / step 1.5 | English suffix stripping, candidate generator not a lemmatizer |
 | `src/main/kotlin/tribixbite/cleverkeys/autocorrect/AutocorrectContextGuard.kt` | URL / path / identifier detection | skips autocorrect in non-prose tokens |
@@ -35,6 +36,8 @@ settings change never serves a correction computed under old values.
 1. **Known word**: a word in the dictionary or the user's vocabulary is left alone. A dangling
    Persian half-space (`می‌` + space, `WordChars.hasEdgeZwnj`) is never a word: return as typed.
    1.4 **Elongation collapse** (`gamees` → `games`; `elongationCollapseEnabled`, both rankings).
+   With tap positions the collapsed word waits for the ranking and stands unless the ranking finds
+   another correction (§4.3).
    1.45 **Dropped doubled letter, frequency margin** (DD-M, `helo` → `hello`; BAND ranking
    only — `droppedDoubleEnabled`, `droppedDoubleMarginSteps` = 64 rank steps; the channel
    ranking prices the same typo with `doubleCost` instead). A word the user added by hand keeps
@@ -158,6 +161,43 @@ Why it lost (eval §0): one neighbour slip costs ≈0.02 of raw score on a six-l
 0, 1 or 2 nearby errors are a tie inside the 0.10 band and a 4-rank frequency difference beat
 a whole extra wrong key (`devixe` → `decide` instead of `device`).
 
+### 4.3 Tap positions (channel ranking)
+
+`autocorrect_tap_positions_enabled` ("Use Tap Position", default on). Evidence:
+`docs/eval/2026-12-24-tap-positions.md`.
+
+**The measure.** `LetterTap.excess(b)` = d²(tap, b's key) − d²(tap, the typed key), never negative,
+with distances from key centres divided by the narrower side of a letter key. On the border between
+two keys it is 0; in the middle of a square key it is 1 for the key beside it.
+
+**Where it is used**, all in `WordPredictor` / `ChannelEditCost`, all only under CHANNEL:
+
+- *Price of a wrong letter:* `min(tapBaseCost + tapDistanceCost · excess, letter cost + tapSpellingCost)`.
+  The first term is a finger that missed; the second is a letter pressed on purpose, i.e. a spelling
+  mistake, which must stay correctable (`seperate` → `separate`, two keys apart).
+- *Same-length gate (§3):* a letter within `tapNearMiss` counts as matching, so `rge` reaches `the`.
+- *Elongation collapse (step 1.4):* `goos` is `good` when the last tap was close to D, else `gos`.
+
+| Weight (`Defaults.AUTOCORRECT_TAP_*`, not settings) | Value |
+|---|---|
+| `tapBaseCost` | 0.2 |
+| `tapDistanceCost` | 1.1 |
+| `tapSpellingCost` | 0.3 |
+| `tapNearMiss` | 0.5 |
+
+**How a tap reaches the word.** `Pointers` reports the press behind a plain letter release
+(`onLetterTap`, the touch-down point, which is what chose the key). `Keyboard2View` turns it into a
+`LetterTap` with its own hit-test cells and offers it to `PredictionContextTracker` for exactly the
+duration of `key_up`. The letter that arrives in that time takes it if it is that key's letter. The
+tracker keeps one entry per character through Backspace and the editor's echo of the typed word.
+
+**Position unknown** (letter cost as before): popup and corner letters, accents, pasted or resumed
+text, accessibility clicks, hardware keyboards, a candidate letter with no key of its own (`é`).
+Password fields never track a word, so nothing is kept there. Nothing is stored or logged.
+
+`SuggestionHandler`'s correction memo includes the taps, so the bar and the space bar always decide
+from the same ones, and the same word typed again elsewhere on the keys is decided again.
+
 ## 5. κ and δ
 
 - **δ, short-word deletion cost (rounds 3–4).** Hebrew's attached one-letter prefixes make
@@ -217,6 +257,7 @@ the Persian word list in `docs/eval/2026-10-23-fa-wordlist.md`.
   GTC −7 of 4,883 right targets, S-adj −3 of 5,075 words). Data: GTC (GitHub Typo Corpus), S-adj (synthetic one-key
   slips), C-oov (valid unlisted words), T-trunc (unfinished words, round 6), HE-adj/HE-adj2/HE-adj3 (Hebrew). Counts are reported
   as raw pairs with distinct target words — report both.
+- `docs/eval/2026-12-24-tap-positions.md` — tap positions (§4.3), on real recorded taps.
 - `docs/eval/2026-10-21-autocorrect-prefix-length.md` — prefix length 1 vs 0 (§6).
 - `docs/eval/2026-10-11-dropped-double-margin.md`, `2026-10-11-dropped-double-autocorrect.md`,
   `2026-10-12-neighbour-substitution-tiebreak.md` — the band-era rules (DD-M shipped; the
@@ -224,7 +265,8 @@ the Persian word list in `docs/eval/2026-10-23-fa-wordlist.md`.
 - Pure JVM tests under `src/test/kotlin/tribixbite/cleverkeys/autocorrect/`:
   `ChannelRankingTest`, `KeyAdjacencyTest`, `FrequencyFloorTest`, `MorphologyTest`,
   `AutocorrectContextGuardTest`, `SpaceCommitPreviewTest`, `FuzzyPrefixMatcherTest`,
-  `HebrewLayoutAutoCorrectTest`, `AutoCorrectEndToEndTest`; `AutocorrectTuningSlidersTest`
+  `HebrewLayoutAutoCorrectTest`, `AutoCorrectEndToEndTest`; for tap positions `TapPositionsTest`,
+  `TapPositionAutocorrectTest`, `CurrentWordTapsTest` and `LetterTapRouteTest`; `AutocorrectTuningSlidersTest`
   pins that every default and every grid value is an exact slider position. The evals
   (`ChannelRankingEval`, `DroppedDoubleMarginEval`; `NeighbourTiebreakEval` was deleted with the
   neighbour rule on 2026-10-26) run under

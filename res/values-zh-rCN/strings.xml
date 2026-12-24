@@ -1278,6 +1278,8 @@
     <string name="autocorrect_inflection_guard_desc">如果一个词是已知词加上 -s、-ed 或 -ing 等词尾，就保持不变，以免改动词典中没有的词形（immunizations）</string>
     <string name="autocorrect_inflection_guard_min_stem_title">已知词干最短长度</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">词尾前的已知词至少多长，输入的词才会被保留</string>
+    <string name="autocorrect_tap_positions_title">使用点击位置</string>
+    <string name="autocorrect_tap_positions_desc">参考每次点击落在按键上的位置，让略微点偏的字母比明确按下的字母更容易被纠正。位置只在输入该词期间保留。</string>
     <string name="autocorrect_channel_distance_cost_title">远处按键代价</string>
     <string name="autocorrect_channel_distance_cost_desc">错误字母离目标键较远时的额外代价。0 = 所有错误字母代价相同。</string>
     <string name="autocorrect_channel_indel_cost_title">缺少或多余字母代价</string>

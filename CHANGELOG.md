@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   folding phone, with G and V on both halves. It splits only on a large screen: closed, the same
   layout is the ordinary QWERTY (Gboard-style), so you add it once and never switch. A tap in the
   gap goes to the nearer half, and swipe typing works across it.
+- **Autocorrect knows where you tapped.** It used to know only which key you hit. Now a tap at the
+  edge of a key, right beside another, is easily read as the other letter, and a clear press is
+  trusted more. On recorded typing by 16 people, tested on the eight not used for tuning, it fixes
+  94 of 100 typos instead of 83 and picks a wrong word 5 times instead of 14. Positions are kept in
+  memory for the word being typed, never saved. Settings → Auto-Correction → Ranking & Tuning → Use
+  Tap Position (on).
 
 ### Changed
 

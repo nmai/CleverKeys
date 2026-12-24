@@ -1297,6 +1297,8 @@
     <string name="autocorrect_inflection_guard_desc">Atstāt vārdu nemainītu, ja tas ir zināms vārds ar galotni, piemēram, -s, -ed vai -ing, lai nemainītu vārdnīcā trūkstošas formas (immunizations)</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Minimālais zināmais celms</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Īsākais zināmais vārds pirms galotnes, ar kuru ierakstītais vārds tiek saglabāts</string>
+    <string name="autocorrect_tap_positions_title">Izmantot pieskāriena vietu</string>
+    <string name="autocorrect_tap_positions_desc">Ņem vērā, kurā taustiņa vietā trāpīja katrs pieskāriens, tāpēc nedaudz netrāpīts burts tiek labots vieglāk nekā skaidrs piespiediens. Vietas tiek glabātas tikai vārda rakstīšanas laikā.</string>
     <string name="autocorrect_channel_distance_cost_title">Tāla taustiņa izmaksas</string>
     <string name="autocorrect_channel_distance_cost_desc">Papildu izmaksas par kļūdainu burtu tālu no domātā taustiņa. 0 = visi kļūdainie burti maksā vienādi.</string>
     <string name="autocorrect_channel_indel_cost_title">Trūkstoša vai lieka burta izmaksas</string>
