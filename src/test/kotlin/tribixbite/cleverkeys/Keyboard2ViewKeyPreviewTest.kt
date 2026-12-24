@@ -24,7 +24,7 @@ import tribixbite.cleverkeys.theme.LookPopupColors
 
 /**
  * When the real [Keyboard2View] shows a look's key-press preview, where it puts it and when it
- * ends it. How long a preview lingers is `KeyPreviewsTest`'s; the drawing needs a device Canvas.
+ * ends it. The drawing needs a device Canvas.
  *
  * Harness: the [Keyboard2ViewContinuousLifecycleTest] idiom, a real view allocated without its
  * constructor and spied, its own [Pointers] and [KeyPreviewOverlay] mocked.
@@ -116,7 +116,7 @@ class Keyboard2ViewKeyPreviewTest {
     private fun shownFor(x: Float, y: Float): KeyPreviewOverlay.Item {
         val item = slot<KeyPreviewOverlay.Item>()
         view.onTouch(view, touch(MotionEvent.ACTION_DOWN, x, y))
-        verify { overlay.show(0, any(), capture(item)) }
+        verify { overlay.show(0, capture(item)) }
         return item.captured
     }
 
@@ -140,7 +140,7 @@ class Keyboard2ViewKeyPreviewTest {
     fun aPreviewSitsOnTheKeyAsDrawnInsideItsGaps() {
         every { pointers.pressedValue(any()) } returns b
         val item = shownFor(50f, 225f)
-        assertThat(item.value).isEqualTo(b)
+        assertThat(item.label).isEqualTo("b")
         val keyW = 100f - GAP
         val keyH = ROW - GAP
         val p = KeyboardLooks.gboardLook.preview
@@ -159,34 +159,30 @@ class Keyboard2ViewKeyPreviewTest {
         useConfig(previewOn = true)
         view.setField("_theme", objenesis.newInstance(Theme::class.java)) // not a look
         view.onTouch(view, touch(MotionEvent.ACTION_DOWN, 50f, 75f))
-        verify(exactly = 0) { overlay.show(any(), any(), any()) }
+        verify(exactly = 0) { overlay.show(any(), any()) }
     }
 
     @Test
-    fun aReleaseReportsWhatItTyped() {
-        every { pointers.onTouchUp(0, any(), any()) } answers { view.onPointerUp(a, Pointers.Modifiers.EMPTY) }
-        every { view["updateFlags"]() } returns Unit
-        view.onTouch(view, touch(MotionEvent.ACTION_UP))
-        verify(exactly = 1) { overlay.release(0, a) }
-
-        every { pointers.onTouchUp(1, any(), any()) } just runs // a word swipe types no key
-        view.onTouch(view, touch(MotionEvent.ACTION_UP, pointer = 1))
-        verify(exactly = 1) { overlay.release(1, null) }
+    fun aReleaseEndsThatFingersPreviewOnly() {
+        view.onTouch(view, touch(MotionEvent.ACTION_POINTER_UP, pointer = 1))
+        verify(exactly = 1) { overlay.release(1) }
+        verify(exactly = 0) { overlay.release(0) }
+        verify(exactly = 0) { overlay.clear() }
     }
 
     @Test
     fun aReleaseWhoseKeyActionThrowsStillEndsThePreview() {
         every { pointers.onTouchUp(any(), any(), any()) } throws IllegalStateException("key action")
         runCatching { view.onTouch(view, touch(MotionEvent.ACTION_UP)) }
-        verify(exactly = 1) { overlay.release(0, null) }
+        verify(exactly = 1) { overlay.release(0) }
     }
 
     @Test
     fun aFirstFingerDropsWhatALostReleaseLeftHeldAndASecondDoesNot() {
         view.onTouch(view, touch(MotionEvent.ACTION_DOWN))
-        verifyOrder { overlay.dropHeld(); overlay.show(0, any(), any()) }
+        verifyOrder { overlay.clear(); overlay.show(0, any()) }
         view.onTouch(view, touch(MotionEvent.ACTION_POINTER_DOWN, pointer = 1))
-        verify(exactly = 1) { overlay.dropHeld() }
+        verify(exactly = 1) { overlay.clear() }
     }
 
     @Test

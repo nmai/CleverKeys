@@ -80,15 +80,6 @@ data class LookPreviewFrame(
  */
 object LookPreviewPolicy {
 
-    /**
-     * How long a typed key's preview stays after the finger lifts, in ms. A quick tap holds the
-     * key for well under 100 ms, too short to see what was hit. AOSP's LatinIME keeps its preview
-     * 70 ms after the release and then fades it for 53 ms (config-common.xml
-     * `config_key_preview_linger_timeout`, `config_key_preview_dismiss_duration`); this is one
-     * step without the fade.
-     */
-    const val LINGER_MS = 100L
-
     /** Whether a preview is drawn for a pressed key: a look with a preview, the pref on, a visible character. */
     fun shows(preview: LookPreview?, prefOn: Boolean, isCharacter: Boolean, isSpace: Boolean): Boolean =
         preview != null && preview.shape != LookPreviewShape.NONE && prefOn && isCharacter && !isSpace

@@ -6,10 +6,8 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import tribixbite.cleverkeys.theme.KeyPreviews
 import tribixbite.cleverkeys.theme.LookPreviewFrame
 
 /**
@@ -22,13 +20,14 @@ import tribixbite.cleverkeys.theme.LookPreviewFrame
  * Showing or ending a preview redraws only this overlay, not the keys. The overlay takes no
  * touches: a tap on the strip under a preview reaches the strip.
  *
- * How long a preview stays is [KeyPreviews]' business.
+ * Every finger has its own preview, from its press to its release: one never outlives the press
+ * (maintainer 2026-10-30), whichever way the press ends.
  */
 internal class KeyPreviewOverlay(private val view: View) {
 
-    /** One preview, resolved at the press: [value] is what the key types, [frame] is in [view]'s pixels. */
+    /** One preview, resolved at the press; [frame] is in [view]'s pixels. */
     class Item(
-        val value: KeyValue,
+        val label: String,
         val frame: LookPreviewFrame,
         val fill: Int,
         /** Offset of the soft shadow; 0 = none. */
@@ -37,43 +36,38 @@ internal class KeyPreviewOverlay(private val view: View) {
         val labelPaint: () -> Paint,
     )
 
-    private val previews = KeyPreviews<Item>()
+    /** By pointer id, in press order: the latest is drawn last, on top. */
+    private val previews = LinkedHashMap<Int, Item>()
 
     /** Where [layer] is added now: the parent, or [view] itself when it has none to draw in. */
     private var host: View? = null
-
-    private val refreshWhenDue = Runnable { refresh() }
 
     /** How far above [view]'s top edge a preview may reach, in px. */
     val roomAbove: Float
         get() = if (view.parent is ViewGroup) view.top.coerceAtLeast(0).toFloat() else 0f
 
-    fun show(pointerId: Int, key: KeyboardData.Key, item: Item) {
+    fun show(pointerId: Int, item: Item) {
         attach()
-        previews.press(pointerId, key, item)
-        refresh()
+        previews.remove(pointerId)
+        previews[pointerId] = item
+        layer.invalidateSelf()
     }
 
-    /** [pointerId] lifted, having typed [typed] (null = nothing). */
-    fun release(pointerId: Int, typed: KeyValue?) {
-        previews.release(pointerId, now()) { it.value == typed }
-        refresh()
+    /** Finger [pointerId] lifted. */
+    fun release(pointerId: Int) {
+        if (previews.remove(pointerId) != null) layer.invalidateSelf()
     }
 
-    /** A first finger is going down, so nothing else can still be held. */
-    fun dropHeld() {
-        if (previews.dropHeld()) refresh()
-    }
-
-    /** Ends every preview now. Cheap when there is none (called for every sample of a swipe). */
+    /** Ends every preview. Cheap when there is none (called for every sample of a swipe). */
     fun clear() {
-        if (previews.clear()) refresh()
+        if (previews.isEmpty()) return
+        previews.clear()
+        layer.invalidateSelf()
     }
 
     /** Ends every preview and leaves the parent's overlay ([view] is being detached). */
     fun detach() {
         previews.clear()
-        view.removeCallbacks(refreshWhenDue)
         host?.overlay?.remove(layer)
         host = null
     }
@@ -88,25 +82,16 @@ internal class KeyPreviewOverlay(private val view: View) {
         layer.setBounds(0, 0, parent.width, parent.height)
     }
 
-    private fun refresh() {
-        layer.invalidateSelf()
-        view.removeCallbacks(refreshWhenDue)
-        previews.nextHideInMs(now())?.let { view.postDelayed(refreshWhenDue, it) }
-    }
-
-    private fun now(): Long = SystemClock.uptimeMillis()
-
     private val layer = object : Drawable() {
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SHADOW_COLOR }
         private val rect = RectF()
 
         override fun draw(canvas: Canvas) {
-            val items = previews.visible(now())
-            if (items.isEmpty()) return
+            if (previews.isEmpty()) return
             val saved = canvas.save()
             if (host !== view) canvas.translate(view.left.toFloat(), view.top.toFloat())
-            for (item in items) drawPreview(canvas, item)
+            for (item in previews.values) drawPreview(canvas, item)
             canvas.restoreToCount(saved)
         }
 
@@ -124,7 +109,7 @@ internal class KeyPreviewOverlay(private val view: View) {
             rect.set(f.headLeft, f.headTop, f.headRight, f.headBottom)
             canvas.drawRoundRect(rect, f.headRadius, f.headRadius, fillPaint)
             val p = item.labelPaint()
-            canvas.drawText(item.value.getString(), f.labelCenterX, f.labelCenterY - (p.ascent() + p.descent()) / 2f, p)
+            canvas.drawText(item.label, f.labelCenterX, f.labelCenterY - (p.ascent() + p.descent()) / 2f, p)
         }
 
         override fun setAlpha(alpha: Int) = Unit

@@ -238,8 +238,6 @@ class Keyboard2View @JvmOverloads constructor(
      * construction.
      */
     private val _keyPreviews = KeyPreviewOverlay(this)
-    /** What the release being dispatched typed ([onTouch], [onPointerUp]); null = nothing. */
-    private var _typedOnRelease: KeyValue? = null
 
     // reset() runs during construction, so cancellation state must exist before init.
     private var continuousSegmenter: tribixbite.cleverkeys.gesture.ContinuousSwipe<KeyboardData.Key>? = null
@@ -908,7 +906,6 @@ class Keyboard2View @JvmOverloads constructor(
     }
 
     override fun onPointerUp(k: KeyValue?, mods: Pointers.Modifiers) {
-        _typedOnRelease = k
         // [key_up] must be called before [updateFlags]. The latter might disable flags.
         _config.handler?.key_up(k, mods)
         updateFlags()
@@ -1777,15 +1774,13 @@ class Keyboard2View @JvmOverloads constructor(
                 // The release position feeds the CTC trace's single lift sample.
                 val p = event.actionIndex
                 val pointerId = event.getPointerId(p)
-                _typedOnRelease = null
                 try {
                     _pointers.onTouchUp(pointerId, event.getX(p), event.getY(p))
                 } finally {
                     // On every release, whichever path it took and even if a key action threw: the
-                    // key-press preview ends now, or a fixed moment later when its character was
-                    // typed (KeyPreviews; it had once outlived a lost release, maintainer
+                    // key-press preview ends, so it can never outlive the press (maintainer
                     // 2026-10-30), and the key is redrawn unpressed.
-                    _keyPreviews.release(pointerId, _typedOnRelease)
+                    _keyPreviews.release(pointerId)
                     if (_theme.lookPreview != null) invalidate()
                 }
             }
@@ -1793,7 +1788,7 @@ class Keyboard2View @JvmOverloads constructor(
                 noteUserPress()
                 // A first finger: any press still recorded lost its release (dropStalePointers).
                 if (action == MotionEvent.ACTION_DOWN) {
-                    _keyPreviews.dropHeld()
+                    _keyPreviews.clear()
                     if (_pointers.dropStalePointers()) invalidate()
                 }
                 val p = event.actionIndex
@@ -2723,8 +2718,8 @@ class Keyboard2View @JvmOverloads constructor(
             (styled?.key ?: tc.key_activated).border_radius, width.toFloat(), scaleTextSize(value, true),
             topLimit = -_keyPreviews.roomAbove,
         )
-        _keyPreviews.show(pointerId, key, KeyPreviewOverlay.Item(
-            value, frame, colors.fill,
+        _keyPreviews.show(pointerId, KeyPreviewOverlay.Item(
+            value.getString(), frame, colors.fill,
             shadowDy = if (preview.shadow) KeyPreviewOverlay.SHADOW_DY_DP * _theme.density else 0f,
             labelPaint = { tc.key.label_paint(value.hasFlagsAny(KeyValue.FLAG_KEY_FONT), colors.label, frame.labelSize) },
         ))

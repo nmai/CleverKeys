@@ -1149,7 +1149,6 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.theme.KeyboardLooksTest',
     'tribixbite.cleverkeys.theme.LookDynamicColorsTest',
     'tribixbite.cleverkeys.theme.LookPopupsTest',
-    'tribixbite.cleverkeys.theme.KeyPreviewsTest',
     // 2026-10-27 Saga: Theme Manager's custom-theme cards show the current mode's colours.
     'tribixbite.cleverkeys.theme.ThemeManagerCustomCardColoursTest',
     // 2026-10-27: a look's suggestion bar — 3 slots, best (= space commit) centred, typed word left.
