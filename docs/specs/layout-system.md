@@ -452,9 +452,9 @@ suggestion strip and the keys, so a top-row preview rises over the strip instead
 own key under the finger (2026-12-24); a view cannot draw above its own top edge, which is where
 it was drawn before. An IME window cannot draw above itself either, so a preview taller than the
 room above its key still moves down until it fits, and an edge-key preview moves sideways. Every
-finger has its own preview. It ends when the finger lifts, or `LookPreviewPolicy.LINGER_MS`
-(100 ms) later when the release typed the character it shows; a corner swipe, a word swipe, the
-hold popover, a cancelled touch and a reset end it at once (`KeyPreviews`). Colours: `LookPalette.popup` / `popupLabel` (default the letter key and label; Gboard's dark
+finger has its own preview. It ends when the finger lifts, whatever the release typed, and at once
+for a word swipe, the hold popover, a cancelled touch and a reset. Keeping it 100 ms after the
+release was tried and dropped the same day: it felt slower than Gboard. Colours: `LookPalette.popup` / `popupLabel` (default the letter key and label; Gboard's dark
 palettes lift the letter key 15 % towards its label, `LookDynamicColors.raised`, because a shadow
 does not show on dark keys) and,
 for the long-press popover, `popupSelected` / `popupSelectedLabel` (default the Caps Lock

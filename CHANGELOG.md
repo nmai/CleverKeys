@@ -24,9 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Key-press preview** (iOS-, Gboard-, SwiftKey-, Samsung-style and the CleverKeys look). On the
-  top row it rises over the suggestion bar; it used to cover its own key, under your finger. It
-  stays for a tenth of a second after a key is typed, so a quick tap shows it. Gboard-style's
-  bubble and hold popup are a shade lighter than the keys in dark mode; they were the same colour.
+  top row it rises over the suggestion bar; it used to cover its own key, under your finger.
+  Two thumbs each get their own. Gboard-style's bubble and hold popup are a shade lighter than the
+  keys in dark mode; they were the same colour.
 
 ### Fixed
 
