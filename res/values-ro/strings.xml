@@ -1313,6 +1313,8 @@
     <string name="autocorrect_inflection_guard_desc">Lasă neschimbat un cuvânt care este un cuvânt cunoscut plus o terminație precum -s, -ed sau -ing, ca formele care lipsesc din dicționar (immunizations) să nu fie modificate</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Rădăcină cunoscută minimă</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Cel mai scurt cuvânt cunoscut, înainte de terminație, care păstrează cuvântul tastat</string>
+    <string name="autocorrect_tap_positions_title">Folosește poziția atingerii</string>
+    <string name="autocorrect_tap_positions_desc">Ține cont de locul din tastă în care a căzut fiecare atingere, astfel încât o ratare la limită e corectată mai ușor decât o apăsare clară. Pozițiile sunt păstrate doar cât timp este scris cuvântul.</string>
     <string name="autocorrect_channel_distance_cost_title">Costul tastelor depărtate</string>
     <string name="autocorrect_channel_distance_cost_desc">Cost suplimentar pentru o literă greșită departe de tasta dorită. 0 = orice literă greșită costă la fel.</string>
     <string name="autocorrect_channel_indel_cost_title">Costul unei litere lipsă sau în plus</string>

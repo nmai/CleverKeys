@@ -15,6 +15,7 @@ import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
 import tribixbite.cleverkeys.autocorrect.FrequencyFloor
 import tribixbite.cleverkeys.autocorrect.SpaceCommit
+import tribixbite.cleverkeys.autocorrect.WordTaps
 
 /**
  * Pre-tag audit P2 (7fa765ee2): the space path hands the predictor's ACTIVE LANGUAGES to the
@@ -121,6 +122,7 @@ class SpaceCommitRomanOrdinalLanguagesTest {
         val method = SuggestionHandler::class.java.getDeclaredMethod(
             "resolveSpaceCommit",
             String::class.java,
+            WordTaps::class.java,
             Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType,
             Boolean::class.javaPrimitiveType,
@@ -128,7 +130,7 @@ class SpaceCommitRomanOrdinalLanguagesTest {
         )
         method.isAccessible = true
         val isNonProse: () -> Boolean = { false }
-        return method.invoke(handler, word, false, false, false, isNonProse) as SpaceCommit
+        return method.invoke(handler, word, null, false, false, false, isNonProse) as SpaceCommit
     }
 
     private fun Any.setField(name: String, value: Any?) {

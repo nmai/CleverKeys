@@ -11,6 +11,7 @@ import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
 import tribixbite.cleverkeys.autocorrect.FrequencyFloor
+import tribixbite.cleverkeys.autocorrect.WordTaps
 
 /**
  * Pre-tag audit P5 (2026-12-02): the space-commit memo must not survive a language change.
@@ -87,10 +88,10 @@ class AutocorrectMemoLanguageSwapTest {
 
     private fun memoized(word: String): String {
         val method = SuggestionHandler::class.java.getDeclaredMethod(
-            "memoizedAutoCorrect", Predictor::class.java, String::class.java
+            "memoizedAutoCorrect", Predictor::class.java, String::class.java, WordTaps::class.java
         )
         method.isAccessible = true
-        return method.invoke(handler, predictor, word) as String
+        return method.invoke(handler, predictor, word, null) as String
     }
 
     private fun Any.setField(name: String, value: Any?) {

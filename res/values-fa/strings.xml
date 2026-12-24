@@ -1321,6 +1321,8 @@
     <string name="autocorrect_inflection_guard_desc">واژه‌ای که واژه‌ای شناخته‌شده به‌همراه پسوندی مانند -s، -ed یا -ing است دست‌نخورده می‌ماند تا صورت‌هایی که در واژه‌نامه نیستند (immunizations) تغییر نکنند</string>
     <string name="autocorrect_inflection_guard_min_stem_title">کمینهٔ ریشهٔ شناخته‌شده</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">کوتاه‌ترین واژهٔ شناخته‌شده پیش از پسوند که واژهٔ تایپ‌شده را حفظ می‌کند</string>
+    <string name="autocorrect_tap_positions_title">استفاده از محل ضربه</string>
+    <string name="autocorrect_tap_positions_desc">به این توجه می‌کند که هر ضربه به کجای کلید خورده است تا خطای جزئی آسان‌تر از فشردن واضح تصحیح شود. محل‌ها فقط هنگام تایپ همان واژه نگه داشته می‌شوند.</string>
     <string name="autocorrect_channel_distance_cost_title">هزینهٔ کلید دور</string>
     <string name="autocorrect_channel_distance_cost_desc">هزینهٔ اضافی حرف نادرستی که از کلید موردنظر دور است. 0 = همهٔ حروف نادرست هزینهٔ یکسان دارند.</string>
     <string name="autocorrect_channel_indel_cost_title">هزینهٔ حرف جاافتاده یا اضافی</string>

@@ -1296,6 +1296,8 @@
     <string name="autocorrect_inflection_guard_desc">Laisser un mot inchangé s\'il s\'agit d\'un mot connu suivi d\'une terminaison comme -s, -ed ou -ing, afin que les formes absentes du dictionnaire (immunizations) ne soient pas modifiées</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Radical connu minimal</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Longueur minimale du mot connu, avant la terminaison, pour conserver le mot tapé</string>
+    <string name="autocorrect_tap_positions_title">Utiliser la position des appuis</string>
+    <string name="autocorrect_tap_positions_desc">Tient compte de l\'endroit touché sur chaque touche, pour corriger plus facilement un appui juste à côté qu\'un appui net. Les positions ne sont conservées que pendant la saisie du mot.</string>
     <string name="autocorrect_channel_distance_cost_title">Coût des touches éloignées</string>
     <string name="autocorrect_channel_distance_cost_desc">Coût supplémentaire d\'une lettre fausse éloignée de la touche voulue. 0 = toutes les lettres fausses coûtent pareil.</string>
     <string name="autocorrect_channel_indel_cost_title">Coût d\'une lettre manquante ou en trop</string>

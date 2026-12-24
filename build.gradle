@@ -1036,6 +1036,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.FuzzyPrefixMatcherTest',
     // 2026-10-18: noisy-channel autocorrect ranking (edit cost DP, ranker ties, tuning keys).
     'tribixbite.cleverkeys.autocorrect.ChannelRankingTest',
+    // 2026-12-24: where a tap landed, and the price of a wrong letter from it.
+    'tribixbite.cleverkeys.autocorrect.TapPositionsTest',
     'tribixbite.cleverkeys.autocorrect.MorphologyTest',
     'tribixbite.cleverkeys.autocorrect.FrequencyFloorTest',
     'tribixbite.cleverkeys.autocorrect.AutocorrectContextGuardTest',
@@ -2038,6 +2040,10 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.AutoCorrectEndToEndTest',
     // Audit 2026-12-09 row 15: κ — a correction above the maximum cost is not made, one at it is.
     'tribixbite.cleverkeys.autocorrect.MaxCorrectionCostTest',
+    // 2026-12-24: tap positions — key press to typed word to autocorrect, on the real dictionary.
+    'tribixbite.cleverkeys.autocorrect.TapPositionAutocorrectTest',
+    'tribixbite.cleverkeys.CurrentWordTapsTest',
+    'tribixbite.cleverkeys.LetterTapRouteTest',
     // 2026-10-11 Pixel report: the bar highlighted `Hello` for `Helo`, space committed `Help`.
     // Real 98k dictionary: the highlighted bar entry is exactly what space commits.
     'tribixbite.cleverkeys.autocorrect.SpaceCommitPreviewTest',

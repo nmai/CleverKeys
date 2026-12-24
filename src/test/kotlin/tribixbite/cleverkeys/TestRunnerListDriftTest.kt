@@ -59,6 +59,8 @@ class TestRunnerListDriftTest {
         "tribixbite.cleverkeys.CtcRawTraceReplayExport",
         // docs/eval/2026-10-18-channel-autocorrect-ranking.md
         "tribixbite.cleverkeys.autocorrect.ChannelRankingEval",
+        // 2026-12-24: tap positions, measured on a public tap dataset kept outside the repository.
+        "tribixbite.cleverkeys.autocorrect.TapPositionEval",
         // docs/eval/2026-10-11-dropped-double-autocorrect.md
         "tribixbite.cleverkeys.autocorrect.DroppedDoubleAutocorrectEval",
         // docs/eval/2026-10-11-dropped-double-margin.md

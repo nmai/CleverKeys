@@ -84,7 +84,7 @@ review counts are not a current full-tree audit.
 | `secondary-language-integration.md` | Multi-language typing, language detection | ✅ Implemented |
 | `language-specific-dictionary-manager.md` | Per-language dictionary management | ✅ Implemented |
 | `english-dictionary-pipeline.md` | Dictionary generation and quality pipeline | ✅ Complete |
-| `autocorrect-ranking.md` | Tap autocorrect ranking: noisy-channel rule and weights, gates, κ/δ, prefix length, Persian half-space rule | ✅ Implemented (2026-10-23) |
+| `autocorrect-ranking.md` | Tap autocorrect ranking: noisy-channel rule and weights, gates, κ/δ, tap positions, prefix length, Persian half-space rule | ✅ Implemented (2026-12-24) |
 | `typo-drop-rescue-pipeline.md` | Typo-drop rescue triage — superseded 2026-07-02 by `scripts/build_wordlist.py` | 🗄️ Superseded |
 | `short-swipe-customization.md` | Short swipes, explicit templates and verified apostrophe suffixes | ✅ Implemented |
 | `subkey-popover.md` | Hold-then-select subkey popover, assign/edit screens | ✅ Implemented |
@@ -147,6 +147,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-11-22-swedish-accent-spellings.md` | Swedish pass: 33 dropped, 56 kept by measured English/ASCII shares; sv.cklm rebuilt under its gate | ✅ Shipped |
 | `2026-12-02-coverage-baseline.md` | First JaCoCo line/branch coverage of `src/main` from the pure and mock JVM tiers (49.8 % / 48.2 %), per package, top gaps, skipped tests, how to re-run | ✅ Complete |
 | `2026-12-06-device-benchmarks-v150-premem-rc1.md` (+ `2026-12-06-device-benchmarks-data/`) | Memory, cold start, swipe/autocorrect latency, dictionary add and clipboard import on the Pixel 8 Pro, Saga and Note10+: v1.5.0 vs pre-memory (`220a5c0d1`) vs RC1 (`00d738c41`), English only and four languages | ✅ Complete |
+| `2026-12-24-tap-positions.md` | Autocorrect that knows where each tap landed, on 43,735 real taps by 16 people: typos fixed 83 → 94.5 %, wrong words 14 → 4.8 % (held-out people) | ✅ Shipped |
 
 ### `/docs/research/` Research notes
 

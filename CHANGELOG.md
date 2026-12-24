@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Autocorrect knows where you tapped.** It used to know only which key you hit. Now a tap at the
+  edge of a key, right beside another, is easily read as the other letter, and a clear press is
+  trusted more. On recorded typing by 16 people, tested on the eight not used for tuning, it fixes
+  94 of 100 typos instead of 83 and picks a wrong word 5 times instead of 14. Positions are kept in
+  memory for the word being typed, never saved. Settings → Auto-Correction → Ranking & Tuning → Use
+  Tap Position (on).
+
 ### Planned for v2.1
 
 - 50,000-word dictionaries for the languages that ship fewer (most bundled and downloadable

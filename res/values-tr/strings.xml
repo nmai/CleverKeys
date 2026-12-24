@@ -1294,6 +1294,8 @@
     <string name="autocorrect_inflection_guard_desc">Bilinen bir kelime artı -s, -ed veya -ing gibi bir ek olan kelimeyi olduğu gibi bırak; böylece sözlükte olmayan biçimler (immunizations) değiştirilmez</string>
     <string name="autocorrect_inflection_guard_min_stem_title">En kısa bilinen kök</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Yazılan kelimenin korunması için ekten önceki bilinen kelimenin en az uzunluğu</string>
+    <string name="autocorrect_tap_positions_title">Dokunma konumunu kullan</string>
+    <string name="autocorrect_tap_positions_desc">Her dokunuşun tuşun neresine geldiğine bakar; böylece kıl payı kaçan bir harf, net bir basıştan daha kolay düzeltilir. Konumlar yalnızca kelime yazılırken tutulur.</string>
     <string name="autocorrect_channel_distance_cost_title">Uzak tuş maliyeti</string>
     <string name="autocorrect_channel_distance_cost_desc">Kastedilen tuştan uzaktaki yanlış harfin ek maliyeti. 0 = her yanlış harf aynı maliyettedir.</string>
     <string name="autocorrect_channel_indel_cost_title">Eksik veya fazla harf maliyeti</string>

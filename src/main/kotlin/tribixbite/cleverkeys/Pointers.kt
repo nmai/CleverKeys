@@ -1103,6 +1103,12 @@ class Pointers(
             if (ptr_value?.getKind() != KeyValue.Kind.Modifier) clearLatched(notify = false)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "After clearLatched: ptrs_after=${_ptrs.size}")
             removePtr(ptr)
+            // An accessibility click lands on the key's centre whatever the user did: no position.
+            if (pointerId != ACCESSIBILITY_POINTER_ID) {
+                KeyLetter.centreLetterOf(ptr_value)
+                    ?.takeIf { it == KeyLetter.centreLetterOf(ptr.key.keys[0]) }
+                    ?.let { _handler.onLetterTap(it, ptr.downX, ptr.downY) }
+            }
             _handler.onPointerUp(ptr_value, ptr.modifiers)
         }
     }
@@ -3134,6 +3140,9 @@ class Pointers(
          * [modifySelectedKey] or [modifySelectedKey].
          */
         fun onPointerUp(k: KeyValue?, mods: Modifiers)
+
+        /** The next [onPointerUp] types [letter], its key's own, from a press that began at ([x], [y]). */
+        fun onLetterTap(letter: Char, x: Float, y: Float) {}
 
         /** Flags changed because latched or locked keys or cancelled pointers.
          *  @param hapticEvent The haptic event to trigger, or null for no haptic feedback. */

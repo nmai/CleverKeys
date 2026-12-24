@@ -1303,6 +1303,8 @@
     <string name="autocorrect_inflection_guard_desc">Ein Wort unverändert lassen, wenn es ein bekanntes Wort plus eine Endung wie -s, -ed oder -ing ist, damit im Wörterbuch fehlende Formen (immunizations) nicht geändert werden</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Mindestlänge des bekannten Stamms</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Kürzestes bekanntes Wort vor der Endung, bei dem das getippte Wort erhalten bleibt</string>
+    <string name="autocorrect_tap_positions_title">Tipp-Position nutzen</string>
+    <string name="autocorrect_tap_positions_desc">Berücksichtigt, wo auf der Taste jeder Tipp gelandet ist, damit ein knapp verfehlter Buchstabe eher korrigiert wird als ein klar getroffener. Positionen werden nur während der Eingabe des Wortes behalten.</string>
     <string name="autocorrect_channel_distance_cost_title">Kosten für entfernte Tasten</string>
     <string name="autocorrect_channel_distance_cost_desc">Zusatzkosten für einen falschen Buchstaben weit weg von der gemeinten Taste. 0 = jeder falsche Buchstabe kostet gleich viel.</string>
     <string name="autocorrect_channel_indel_cost_title">Kosten für fehlenden oder zusätzlichen Buchstaben</string>

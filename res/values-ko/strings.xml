@@ -1280,6 +1280,8 @@
     <string name="autocorrect_inflection_guard_desc">아는 단어에 -s, -ed, -ing 같은 어미가 붙은 단어는 그대로 두어 사전에 없는 형태(immunizations)가 바뀌지 않게 합니다</string>
     <string name="autocorrect_inflection_guard_min_stem_title">알려진 어간 최소 길이</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">입력한 단어를 유지하는 데 필요한, 어미 앞 아는 단어의 최소 길이</string>
+    <string name="autocorrect_tap_positions_title">탭 위치 사용</string>
+    <string name="autocorrect_tap_positions_desc">각 탭이 키의 어디에 닿았는지 살펴, 정확히 누른 글자보다 살짝 빗나간 글자를 더 쉽게 고칩니다. 위치는 단어를 입력하는 동안에만 보관됩니다.</string>
     <string name="autocorrect_channel_distance_cost_title">먼 키 비용</string>
     <string name="autocorrect_channel_distance_cost_desc">의도한 키에서 먼 틀린 글자의 추가 비용입니다. 0 = 모든 틀린 글자의 비용이 같습니다.</string>
     <string name="autocorrect_channel_indel_cost_title">빠진 글자·남는 글자 비용</string>

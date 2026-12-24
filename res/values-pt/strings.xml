@@ -1286,6 +1286,8 @@
     <string name="autocorrect_inflection_guard_desc">Deixar inalterada uma palavra que seja uma palavra conhecida mais uma terminação como -s, -ed ou -ing, para que formas ausentes do dicionário (immunizations) não sejam alteradas</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Radical conhecido mínimo</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Comprimento mínimo da palavra conhecida, antes da terminação, para manter a palavra digitada</string>
+    <string name="autocorrect_tap_positions_title">Usar a posição do toque</string>
+    <string name="autocorrect_tap_positions_desc">Considera em que ponto da tecla cada toque caiu, para que um erro por pouco seja corrigido mais facilmente do que um toque claro. As posições só são guardadas enquanto a palavra é digitada.</string>
     <string name="autocorrect_channel_distance_cost_title">Custo de tecla distante</string>
     <string name="autocorrect_channel_distance_cost_desc">Custo extra de uma letra errada longe da tecla pretendida. 0 = toda letra errada custa o mesmo.</string>
     <string name="autocorrect_channel_indel_cost_title">Custo de letra em falta ou a mais</string>

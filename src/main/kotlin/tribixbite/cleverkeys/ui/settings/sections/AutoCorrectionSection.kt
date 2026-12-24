@@ -456,6 +456,16 @@ private fun SettingsActivity.ChannelRankingControls(tuning: AutocorrectTuning) {
     val sliders = AutocorrectTuningSliders
     val weights = tuning.channel
 
+    SettingsSwitch(
+        title = stringResource(R.string.autocorrect_tap_positions_title),
+        description = stringResource(R.string.autocorrect_tap_positions_desc),
+        checked = tuning.tapPositionsEnabled,
+        onCheckedChange = {
+            autocorrectTuning = tuning.copy(tapPositionsEnabled = it)
+            saveSetting(Keys.TAP_POSITIONS_ENABLED.key, it)
+        }
+    )
+
     SettingsSlider(
         title = stringResource(R.string.autocorrect_channel_distance_cost_title),
         description = stringResource(R.string.autocorrect_channel_distance_cost_desc),

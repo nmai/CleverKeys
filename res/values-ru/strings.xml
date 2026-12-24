@@ -1294,6 +1294,8 @@
     <string name="autocorrect_inflection_guard_desc">Не трогать слово, если это известное слово с окончанием вроде -s, -ed или -ing, чтобы не менять формы, которых нет в словаре (immunizations)</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Минимальная длина основы</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Самое короткое известное слово перед окончанием, при котором набранное слово сохраняется</string>
+    <string name="autocorrect_tap_positions_title">Учитывать место касания</string>
+    <string name="autocorrect_tap_positions_desc">Учитывает, на какую часть клавиши пришлось каждое касание, поэтому небольшой промах исправляется легче, чем чёткое нажатие. Позиции хранятся, только пока набирается слово.</string>
     <string name="autocorrect_channel_distance_cost_title">Стоимость дальней клавиши</string>
     <string name="autocorrect_channel_distance_cost_desc">Доплата за ошибочную букву далеко от нужной клавиши. 0 = все ошибочные буквы стоят одинаково.</string>
     <string name="autocorrect_channel_indel_cost_title">Стоимость пропущенной или лишней буквы</string>

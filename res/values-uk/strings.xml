@@ -1300,6 +1300,8 @@
     <string name="autocorrect_inflection_guard_desc">Не змінювати слово, якщо це відоме слово із закінченням на кшталт -s, -ed або -ing, щоб не змінювати форм, яких немає у словнику (immunizations)</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Мінімальна довжина основи</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Найкоротше відоме слово перед закінченням, за якого набране слово зберігається</string>
+    <string name="autocorrect_tap_positions_title">Враховувати місце дотику</string>
+    <string name="autocorrect_tap_positions_desc">Враховує, на яку частину клавіші припав кожен дотик, тому невеликий промах виправляється легше, ніж чітке натискання. Позиції зберігаються, лише поки набирається слово.</string>
     <string name="autocorrect_channel_distance_cost_title">Вартість далекої клавіші</string>
     <string name="autocorrect_channel_distance_cost_desc">Доплата за хибну літеру далеко від потрібної клавіші. 0 = усі хибні літери коштують однаково.</string>
     <string name="autocorrect_channel_indel_cost_title">Вартість пропущеної чи зайвої літери</string>

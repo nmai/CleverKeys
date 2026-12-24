@@ -22,6 +22,8 @@ import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodSubtype
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
+import tribixbite.cleverkeys.autocorrect.LetterTap
 import tribixbite.cleverkeys.minimize.KeyboardMinimizer
 import tribixbite.cleverkeys.minimize.MinimizedKeyboardView
 import tribixbite.cleverkeys.minimize.MinimizedStyle
@@ -2357,6 +2359,16 @@ class CleverKeysService : InputMethodService(),
 
     fun handleRegularTyping(text: String) {
         _suggestionBridge.handleRegularTyping(text)
+    }
+
+    /**
+     * The key press being handled, for the letter it types (null once it has been). Dropped while
+     * "Use Tap Position" is off, so nothing is kept then.
+     */
+    fun offerLetterTap(tap: LetterTap?) {
+        if (::_contextTracker.isInitialized) {
+            _contextTracker.offerTap(tap?.takeIf { AutocorrectTuning.of(_config).tapPositionsEnabled })
+        }
     }
 
     fun handleBackspace() {

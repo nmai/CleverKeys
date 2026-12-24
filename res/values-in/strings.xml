@@ -1292,6 +1292,8 @@
     <string name="autocorrect_inflection_guard_desc">Biarkan kata yang merupakan kata dikenal ditambah akhiran seperti -s, -ed, atau -ing, agar bentuk yang tidak ada di kamus (immunizations) tidak diubah</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Kata dasar dikenal minimum</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Kata dikenal terpendek sebelum akhiran yang membuat kata ketikan dipertahankan</string>
+    <string name="autocorrect_tap_positions_title">Gunakan posisi ketukan</string>
+    <string name="autocorrect_tap_positions_desc">Memperhatikan bagian tombol yang terkena setiap ketukan, sehingga ketukan yang sedikit meleset lebih mudah dikoreksi daripada tekanan yang jelas. Posisi hanya disimpan selama kata diketik.</string>
     <string name="autocorrect_channel_distance_cost_title">Biaya tombol jauh</string>
     <string name="autocorrect_channel_distance_cost_desc">Biaya tambahan huruf salah yang jauh dari tombol yang dimaksud. 0 = setiap huruf salah berbiaya sama.</string>
     <string name="autocorrect_channel_indel_cost_title">Biaya huruf hilang atau berlebih</string>

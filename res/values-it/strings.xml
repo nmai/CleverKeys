@@ -1326,6 +1326,8 @@
     <string name="autocorrect_inflection_guard_desc">Lascia invariata una parola che è una parola nota più una desinenza come -s, -ed o -ing, così le forme assenti dal dizionario (immunizations) non vengono modificate</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Radice nota minima</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Lunghezza minima della parola nota, prima della desinenza, per mantenere la parola digitata</string>
+    <string name="autocorrect_tap_positions_title">Usa la posizione del tocco</string>
+    <string name="autocorrect_tap_positions_desc">Tiene conto del punto del tasto colpito da ogni tocco, così un errore di poco viene corretto più facilmente di una pressione netta. Le posizioni si conservano solo mentre si digita la parola.</string>
     <string name="autocorrect_channel_distance_cost_title">Costo dei tasti lontani</string>
     <string name="autocorrect_channel_distance_cost_desc">Costo aggiuntivo di una lettera sbagliata lontana dal tasto voluto. 0 = ogni lettera sbagliata costa uguale.</string>
     <string name="autocorrect_channel_indel_cost_title">Costo di lettera mancante o in più</string>

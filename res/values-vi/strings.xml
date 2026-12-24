@@ -1308,6 +1308,8 @@
     <string name="autocorrect_inflection_guard_desc">Giữ nguyên một từ là từ đã biết cộng đuôi như -s, -ed hoặc -ing, để các dạng không có trong từ điển (immunizations) không bị đổi</string>
     <string name="autocorrect_inflection_guard_min_stem_title">Gốc từ đã biết tối thiểu</string>
     <string name="autocorrect_inflection_guard_min_stem_desc">Độ dài ngắn nhất của từ đã biết trước đuôi để giữ nguyên từ đã gõ</string>
+    <string name="autocorrect_tap_positions_title">Dùng vị trí chạm</string>
+    <string name="autocorrect_tap_positions_desc">Xem mỗi lần chạm rơi vào đâu trên phím, để chữ chạm lệch một chút dễ được sửa hơn chữ nhấn rõ ràng. Vị trí chỉ được giữ trong lúc gõ từ đó.</string>
     <string name="autocorrect_channel_distance_cost_title">Chi phí phím xa</string>
     <string name="autocorrect_channel_distance_cost_desc">Chi phí thêm cho chữ sai ở xa phím định gõ. 0 = mọi chữ sai có cùng chi phí.</string>
     <string name="autocorrect_channel_indel_cost_title">Chi phí chữ thiếu hoặc thừa</string>
