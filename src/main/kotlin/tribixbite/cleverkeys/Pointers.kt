@@ -225,6 +225,9 @@ class Pointers(
         return false
     }
 
+    /** What the key finger [pointerId] is holding types, modifiers applied; null if it holds none. */
+    fun pressedValue(pointerId: Int): KeyValue? = getPtr(pointerId)?.value
+
     /** See [FLAG_P_*] flags. Returns [-1] if the key is not pressed. */
     fun getKeyFlags(kv: KeyValue): Int {
         for (p in _ptrs) {

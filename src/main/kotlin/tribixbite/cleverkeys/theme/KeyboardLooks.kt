@@ -172,6 +172,8 @@ object KeyboardLooks {
             keyShadow = 0, keyBorder = argb(0x38393F),
             barBackground = argb(0x1E1F25), barText = argb(0xE2E2E9), barHighlight = argb(0xE2E2E9),
             barSeparator = argb(0x44464F), swipeTrail = argb(0xB0C6FF),
+            // The letter key lifted towards its label (LookDynamicColors.raised).
+            popup = argb(0x525259),
             latchedKey = argb(0x404659), latchedLabel = argb(0xDCE2F9),
         ),
         geometry = LookGeometry(

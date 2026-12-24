@@ -3,6 +3,7 @@ package tribixbite.cleverkeys.theme
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
+import tribixbite.cleverkeys.SuggestionBarPalette
 import kotlin.math.sqrt
 
 /**
@@ -109,6 +110,32 @@ class LookPopupsTest {
             assertWithMessage("${look.id}: the label stays inside the moved head")
                 .that(right.labelCenterX).isIn(com.google.common.collect.Range.closed(right.headLeft, right.headRight))
         }
+    }
+
+    @Test
+    fun aTopRowPreviewRisesAsFarAsTheRoomAboveTheKeysAllows() {
+        for (look in KeyboardLooks.ALL) {
+            fun top(room: Float) =
+                LookPreviewPolicy.frame(look.preview, kx, 0f, kw, kh, kr, viewW, label, topLimit = -room)
+            val free = top(room = 10_000f)
+            assertWithMessage("${look.id}: rises above the view's top edge").that(free.headTop).isLessThan(0f)
+            val tight = top(room = 20f)
+            assertWithMessage("${look.id}: stops at the window's top edge").that(tight.headTop).isWithin(0.01f).of(-20f)
+            assertWithMessage("${look.id}: moved, not squashed")
+                .that(tight.headBottom - tight.headTop).isWithin(0.01f).of(free.headBottom - free.headTop)
+            assertWithMessage("${look.id}: the label moves with it")
+                .that(tight.labelCenterY - tight.headTop).isWithin(0.01f).of(free.labelCenterY - free.headTop)
+        }
+    }
+
+    /** On dark keys a shadow does not show: a letter-key coloured bubble melted into the keys it covers. */
+    @Test
+    fun gboardsDarkPopupStandsOutFromTheLetterKeysItCovers() {
+        val p = KeyboardLooks.gboardLook.dark
+        assertThat(p.popup).isEqualTo(LookDynamicColors.raised(p.key, p.label))
+        assertThat(SuggestionBarPalette.contrastRatio(LookPopupColors.of(p).fill, p.key)).isGreaterThan(1.25)
+        assertWithMessage("a lift the label cannot afford is not made")
+            .that(LookDynamicColors.raised(0xFF666666.toInt(), 0xFFE5E4E9.toInt())).isEqualTo(0xFF666666.toInt())
     }
 
     @Test

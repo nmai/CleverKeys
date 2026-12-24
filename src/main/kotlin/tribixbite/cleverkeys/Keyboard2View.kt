@@ -45,6 +45,7 @@ import tribixbite.cleverkeys.popover.SubkeyPopoverMetrics
 import tribixbite.cleverkeys.popover.SubkeyPopoverRenderer
 import tribixbite.cleverkeys.popover.SubkeyPopoverState
 import tribixbite.cleverkeys.prefs.ConfigSnapshot
+import tribixbite.cleverkeys.theme.LookPreviewPolicy
 import tribixbite.cleverkeys.theme.LookUserYield
 import tribixbite.cleverkeys.theme.ThemeProvider
 import java.util.ArrayList
@@ -231,6 +232,14 @@ class Keyboard2View @JvmOverloads constructor(
     enum class Vertical {
         TOP, CENTER, BOTTOM
     }
+
+    /**
+     * A look's key-press previews ([showKeyPreview]). Declared here because [reset] runs during
+     * construction.
+     */
+    private val _keyPreviews = KeyPreviewOverlay(this)
+    /** What the release being dispatched typed ([onTouch], [onPointerUp]); null = nothing. */
+    private var _typedOnRelease: KeyValue? = null
 
     // reset() runs during construction, so cancellation state must exist before init.
     private var continuousSegmenter: tribixbite.cleverkeys.gesture.ContinuousSwipe<KeyboardData.Key>? = null
@@ -689,6 +698,7 @@ class Keyboard2View @JvmOverloads constructor(
             // drawable's own visibility callback, and free the keys' GPU layer until shown.
             backdrop?.stopMotion()
             releaseKeysNode()
+            _keyPreviews.clear()
         }
     }
 
@@ -703,6 +713,7 @@ class Keyboard2View @JvmOverloads constructor(
         cancelContinuousSwipe()
         _mods = Pointers.Modifiers.EMPTY
         _pointers.clear()
+        _keyPreviews.clear()
         requestLayout()
         invalidate()
     }
@@ -713,6 +724,7 @@ class Keyboard2View @JvmOverloads constructor(
     fun clearSwipeState() {
         // Clear any ongoing swipe gestures
         _pointers.clear()
+        _keyPreviews.clear()
         invalidate()
     }
 
@@ -896,6 +908,7 @@ class Keyboard2View @JvmOverloads constructor(
     }
 
     override fun onPointerUp(k: KeyValue?, mods: Pointers.Modifiers) {
+        _typedOnRelease = k
         // [key_up] must be called before [updateFlags]. The latter might disable flags.
         _config.handler?.key_up(k, mods)
         updateFlags()
@@ -1109,6 +1122,8 @@ class Keyboard2View @JvmOverloads constructor(
             eventTimeMs = touchEventTimeMs.takeIf { it >= 0L },
             pathTimeMs = touchPathTimeMs.takeIf { it >= 0L },
         )
+        // A word swipe names no single key.
+        if (recognizer.isSwipeTyping()) _keyPreviews.clear()
         // Always invalidate to show visual trail, even before swipe typing confirmed
         invalidate()
     }
@@ -1283,6 +1298,7 @@ class Keyboard2View @JvmOverloads constructor(
     }
 
     override fun onSubkeyPopoverShow(state: SubkeyPopoverState) {
+        _keyPreviews.clear()
         _subkeyPopover = state
         invalidate()
     }
@@ -1760,28 +1776,36 @@ class Keyboard2View @JvmOverloads constructor(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 // The release position feeds the CTC trace's single lift sample.
                 val p = event.actionIndex
+                val pointerId = event.getPointerId(p)
+                _typedOnRelease = null
                 try {
-                    _pointers.onTouchUp(event.getPointerId(p), event.getX(p), event.getY(p))
+                    _pointers.onTouchUp(pointerId, event.getX(p), event.getY(p))
                 } finally {
-                    // A look's key-press preview is drawn while the key is down: redraw on every
-                    // release, whichever path the release took and even if a key action threw,
-                    // so the preview can never outlive the press (maintainer 2026-10-30).
+                    // On every release, whichever path it took and even if a key action threw: the
+                    // key-press preview ends now, or a fixed moment later when its character was
+                    // typed (KeyPreviews; it had once outlived a lost release, maintainer
+                    // 2026-10-30), and the key is redrawn unpressed.
+                    _keyPreviews.release(pointerId, _typedOnRelease)
                     if (_theme.lookPreview != null) invalidate()
                 }
             }
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 noteUserPress()
                 // A first finger: any press still recorded lost its release (dropStalePointers).
-                if (action == MotionEvent.ACTION_DOWN && _pointers.dropStalePointers()) invalidate()
+                if (action == MotionEvent.ACTION_DOWN) {
+                    _keyPreviews.dropHeld()
+                    if (_pointers.dropStalePointers()) invalidate()
+                }
                 val p = event.actionIndex
                 val tx = event.getX(p)
                 val ty = event.getY(p)
                 val key = getKeyAtPosition(tx, ty)
                 if (key != null) {
                     _pointers.onTouchDown(tx, ty, event.getPointerId(p), key)
-                    // A look's key-press preview must appear at touch-down. With swipe typing on,
-                    // a character key's down is DEFERRED (Pointers: no onPointerDown, so no
-                    // redraw) until release; redraw here so the pressed key and its preview show.
+                    showKeyPreview(event.getPointerId(p), key)
+                    // The pressed key must show at touch-down, as its preview does. With swipe
+                    // typing on, a character key's down is DEFERRED (Pointers: no onPointerDown,
+                    // so no redraw) until release; redraw here.
                     if (_theme.lookPreview != null) invalidate()
                 }
             }
@@ -1811,6 +1835,7 @@ class Keyboard2View @JvmOverloads constructor(
             }
             MotionEvent.ACTION_CANCEL -> {
                 _pointers.onTouchCancel()
+                _keyPreviews.clear()
                 invalidate()
             }
             else -> return false
@@ -2258,7 +2283,7 @@ class Keyboard2View @JvmOverloads constructor(
         _keysDirty = true
     }
 
-    /** The keyboard itself: every key, its labels, the swipe trail and the key-press preview. */
+    /** The keyboard itself: every key, its labels and the swipe trail ([KeyPreviewOverlay] draws the previews). */
     private fun drawKeys(canvas: Canvas) {
         val keyboard = _keyboard ?: return
         val tc = _tc ?: return
@@ -2281,11 +2306,6 @@ class Keyboard2View @JvmOverloads constructor(
         val legends = tribixbite.cleverkeys.theme.LookLegendPolicy.effective(_theme.lookLegends, snap.look_show_hints)
         val allLegends = legends == tribixbite.cleverkeys.theme.LookLegends.ALL
         val pills = _theme.lookPillKeys
-        // A look's key-press preview (LookPreviewPolicy): the first pressed character key is
-        // remembered here and its preview drawn above every key after the loop.
-        val lookPreview = _theme.lookPreview
-        var previewKv: KeyValue? = null
-        var previewX = 0f; var previewY = 0f; var previewW = 0f; var previewH = 0f; var previewR = 0f
         var rowY = tc.margin_top
 
         for (row in keyboard.rows) {
@@ -2365,15 +2385,6 @@ class Keyboard2View @JvmOverloads constructor(
                         tc_key.border_radius, keyW, keyH,
                     )
                 drawKeyFrame(canvas, x, y, keyW, keyH, tc_key, radius)
-                if (lookPreview != null && isKeyDown && previewKv == null && kv0 != null &&
-                    tribixbite.cleverkeys.theme.LookPreviewPolicy.shows(
-                        lookPreview, snap.look_key_preview,
-                        isCharacter = kv0.getKind() == KeyValue.Kind.Char || kv0.getKind() == KeyValue.Kind.String,
-                        isSpace = kv0.getKind() == KeyValue.Kind.Char && kv0.getChar() == ' ',
-                    )
-                ) {
-                    previewKv = kv0; previewX = x; previewY = y; previewW = keyW; previewH = keyH; previewR = radius
-                }
                 // The main label's drawn width bounds the W/E sublabel slots (SubLabelSizing).
                 // A look hides CleverKeys' space-bar glyph with the other hints (LookLegendPolicy).
                 val isSpace = kv0 != null && kv0.getKind() == KeyValue.Kind.Char && kv0.getChar() == ' '
@@ -2421,12 +2432,6 @@ class Keyboard2View @JvmOverloads constructor(
                 cursorX = cellX + _keyWidth * k.width
             }
             rowY += row.height * tc.row_height
-        }
-
-        // A look's key-press preview, above the keys; not while swipe typing or in the popover.
-        if (previewKv != null && lookPreview != null && _subkeyPopover == null &&
-            _swipeRecognizer?.isSwipeTyping() != true) {
-            drawKeyPreview(canvas, lookPreview, previewKv, previewX, previewY, previewW, previewH, previewR, tc)
         }
 
         // Draw swipe trail if swipe typing is enabled and active
@@ -2514,6 +2519,7 @@ class Keyboard2View @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         cancelContinuousSwipe()
+        _keyPreviews.detach()
         super.onDetachedFromWindow()
         (background as? tribixbite.cleverkeys.theme.BackdropDrawable)?.stopMotion()
         releaseKeysNode()
@@ -2690,36 +2696,38 @@ class Keyboard2View @JvmOverloads constructor(
     }
 
     /**
-     * Draw a look's key-press preview for [kv] pressed at ([keyX], [keyY]) size [keyW] × [keyH]
-     * with corner radius [keyR] ([tribixbite.cleverkeys.theme.LookPreviewPolicy.frame]: shape,
-     * size and clamping inside the view; colours from [Theme.lookPopupColors]).
+     * Show the look's key-press preview for [key], just pressed by finger [pointerId]: a character
+     * key other than space, on a look that has one, with the preference on ([LookPreviewPolicy]).
+     * Shape, size and clamping are [LookPreviewPolicy.frame]'s, around the frame the key is drawn
+     * in (its cell less its gaps); the label is what the key is about to type.
      */
-    private fun drawKeyPreview(
-        canvas: Canvas, preview: tribixbite.cleverkeys.theme.LookPreview, kv: KeyValue,
-        keyX: Float, keyY: Float, keyW: Float, keyH: Float, keyR: Float, tc: Theme.Computed,
-    ) {
+    private fun showKeyPreview(pointerId: Int, key: KeyboardData.Key) {
+        val preview = _theme.lookPreview ?: return
         val colors = _theme.lookPopupColors ?: return
-        val modifiedKv = modifyKey(kv, _mods) ?: return
-        val f = tribixbite.cleverkeys.theme.LookPreviewPolicy.frame(
-            preview, keyX, keyY, keyW, keyH, keyR, width.toFloat(), scaleTextSize(modifiedKv, true),
+        val tc = _tc ?: return
+        val kv0 = key.keys[0] ?: return
+        if (!LookPreviewPolicy.shows(
+                preview, _config.snapshot.look_key_preview,
+                isCharacter = kv0.getKind() == KeyValue.Kind.Char || kv0.getKind() == KeyValue.Kind.String,
+                isSpace = kv0.getKind() == KeyValue.Kind.Char && kv0.getChar() == ' ',
+            )
+        ) return
+        val value = _pointers.pressedValue(pointerId) ?: return
+        val cell = keyBounds(key) ?: return
+        val styled = key.style?.let { tc.styledFrame(Theme.Computed.KeyRole.ACTIVATED, it) }
+        val hGap = styled?.horizontalMargin ?: tc.horizontal_margin
+        val vGap = styled?.verticalMargin ?: tc.vertical_margin
+        val frame = LookPreviewPolicy.frame(
+            preview, cell.left + hGap / 2f, cell.top + vGap / 2f,
+            cell.right - cell.left - hGap, cell.bottom - cell.top - vGap,
+            (styled?.key ?: tc.key_activated).border_radius, width.toFloat(), scaleTextSize(value, true),
+            topLimit = -_keyPreviews.roomAbove,
         )
-        val fill = _previewFillPaint
-        fill.color = colors.fill
-        if (preview.shadow) {
-            val dy = PREVIEW_SHADOW_DY_DP * _theme.density
-            _previewShadowPaint.color = PREVIEW_SHADOW_COLOR
-            _tmpRect.set(f.headLeft, f.headTop + dy, f.headRight, f.headBottom + dy)
-            canvas.drawRoundRect(_tmpRect, f.headRadius, f.headRadius, _previewShadowPaint)
-        }
-        if (f.hasNeck) {
-            _tmpRect.set(f.neckLeft, f.neckTop, f.neckRight, f.neckBottom)
-            canvas.drawRoundRect(_tmpRect, f.neckRadius, f.neckRadius, fill)
-        }
-        _tmpRect.set(f.headLeft, f.headTop, f.headRight, f.headBottom)
-        canvas.drawRoundRect(_tmpRect, f.headRadius, f.headRadius, fill)
-        val p = tc.key.label_paint(modifiedKv.hasFlagsAny(KeyValue.FLAG_KEY_FONT), colors.label, f.labelSize)
-        val label = modifiedKv.getString()
-        canvas.drawText(label, f.labelCenterX, f.labelCenterY - (p.ascent() + p.descent()) / 2f, p)
+        _keyPreviews.show(pointerId, key, KeyPreviewOverlay.Item(
+            value, frame, colors.fill,
+            shadowDy = if (preview.shadow) KeyPreviewOverlay.SHADOW_DY_DP * _theme.density else 0f,
+            labelPaint = { tc.key.label_paint(value.hasFlagsAny(KeyValue.FLAG_KEY_FONT), colors.label, frame.labelSize) },
+        ))
     }
 
     /**
@@ -3034,9 +3042,6 @@ class Keyboard2View @JvmOverloads constructor(
 
         private var _currentWhat = 0
         private val _tmpRect = RectF()
-        /** Key-press preview paints (a look's), allocated once. */
-        private val _previewFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val _previewShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         /**
          * A look's editor-action icon. Caps and joins are set where it is drawn, not here: this
          * companion initialises with the class, and the host tests' android stubs have no
@@ -3045,9 +3050,6 @@ class Keyboard2View @JvmOverloads constructor(
         private val _actionIconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         /** Lazy: the host tests' android stubs throw from `Path()`, and this companion initialises with the class. */
         private val _actionIconPath by lazy { android.graphics.Path() }
-        /** Gboard-style preview elevation: a soft offset shadow. */
-        private const val PREVIEW_SHADOW_DY_DP = 1.5f
-        private const val PREVIEW_SHADOW_COLOR = 0x33000000
 
         /**
          * Audit H-8: whether a key cell has nothing to render — all nine slots null and

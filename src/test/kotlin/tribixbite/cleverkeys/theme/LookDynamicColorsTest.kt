@@ -75,6 +75,10 @@ class LookDynamicColorsTest {
         assertWithMessage("dark pressed: the label at 10 % over the key")
             .that(d.keyPressed).isEqualTo(LookDynamicColors.blend(dark.onSurface, dark.surfaceBright, 0.10f))
         assertWithMessage("…which is lighter than the key").that(lum(d.keyPressed)).isGreaterThan(lum(d.key))
+        assertWithMessage("dark pop-ups are raised off the letter keys, their label unchanged")
+            .that(LookPopupColors.of(d)).isEqualTo(
+                LookPopupColors(LookDynamicColors.raised(d.key, dark.onSurface), dark.onSurface, dark.primary, dark.onPrimary))
+        assertThat(lum(LookPopupColors.of(d).fill)).isGreaterThan(lum(d.keyPressed))
     }
 
     @Test

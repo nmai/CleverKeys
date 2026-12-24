@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.KeyPreviewOverlay
 import tribixbite.cleverkeys.Keyboard2View
 import tribixbite.cleverkeys.prefs.ConfigSnapshot
 import tribixbite.cleverkeys.testsupport.FrameworkStubBodies
@@ -35,6 +36,7 @@ class KeyboardWindowHiddenStopsBackdropTest {
 
     private lateinit var backdrop: BackdropDrawable
     private lateinit var view: Keyboard2View
+    private lateinit var keyPreviews: KeyPreviewOverlay
 
     @Before
     fun setUp() {
@@ -54,6 +56,8 @@ class KeyboardWindowHiddenStopsBackdropTest {
         val config = mockk<Config>(relaxed = true)
         every { config.snapshot } returns snapshot
         Keyboard2View::class.java.getDeclaredField("_config").apply { isAccessible = true }.set(view, config)
+        keyPreviews = mockk(relaxed = true)
+        Keyboard2View::class.java.getDeclaredField("_keyPreviews").apply { isAccessible = true }.set(view, keyPreviews)
     }
 
     @After
@@ -80,6 +84,15 @@ class KeyboardWindowHiddenStopsBackdropTest {
     fun anInvisibleKeyboardWindowStopsTheBackdropMotion() {
         windowVisibility(View.INVISIBLE)
         verify(exactly = 1) { backdrop.stopMotion() }
+    }
+
+    /** A key held or just typed as the keyboard went away is not still previewed when it comes back. */
+    @Test
+    fun aHiddenKeyboardWindowEndsTheKeyPreviews() {
+        windowVisibility(View.VISIBLE)
+        verify(exactly = 0) { keyPreviews.clear() }
+        windowVisibility(View.GONE)
+        verify(exactly = 1) { keyPreviews.clear() }
     }
 
     /** Control: the same call with the window shown moves the backdrop and stops nothing. */

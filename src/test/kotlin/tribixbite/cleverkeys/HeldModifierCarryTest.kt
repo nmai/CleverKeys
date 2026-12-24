@@ -231,6 +231,7 @@ class HeldModifierCarryTest {
         every { view.onPointerFlagsChanged(any()) } just runs
         every { view.background } returns null // android.jar stub otherwise (onTouch reads it)
         view.setField("_pointers", pointers)
+        view.setField("_keyPreviews", mockk<KeyPreviewOverlay>(relaxed = true))
         view.setField("_keyboard2", service)
         view.setField("_previewMode", preview)
         return view

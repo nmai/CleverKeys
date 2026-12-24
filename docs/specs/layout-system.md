@@ -447,9 +447,16 @@ SwiftKey's key-wide column (`COLUMN`) and Samsung's plate (`PLATE`) — for char
 (not space or function keys), unless Appearance → "Key-press preview"
 (`look_key_preview`, named "… on familiar looks" until 2026-11-06, boolean, default ON, `SettingsDefaults`) is off. Because the preference
 is new, there is no earlier user choice to respect; turning it off is the user's choice and the
-look never overrides it. The preview is drawn inside the keyboard view (an IME window cannot
-draw above itself): a top-row preview moves down until it fits and an edge-key preview moves
-sideways. Colours: `LookPalette.popup` / `popupLabel` (default the letter key and label) and,
+look never overrides it. `KeyPreviewOverlay` draws it in the overlay of the view that holds the
+suggestion strip and the keys, so a top-row preview rises over the strip instead of covering its
+own key under the finger (2026-12-24); a view cannot draw above its own top edge, which is where
+it was drawn before. An IME window cannot draw above itself either, so a preview taller than the
+room above its key still moves down until it fits, and an edge-key preview moves sideways. Every
+finger has its own preview. It ends when the finger lifts, or `LookPreviewPolicy.LINGER_MS`
+(100 ms) later when the release typed the character it shows; a corner swipe, a word swipe, the
+hold popover, a cancelled touch and a reset end it at once (`KeyPreviews`). Colours: `LookPalette.popup` / `popupLabel` (default the letter key and label; Gboard's dark
+palettes lift the letter key 15 % towards its label, `LookDynamicColors.raised`, because a shadow
+does not show on dark keys) and,
 for the long-press popover, `popupSelected` / `popupSelectedLabel` (default the Caps Lock
 fill and label); `SubkeyPopoverRenderer` then draws an opaque panel in the popup colour with
 the selected alternative on the selected colour (Gboard: a primary circle).
