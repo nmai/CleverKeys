@@ -442,8 +442,9 @@ are at the top right at 50 % of the label colour. CleverKeys draws a look's hint
 digits, or all hints when the user turns them on) at those proportions in the look's hint
 colour, with corner hints kept clear of rounded and pill corners.
 
-**What CleverKeys cannot reproduce.** A preview cannot rise above the keyboard window, so a
-top-row preview is drawn lower than Gboard's or iOS's; the iOS balloon's S-curve neck is
+**What CleverKeys cannot reproduce.** A preview cannot rise above the keyboard window. (Until
+2026-12-24 it could not rise above the keys either, and a top-row preview covered its own key;
+it now rises over the suggestion strip, as Gboard's does.) The iOS balloon's S-curve neck is
 approximated by a rounded neck rectangle; Gboard's "…" marker is not drawn.
 
 ---

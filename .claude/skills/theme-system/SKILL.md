@@ -142,9 +142,13 @@ key-magnifier or suggestion-bar colours. As built at HEAD, 2026-10-27.
 13. **Look pop-ups, hint style, letter keys, wallpaper colours** (2026-10-28,
    `theme/LookPopups.kt`, `theme/LookDynamicColors.kt`; spec `layout-system.md`). A look's
    `preview` (`LookPreviewShape` BUBBLE Gboard / BALLOON iOS / COLUMN SwiftKey / PLATE Samsung)
-   is drawn by `Keyboard2View.drawKeyPreview` for the pressed CHARACTER key, inside the view
-   (`LookPreviewPolicy.frame` moves a top-row preview down and edge previews inward), unless
-   `look_key_preview` (default ON) is off; non-look themes draw none. Preview and popover
+   is resolved by `Keyboard2View.showKeyPreview` at touch-down of a CHARACTER key and drawn by
+   `KeyPreviewOverlay` in the overlay of the view's PARENT, so a top-row preview rises over the
+   suggestion strip (`LookPreviewPolicy.frame` takes that room as `topLimit` and moves edge
+   previews inward), unless `look_key_preview` (default ON) is off; non-look themes draw none.
+   `theme/KeyPreviews.kt` decides how long: a typed key's stays 100 ms after the release, any
+   other release ends it, and nothing may leave it open-ended. New code that drops presses
+   (`_pointers.clear()`) must also call `_keyPreviews.clear()`. Preview and popover
    colours are `LookPopupColors.of(palette)` (`popup*` fields, 0 = letter key / Caps Lock
    roles); `SubkeyPopoverRenderer` uses them when `Theme.lookPopupColors` is set. Corner labels
    on a look use `LookHintStyle` via `LookHintLayout` (fraction of the look's label × the user's
@@ -349,7 +353,7 @@ key-magnifier or suggestion-bar colours. As built at HEAD, 2026-10-27.
 | `theme/CustomThemeManager.kt`, `theme/CustomThemePrefPolicy.kt` | DIY store, pref coherence |
 | `theme/KeyboardViewThemeTracker.kt` | keyboard-view stale detection (id + name + runtime colours) |
 | `theme/KeyboardLook.kt`, `theme/KeyboardLooks.kt`, `theme/KeyboardLookSchemes.kt`, `theme/LookTypeface.kt`, `PredefinedLayoutThemes.kt` | looks: data + geometry precedence, the four built-ins, palette → scheme, label weight, predefined layouts' XML looks |
-| `theme/LookPopups.kt`, `theme/LookDynamicColors.kt` | looks: key-press preview, popup colours, hint style; wallpaper (Material You) mapping + contrast floors |
+| `theme/LookPopups.kt`, `theme/KeyPreviews.kt`, `KeyPreviewOverlay.kt`, `theme/LookDynamicColors.kt` | looks: key-press preview (shape, lifetime, drawing), popup colours, hint style; wallpaper (Material You) mapping + contrast floors |
 | `theme/ThemeEditorPreview.kt`, `theme/ThemePreviewScene.kt` | Theme Creator preview |
 | `theme/MaterialThemeManager.kt`, `theme/CleverKeysTheme.kt`, `KeyboardShapes.kt`, `KeyboardTypography.kt` | Settings-app Compose theme |
 | `activities/ThemeSettingsActivity.kt` | Theme Manager + Theme Creator UI, `BUILTIN_THEMES` |
