@@ -128,12 +128,12 @@ class Keyboard2ViewContinuousLifecycleTest {
         listOf(KeyValue.makeCharKey(c), null, null, null, null, null, null, null, null), null, 0, 1f, 0f, null)
 
     private fun layoutWith(vararg keys: KeyboardData.Key): KeyboardData {
-        // The private primary constructor (17 parameters since symbols_pane, 2026-10-28).
-        val ctor = KeyboardData::class.java.declaredConstructors.first { it.parameterCount == 17 }
+        // The private primary constructor (19 parameters since numbers_pane and narrow_layout, 2026-12-24).
+        val ctor = KeyboardData::class.java.declaredConstructors.first { it.parameterCount == 19 }
         ctor.isAccessible = true
         return ctor.newInstance(listOf(KeyboardData.Row(keys.toList(), 1f, 0f)), keys.size.toFloat(), 1f,
             null, null, null, "test", false, false, false, false, null, null, emptyMap<String, String>(), null, emptyList<String>(),
-            null) as KeyboardData
+            null, null, null) as KeyboardData
     }
 
     private fun collapsedReadback(): EditorReadback =
