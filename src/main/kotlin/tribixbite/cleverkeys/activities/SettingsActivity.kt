@@ -391,6 +391,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var deleteWordUrlPairs by mutableStateOf(Defaults.DELETE_WORD_URL_PAIRS)  // 2026-11-22: Delete word removes one key=value pair
     internal var suggestionBarOpacity by mutableIntStateOf(Defaults.SUGGESTION_BAR_OPACITY)
     internal var autoCorrectEnabled by mutableStateOf(Defaults.AUTOCORRECT_ENABLED)
+    internal var autocorrectOnPunctuation by mutableStateOf(Defaults.AUTOCORRECT_ON_PUNCTUATION)
     internal var customTerminalPackages by mutableStateOf(Defaults.CUSTOM_TERMINAL_PACKAGES)
     internal var imeDefaultPromptEnabled by mutableStateOf(Defaults.IME_DEFAULT_PROMPT_ENABLED)  // I-7: default-IME reminder
     internal var vibrationDuration by mutableIntStateOf(Defaults.VIBRATE_DURATION)

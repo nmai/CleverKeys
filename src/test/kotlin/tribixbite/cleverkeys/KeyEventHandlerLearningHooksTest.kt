@@ -311,6 +311,19 @@ class KeyEventHandlerLearningHooksTest {
     }
 
     @Test
+    fun anAutocorrectUndoAtAMarkKeepsTheMark() {
+        every { recv.getLastAutocorrectOriginalWord() } returns "teh"
+        every { recv.getLastAutoInsertedWord() } returns "the"
+        every { conn.getTextBeforeCursor(any(), any()) } returns "the,"
+
+        release("backspace")
+
+        verify { conn.deleteSurroundingText(4, 0) }
+        verify { conn.commitText("teh,", 1) }
+        verify(exactly = 1) { hooks.onAutocorrectUndone("the", "teh", true, conn, any()) }
+    }
+
+    @Test
     fun anOrdinaryBackspaceReportsNothing() {
         every { recv.getCurrentInputConnection() } returns null
 

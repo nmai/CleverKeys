@@ -9,14 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Autocorrect works at punctuation too.** A period, comma or other mark now corrects the word
+  before it, as space does: `teh,` becomes `the,`. If a period or colon turns out to be part of a web
+  address or an abbreviation (`github.com`, `i.e.`), your own letters come back as you type on. Undo
+  works the same way: tap your word in the bar, or press backspace right after the mark. Settings →
+  Auto-Correction → Correct Before Punctuation (on).
+
 ### Planned for v2.1
 
 - 50,000-word dictionaries for the languages that ship fewer (most bundled and downloadable
   dictionaries stop at 40,000 words or below)
 - Performance optimization (model quantization)
 - Spanish next-word model (`es.cklm`) and a better Auto-Detect Language score
-- Autocorrect at punctuation: first at `,` `;` `!` `?` `)`, then at `.` and `:` decided when the
-  next character is a space
 
 (The emoji picker with categories and search, the hold-for-subkeys popover and the DIY theme
 editor that used to be listed here already ship in 2.0.)

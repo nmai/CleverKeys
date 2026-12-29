@@ -459,6 +459,8 @@
     <string name="appearance_border_line_width_desc">Lebar batas tombol (dp)</string>
     <string name="autocorrect_enable_title">Aktifkan Koreksi Otomatis</string>
     <string name="autocorrect_enable_desc">Otomatis memperbaiki kata yang salah eja</string>
+    <string name="autocorrect_on_punctuation_title">Koreksi Sebelum Tanda Baca</string>
+    <string name="autocorrect_on_punctuation_desc">Titik, koma, atau tanda baca lain mengoreksi kata sebelumnya, seperti halnya spasi</string>
     <string name="autocorrect_backspace_undo_title">Batalkan Autokoreksi dengan Backspace</string>
     <string name="autocorrect_backspace_undo_desc">Menekan backspace segera setelah autokoreksi mengembalikan kata asli</string>
     <string name="autocorrect_min_word_length_title">Panjang Kata Minimum</string>

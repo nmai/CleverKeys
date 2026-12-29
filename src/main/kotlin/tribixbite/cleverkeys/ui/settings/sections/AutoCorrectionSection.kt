@@ -57,6 +57,18 @@ internal fun SettingsActivity.AutoCorrectionSection() {
                 )
 
                 if (autoCorrectEnabled) {
+                    // A period, comma or other mark corrects the word before it (CorrectionMarks)
+                    SettingsSwitch(
+                        title = stringResource(R.string.autocorrect_on_punctuation_title),
+                        description = stringResource(R.string.autocorrect_on_punctuation_desc),
+                        checked = autocorrectOnPunctuation,
+                        onCheckedChange = {
+                            autocorrectOnPunctuation = it
+                            saveSetting("autocorrect_on_punctuation", it)
+                            Config.globalConfig()?.autocorrect_on_punctuation = it
+                        }
+                    )
+
                     // #110: Backspace undo autocorrect — revert to original word on immediate backspace
                     SettingsSwitch(
                         title = stringResource(R.string.autocorrect_backspace_undo_title),

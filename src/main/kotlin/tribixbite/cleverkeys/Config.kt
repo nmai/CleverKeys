@@ -259,6 +259,7 @@ object Defaults {
 
     // Autocorrect
     const val AUTOCORRECT_ENABLED = true
+    const val AUTOCORRECT_ON_PUNCTUATION = true  // A period, comma, … corrects the word before it, as space does
     // 2026-05-15: lowered from 3 to 2 — 2-char typos (e.g. "th" → "the")
     // are common and worth correcting.
     const val AUTOCORRECT_MIN_WORD_LENGTH = 2
@@ -1493,6 +1494,8 @@ class Config private constructor(
     // Auto-correction settings
     @JvmField var autocorrect_enabled = Defaults.AUTOCORRECT_ENABLED
     @JvmField var autocorrect_min_word_length = Defaults.AUTOCORRECT_MIN_WORD_LENGTH
+    /** A punctuation mark completes and corrects a typed word like space (autocorrect.CorrectionMarks). */
+    @JvmField var autocorrect_on_punctuation = Defaults.AUTOCORRECT_ON_PUNCTUATION
     @JvmField var autocorrect_char_match_threshold = Defaults.AUTOCORRECT_CHAR_MATCH_THRESHOLD
     @JvmField var autocorrect_confidence_min_frequency = Defaults.AUTOCORRECT_MIN_FREQUENCY
     /** Issue #72: Auto-capitalize "I" and contractions (i'm → I'm, i'll → I'll) */
@@ -1866,6 +1869,7 @@ class Config private constructor(
         secondary_prediction_weight = safeGetFloat(_prefs, "pref_secondary_prediction_weight", Defaults.SECONDARY_PREDICTION_WEIGHT)
 
         autocorrect_enabled = safeGetBoolean(_prefs, "autocorrect_enabled", Defaults.AUTOCORRECT_ENABLED)
+        autocorrect_on_punctuation = safeGetBoolean(_prefs, "autocorrect_on_punctuation", Defaults.AUTOCORRECT_ON_PUNCTUATION)
         autocorrect_min_word_length = safeGetInt(_prefs, "autocorrect_min_word_length", Defaults.AUTOCORRECT_MIN_WORD_LENGTH)
         autocorrect_char_match_threshold = safeGetFloat(_prefs, "autocorrect_char_match_threshold", Defaults.AUTOCORRECT_CHAR_MATCH_THRESHOLD)
         autocorrect_confidence_min_frequency = safeGetInt(_prefs, "autocorrect_confidence_min_frequency", Defaults.AUTOCORRECT_MIN_FREQUENCY)

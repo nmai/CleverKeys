@@ -697,6 +697,8 @@
     <!-- AutoCorrectionSection -->
     <string name="autocorrect_enable_title">Enable Auto-Correction</string>
     <string name="autocorrect_enable_desc">Automatically correct misspelled words</string>
+    <string name="autocorrect_on_punctuation_title">Correct Before Punctuation</string>
+    <string name="autocorrect_on_punctuation_desc">A period, comma or other punctuation mark corrects the word before it, as space does</string>
     <string name="autocorrect_backspace_undo_title">Backspace Undo Autocorrect</string>
     <string name="autocorrect_backspace_undo_desc">Pressing backspace immediately after autocorrect reverts to the original word</string>
     <string name="autocorrect_min_word_length_title">Minimum Word Length</string>

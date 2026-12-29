@@ -454,6 +454,8 @@
     <string name="appearance_border_line_width_desc">Ширина рамки клавиш (dp)</string>
     <string name="autocorrect_enable_title">Включить автокоррекцию</string>
     <string name="autocorrect_enable_desc">Автоматически исправлять неправильно написанные слова</string>
+    <string name="autocorrect_on_punctuation_title">Исправлять перед знаками препинания</string>
+    <string name="autocorrect_on_punctuation_desc">Точка, запятая или другой знак препинания исправляет слово перед ним, как и пробел</string>
     <string name="autocorrect_backspace_undo_title">Отмена автокоррекции Backspace</string>
     <string name="autocorrect_backspace_undo_desc">Нажатие Backspace сразу после автокоррекции возвращает исходное слово</string>
     <string name="autocorrect_min_word_length_title">Минимальная длина слова</string>

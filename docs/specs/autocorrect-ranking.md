@@ -1,7 +1,7 @@
 # Autocorrect ranking (tap-typing space-bar autocorrect)
 
-**Status (2026-10-27):** as built (round 6 ρ added). Scope: `WordPredictor.autoCorrect` — what the space bar
-commits for a tap-typed word. Swipe decoding is a different pipeline (`ctc-swipe-engine.md`).
+**Status (2026-10-27):** as built (round 6 ρ added). Scope: `WordPredictor.autoCorrect` — what the space bar,
+or a punctuation mark (`autocorrect/CorrectionMarks.kt`), commits for a tap-typed word. Swipe decoding is a different pipeline (`ctc-swipe-engine.md`).
 Every number below is read from `Config.kt` `object Defaults`, `autocorrect/AutocorrectTuning.kt`
 and `autocorrect/ChannelRanking.kt` at HEAD; the measurements that chose them are in the two
 evaluation documents named at the end.

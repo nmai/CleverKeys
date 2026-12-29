@@ -464,6 +464,8 @@
     <string name="appearance_border_line_width_desc">Grubość obramowania klawiszy (dp)</string>
     <string name="autocorrect_enable_title">Włącz autokorektę</string>
     <string name="autocorrect_enable_desc">Automatycznie poprawiaj błędnie napisane słowa</string>
+    <string name="autocorrect_on_punctuation_title">Poprawiaj przed interpunkcją</string>
+    <string name="autocorrect_on_punctuation_desc">Kropka, przecinek lub inny znak interpunkcyjny poprawia słowo przed nim, tak jak spacja</string>
     <string name="autocorrect_backspace_undo_title">Backspace cofa autokorektę</string>
     <string name="autocorrect_backspace_undo_desc">Naciśnięcie Backspace bezpośrednio po autokorekcie przywraca oryginalne słowo</string>
     <string name="autocorrect_min_word_length_title">Minimalna długość słowa</string>

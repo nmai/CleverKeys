@@ -459,6 +459,8 @@
     <string name="appearance_border_line_width_desc">Lapad ng mga border ng key (dp)</string>
     <string name="autocorrect_enable_title">I-enable ang Auto-Correction</string>
     <string name="autocorrect_enable_desc">Awtomatikong itama ang mga maling spelling ng salita</string>
+    <string name="autocorrect_on_punctuation_title">Magtama Bago ang Bantas</string>
+    <string name="autocorrect_on_punctuation_desc">Itinatama ng tuldok, kuwit o iba pang bantas ang salitang nauna rito, gaya ng space</string>
     <string name="autocorrect_backspace_undo_title">Backspace Undo ng Autocorrect</string>
     <string name="autocorrect_backspace_undo_desc">Ang pagpindot ng backspace kaagad pagkatapos ng autocorrect ay nagbabalik sa orihinal na salita</string>
     <string name="autocorrect_min_word_length_title">Minimum na Haba ng Salita</string>

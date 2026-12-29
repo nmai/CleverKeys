@@ -458,6 +458,8 @@
     <string name="appearance_border_line_width_desc">Tuş kenarlıklarının genişliği (dp)</string>
     <string name="autocorrect_enable_title">Otomatik Düzeltmeyi Etkinleştir</string>
     <string name="autocorrect_enable_desc">Yanlış yazılmış sözcükleri otomatik olarak düzelt</string>
+    <string name="autocorrect_on_punctuation_title">Noktalamadan Önce Düzelt</string>
+    <string name="autocorrect_on_punctuation_desc">Nokta, virgül veya başka bir noktalama işareti, boşluk gibi önündeki sözcüğü düzeltir</string>
     <string name="autocorrect_backspace_undo_title">Geri Silme ile Düzeltmeyi Geri Al</string>
     <string name="autocorrect_backspace_undo_desc">Otomatik düzeltmeden hemen sonra geri silme tuşuna basmak özgün sözcüğe geri döner</string>
     <string name="autocorrect_min_word_length_title">Minimum Sözcük Uzunluğu</string>
