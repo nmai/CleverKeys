@@ -181,6 +181,7 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
 
     // ── Autocorrect ──────────────────────────────────────────────────
     "autocorrect_enabled" to PrefValue.Bool(Defaults.AUTOCORRECT_ENABLED),
+    "autocorrect_on_punctuation" to PrefValue.Bool(Defaults.AUTOCORRECT_ON_PUNCTUATION),
     "autocorrect_min_word_length" to PrefValue.IntV(Defaults.AUTOCORRECT_MIN_WORD_LENGTH),
     "autocorrect_char_match_threshold" to PrefValue.FloatV(Defaults.AUTOCORRECT_CHAR_MATCH_THRESHOLD),
     "autocorrect_confidence_min_frequency" to PrefValue.IntV(Defaults.AUTOCORRECT_MIN_FREQUENCY),

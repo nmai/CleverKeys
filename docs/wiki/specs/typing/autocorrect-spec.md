@@ -397,7 +397,7 @@ The word tracker only sees letters, so `teh` inside `foo.teh`, `user@teh`, or `h
 private const val NON_PROSE_CHARS = "./:@#?&=%~\\"
 ```
 
-`isNonProseContext(textBeforeCursor)` (`AutocorrectContextGuard.kt:32`) extracts the whitespace-delimited token ending at the cursor (ignoring one trailing space) and returns `true` if any character is a digit or in `NON_PROSE_CHARS`. The call site passes the last 72 chars before the cursor:
+`isNonProseContext(textBeforeCursor)` (`AutocorrectContextGuard.kt:32`) extracts the whitespace-delimited token ending at the cursor (ignoring the one space or mark that completed the word, its `separator` argument) and returns `true` if any character is a digit or in `NON_PROSE_CHARS`. The call site passes the last 72 chars before the cursor:
 
 ```kotlin
 // SuggestionHandler.kt:999-1004
@@ -531,6 +531,32 @@ bar follows the autocorrect ranking and does not rank on its own; the dropped-do
   and on every cursor-sync re-read, so a dictionary edit between words is never served stale.
   Measured in `SpaceCommitPreviewTest` (see the test table).
 
+## Correction at Punctuation
+
+With `autocorrect_on_punctuation` on, a mark in `CorrectionMarks` (`autocorrect/CorrectionMarks.kt`)
+completes a typed word as space does: `SuggestionHandler.handleRegularTyping` asks the same
+`SpaceCommitResolver`, so a mark commits the word the bar highlights. The replacement and the undo
+keep the mark in place of the space.
+
+- **`.` and `:` are tentative.** They also stand inside addresses, file names and abbreviations.
+  Waiting for the next character would leave the last word of a message uncorrected, because the
+  app's own Send button never reaches the keyboard. So the word is corrected at once, and the next
+  character decides: one that continues the token (`CorrectionMarks.continuesToken`: a letter, a
+  digit, `/ \ @ # & = % ~ _ -`) puts the typed word back and rolls the correction's learning back
+  (`settleMarkCorrection`). The editor text is checked before every such write.
+- **Where it stays out:** URI and e-mail address fields (the `fieldOffersDictionaryAdds` rule),
+  terminals and blind fields, tokens the non-prose guard flags, resumed words. An I-word gets its
+  capital at a mark only when whitespace precedes it (`(i)` and `a.i.` keep the small letter).
+- **Undo.** `MarkCorrection` records what was replaced until the next key. The bar's undo pair
+  survives the one space that follows the mark, and a tap restores `teh, `. Backspace undoes only
+  right after the mark; after the space it deletes, so changing `the, ` into `the.` does not bring
+  the typo back.
+- **Learning.** The corrected word is learned; at a sentence end the learn window closes after it,
+  as for a word that was kept.
+- The "Add to dictionary?" prompt for an unknown word stays with the space.
+
+Tests: `CorrectionMarksTest` (pure), `PunctuationCorrectionTest` (mock, typing and both undos).
+
 ## Suggestion Taps in URI/Email Fields (#151)
 
 Browser URL bars, email fields, and password fields never get cursor-sync (`PredictionContextTracker.shouldSyncForInputType`, `PredictionContextTracker.kt:612`, skips `TYPE_TEXT_VARIATION_URI`/`EMAIL_ADDRESS`/password variants), so the tracker's deletion counts stay `(0,0)` there. `SuggestionHandler.onSuggestionSelected` detects these fields up front (`SuggestionHandler.kt:491`: `syncSuppressedField = !contextTracker.shouldSyncForInputType(editorInfo)`) and:
@@ -604,6 +630,7 @@ All `Config` fields below are read in `autoCorrect`. Defaults from `Config.kt` `
 | Setting | Key | Default | Range | Description |
 |---------|-----|---------|-------|-------------|
 | **Enabled** | `autocorrect_enabled` | `true` | bool | Master toggle |
+| **Correct Before Punctuation** | `autocorrect_on_punctuation` | `true` | bool | A mark corrects the word before it, as space does ([Correction at Punctuation](#correction-at-punctuation)) |
 | **Min word length** | `autocorrect_min_word_length` | `2` | 1–5 | Skip very short words |
 | **Starting Letter Accuracy** | `autocorrect_prefix_length` | `0` | 0–4 (`AutoCorrectionSection.kt:173`, step 1) | Letters at the start of the word that a correction must keep (`0` also fixes a wrong first letter; 1 or more never does) |
 | **Score threshold** | `autocorrect_char_match_threshold` | `0.65` | 0.5–0.95 | Min match score |

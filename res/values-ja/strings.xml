@@ -447,6 +447,8 @@
     <string name="appearance_border_line_width_desc">キー枠線の幅（dp）</string>
     <string name="autocorrect_enable_title">自動修正を有効にする</string>
     <string name="autocorrect_enable_desc">スペルミスした単語を自動的に修正します</string>
+    <string name="autocorrect_on_punctuation_title">句読点の前で修正</string>
+    <string name="autocorrect_on_punctuation_desc">ピリオドやカンマなどの句読点を入力すると、スペースと同じように直前の単語を修正します</string>
     <string name="autocorrect_backspace_undo_title">バックスペースで修正を元に戻す</string>
     <string name="autocorrect_backspace_undo_desc">自動修正直後にバックスペースを押すと、元の単語に戻ります</string>
     <string name="autocorrect_min_word_length_title">最小単語長</string>

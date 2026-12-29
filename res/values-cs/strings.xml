@@ -454,6 +454,8 @@
     <string name="appearance_border_line_width_desc">Šířka ohraničení kláves (dp)</string>
     <string name="autocorrect_enable_title">Povolit automatické opravy</string>
     <string name="autocorrect_enable_desc">Automaticky opravovat chybně napsaná slova</string>
+    <string name="autocorrect_on_punctuation_title">Opravovat před interpunkcí</string>
+    <string name="autocorrect_on_punctuation_desc">Tečka, čárka nebo jiné interpunkční znaménko opraví slovo před sebou stejně jako mezera</string>
     <string name="autocorrect_backspace_undo_title">Backspace vrátí automatickou opravu</string>
     <string name="autocorrect_backspace_undo_desc">Stisk Backspace ihned po automatické opravě vrátí původní slovo</string>
     <string name="autocorrect_min_word_length_title">Minimální délka slova</string>

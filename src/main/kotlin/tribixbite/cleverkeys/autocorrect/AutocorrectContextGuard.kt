@@ -23,17 +23,18 @@ object AutocorrectContextGuard {
 
     /**
      * @param textBeforeCursor editor text ending at the cursor, i.e. ending
-     *   with the completed word plus the just-typed separator (usually a
-     *   single space). Null/blank → not non-prose (fail open: autocorrect
-     *   proceeds and other gates apply).
+     *   with the completed word plus the just-typed [separator]. Null/blank →
+     *   not non-prose (fail open: autocorrect proceeds and other gates apply).
+     * @param separator what completed the word: a space, or one of [CorrectionMarks],
+     *   which is not part of the token (`teh.` is prose, `foo.teh.` is not).
      * @return true when the token the cursor just left looks like a URL,
      *   email, path, or other non-prose identifier — autocorrect should skip.
      */
-    fun isNonProseContext(textBeforeCursor: CharSequence?): Boolean {
+    fun isNonProseContext(textBeforeCursor: CharSequence?, separator: Char = ' '): Boolean {
         if (textBeforeCursor.isNullOrEmpty()) return false
-        // Strip the single just-typed separator (space) if present.
+        // Strip the single just-typed separator if present.
         var end = textBeforeCursor.length
-        if (textBeforeCursor[end - 1] == ' ') end--
+        if (textBeforeCursor[end - 1] == separator) end--
         if (end == 0) return false
         // Walk back to the previous whitespace to isolate the token.
         var start = end

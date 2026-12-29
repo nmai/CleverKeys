@@ -686,8 +686,8 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 10. Word identity (multilingual lookup audit §4.B, 8–12 days): one `WordIdentity`/`Lexicon`
     service and one `TokenKey` replacing the ~31 normalising functions; one consumer per commit
     with `WordIdentityMatrixTest` as the safety net. Scope list in the 11-29 block.
-11. Autocorrect at punctuation (audit §6): phase 1 at `,` `;` `!` `?` `)` `”` (~2–3 days), phase
-    2 `.` and `:` decided at the next character (~2 days). The wiki says space only until then.
+11. Autocorrect at punctuation: done (`autocorrect_on_punctuation`, `CorrectionMarks`). `.` and `:`
+    correct at once and give the typed word back when the token goes on.
 12. Not in the consolidation (unverified, see the linked block):
     - rotation: commits held through an app relaunch until the fresh input start (Settings search
       loses first letters typed 0.1 s after a rotation); detecting a blurred Chrome page before

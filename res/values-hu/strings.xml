@@ -455,6 +455,8 @@
     <string name="appearance_border_line_width_desc">A billentyűszegélyek szélessége (dp)</string>
     <string name="autocorrect_enable_title">Automatikus javítás engedélyezése</string>
     <string name="autocorrect_enable_desc">Helytelenül írt szavak automatikus javítása</string>
+    <string name="autocorrect_on_punctuation_title">Javítás írásjel előtt</string>
+    <string name="autocorrect_on_punctuation_desc">A pont, a vessző vagy más írásjel a szóközhöz hasonlóan kijavítja az előtte álló szót</string>
     <string name="autocorrect_backspace_undo_title">Automatikus javítás visszavonása törlőbillentyűvel</string>
     <string name="autocorrect_backspace_undo_desc">A törlőbillentyű lenyomása automatikus javítás után azonnal visszaállítja az eredeti szót</string>
     <string name="autocorrect_min_word_length_title">Minimális szóhossz</string>

@@ -485,6 +485,8 @@
     <string name="appearance_border_line_width_desc">عرض حاشیه‌های کلید (dp)</string>
     <string name="autocorrect_enable_title">فعال‌سازی تصحیح خودکار</string>
     <string name="autocorrect_enable_desc">واژه‌های غلط را به‌طور خودکار تصحیح کنید</string>
+    <string name="autocorrect_on_punctuation_title">تصحیح پیش از نشانه‌گذاری</string>
+    <string name="autocorrect_on_punctuation_desc">نقطه، ویرگول یا هر نشانه نگارشی دیگر، مانند فاصله واژه پیش از خود را تصحیح می‌کند</string>
     <string name="autocorrect_backspace_undo_title">واگرد تصحیح خودکار با Backspace</string>
     <string name="autocorrect_backspace_undo_desc">فشردن Backspace بلافاصله پس از تصحیح خودکار به واژه اصلی بازمی‌گردد</string>
     <string name="autocorrect_min_word_length_title">حداقل طول واژه</string>

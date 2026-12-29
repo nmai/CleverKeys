@@ -476,6 +476,8 @@
     <string name="appearance_border_line_width_desc">Độ rộng của viền phím (dp)</string>
     <string name="autocorrect_enable_title">Bật tự động sửa lỗi</string>
     <string name="autocorrect_enable_desc">Tự động sửa các từ bị viết sai</string>
+    <string name="autocorrect_on_punctuation_title">Sửa lỗi trước dấu câu</string>
+    <string name="autocorrect_on_punctuation_desc">Dấu chấm, dấu phẩy hoặc dấu câu khác sẽ sửa từ đứng trước, giống như dấu cách</string>
     <string name="autocorrect_backspace_undo_title">Xóa lùi để hoàn tác sửa lỗi</string>
     <string name="autocorrect_backspace_undo_desc">Nhấn xóa lùi ngay sau khi tự động sửa sẽ khôi phục từ gốc</string>
     <string name="autocorrect_min_word_length_title">Độ dài từ tối thiểu</string>

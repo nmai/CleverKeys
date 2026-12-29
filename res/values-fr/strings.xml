@@ -457,6 +457,8 @@
     <string name="appearance_border_line_width_desc">Largeur des bordures de touches (dp)</string>
     <string name="autocorrect_enable_title">Activer la correction automatique</string>
     <string name="autocorrect_enable_desc">Corriger automatiquement les mots mal orthographiés</string>
+    <string name="autocorrect_on_punctuation_title">Corriger avant la ponctuation</string>
+    <string name="autocorrect_on_punctuation_desc">Un point, une virgule ou un autre signe de ponctuation corrige le mot qui précède, comme l\'espace</string>
     <string name="autocorrect_backspace_undo_title">Retour arrière annule la correction automatique</string>
     <string name="autocorrect_backspace_undo_desc">Appuyer sur Retour arrière immédiatement après une correction automatique rétablit le mot original</string>
     <string name="autocorrect_min_word_length_title">Longueur minimale du mot</string>
