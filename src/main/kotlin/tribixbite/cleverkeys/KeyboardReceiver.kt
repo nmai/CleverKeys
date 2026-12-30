@@ -29,6 +29,7 @@ import tribixbite.cleverkeys.gif.GifMediaCommit
 import tribixbite.cleverkeys.minimize.MinimizedStyle
 import tribixbite.cleverkeys.gif.GifGridManager
 import tribixbite.cleverkeys.gif.GifGroupButtonsBar
+import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 
 /**
  * Handles keyboard events and state changes for CleverKeysService.
@@ -93,6 +94,12 @@ class KeyboardReceiver(
     // Track if content pane is showing (to reset on keyboard hide)
     private var isContentPaneShowing: Boolean = false
 
+    /** Autofill chips are on the suggestion bar ([setInlineChipsShowing]). */
+    private var inlineChipsShowing: Boolean = false
+
+    /** The bar shows something that must be seen over an open pane ([setBarOverlayActive]). */
+    private var barOverlayActive: Boolean = false
+
     /** The open pane's container is out of layout for a rotation ([suspendOpenPaneLayout]). */
     private var paneLayoutSuspended: Boolean = false
 
@@ -111,12 +118,15 @@ class KeyboardReceiver(
 
     /**
      * The open GIF pane's grid, owned here so the pane's close can destroy it (Android 17 memory
-     * plan §5 P3, test B4). Each grid builds its own Coil `ImageLoader` with a 32 MB bitmap cache
+     * plan §5 P3, test B4). Each grid builds its own `GifThumbnailLoader` with a 32 MB bitmap cache
      * and a coroutine scope; before this field `GifGridManager.destroy()` had no caller, so every
      * opening of the pane left the previous grid's loader, scope and cached thumbnails for the
      * garbage collector to find, if anything stopped referencing them.
      */
     private var gifGrid: GifGridManager? = null
+
+    /** The long-press menu of a GIF ([showGifPopup]), a window of its own: the pane's close ends it. */
+    private var gifPopup: PopupWindow? = null
 
     /**
      * Sets references to views for content pane management.
@@ -222,6 +232,31 @@ class KeyboardReceiver(
             content.getChildAt(i)?.layoutParams = paneLayoutParams(height)
         }
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, height)
+        if (barOverlayActive) layOutBarOverlay()
+    }
+
+    /**
+     * The suggestion bar shows a message or the voice indicator ([SuggestionBar.isShowingOverlayContent]),
+     * or no longer does. An open pane takes the bar's place, so both were invisible there, and
+     * with the indicator the only way to stop or cancel a dictation (audit 2026-12-24, M-22): the
+     * bar comes back as the first row of the pane's area, whose height stays, until it is over.
+     * With no pane open, a strip collapsed for predictions off opens until then, as for autofill
+     * chips ([setInlineChipsShowing]).
+     */
+    fun setBarOverlayActive(active: Boolean) {
+        if (barOverlayActive == active) return
+        barOverlayActive = active
+        if (isContentPaneShowing) layOutBarOverlay() else layOutRestingStrip()
+    }
+
+    /** Share the open pane's area between the bar, while [barOverlayActive], and the pane. */
+    private fun layOutBarOverlay() {
+        val top = topPane ?: return
+        val content = contentPaneContainer ?: return
+        val scroll = scrollView ?: return
+        val barHeight = if (barOverlayActive) SuggestionBarPane.stripHeightPx(context) else 0
+        val paneHeight = SuggestionBarPane.setContentPaneBarOverlay(top, content, scroll, effectivePaneHeight(), barHeight)
+        for (i in 0 until content.childCount) content.getChildAt(i)?.layoutParams = paneLayoutParams(paneHeight)
     }
 
     /**
@@ -237,6 +272,7 @@ class KeyboardReceiver(
         resumeOpenPaneLayout()
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, effectivePaneHeight())
         isContentPaneShowing = true
+        if (barOverlayActive) layOutBarOverlay()
     }
 
     /**
@@ -256,7 +292,39 @@ class KeyboardReceiver(
             return
         }
 
-        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, suggestionBarHeight)
+        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
+        // The container stays for the keyboard's life; the pane need not (each opening hosts anew).
+        content.removeAllViews()
+    }
+
+    /**
+     * The strip's height with no pane open: [suggestionBarHeight], which is 0 with predictions and
+     * swipe typing off (#148), or the full strip while autofill chips, a message or the voice
+     * indicator are on it.
+     */
+    private fun restingStripHeight(): Int =
+        if (suggestionBarHeight == 0 && (inlineChipsShowing || barOverlayActive)) SuggestionBarPane.stripHeightPx(context)
+        else suggestionBarHeight
+
+    /**
+     * Autofill chips appeared on the suggestion bar or left it. With predictions and swipe typing
+     * off the strip is collapsed, and the chips were laid out in 0 px (audit 2026-12-24, H-8): it
+     * opens for them and collapses after them. An open pane keeps [topPane]; its close
+     * ([hideContentPane]) reads the same height.
+     */
+    fun setInlineChipsShowing(showing: Boolean) {
+        if (inlineChipsShowing == showing) return
+        inlineChipsShowing = showing
+        layOutRestingStrip()
+    }
+
+    /** Opens or collapses the strip that rests at 0 px ([restingStripHeight]); no-op with predictions on or a pane open. */
+    private fun layOutRestingStrip() {
+        if (suggestionBarHeight != 0 || isContentPaneShowing) return
+        val top = topPane ?: return
+        val content = contentPaneContainer ?: return
+        val scroll = scrollView ?: return
+        SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
     }
 
     /**
@@ -318,8 +386,12 @@ class KeyboardReceiver(
     private fun closeCurrentPaneRoutingState(byUser: Boolean = true) {
         // Exit clipboard search mode
         clipboardManager.resetSearchOnHide(byUser)
-        // #41 v4: notify emoji search manager its pane is going away (clears searchActive)
+        // #41 v4: notify emoji search manager its pane is going away (clears searchActive), then
+        // let the pane go: the manager and this receiver outlive it and kept its views alive.
         emojiSearchManager?.onPaneClosed()
+        emojiSearchManager?.cleanup()
+        emojiPane = null
+        dismissGifPopup()
         // Clear GIF search state so isGifPaneOpen() returns false
         gifSearchActive = false
         gifSearchInput = null
@@ -330,6 +402,11 @@ class KeyboardReceiver(
         // With every flag above reset no inline field owns typing: drop a slate a swipe into one
         // of them left on the suggestion bar (Saga r32 2026-11-29).
         keyboard2.onInlineFieldsClosed()
+    }
+
+    private fun dismissGifPopup() {
+        gifPopup?.dismiss()
+        gifPopup = null
     }
 
     /** Destroy the GIF pane's grid, if one is open: its image loader, bitmap cache and coroutines. */
@@ -389,7 +466,7 @@ class KeyboardReceiver(
                 val intent = Intent(context, SettingsActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                context.startActivityFromKeyboard(intent)
             }
 
             KeyValue.Event.SWITCH_TEXT -> showTextLayout(layoutManager.clearSpecialLayout())
@@ -458,9 +535,11 @@ class KeyboardReceiver(
                 // #41 v4: Initialize emoji search manager with the pane and notify pane opened
                 emojiPane?.let { pane ->
                     emojiSearchManager?.initialize(pane)
-                    // Auto-detect context word for initial search query
-                    val textBeforeCursor = keyboard2.currentInputConnection
-                        ?.getTextBeforeCursor(100, 0)
+                    // Auto-detect context word for initial search query. Never from a password
+                    // field: the search box is plain text and would show its end in clear.
+                    val textBeforeCursor =
+                        if (SuggestionBar.isPasswordField(keyboard2.currentInputEditorInfo)) null
+                        else keyboard2.currentInputConnection?.getTextBeforeCursor(100, 0)
                     val contextWord = emojiSearchManager?.extractWordBeforeCursor(textBeforeCursor)
                     emojiSearchManager?.onPaneOpened(contextWord)
 
@@ -480,6 +559,7 @@ class KeyboardReceiver(
                         handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
                     }
                 }
+                keyboard2.onInlineSearchOpened()
             }
 
             KeyValue.Event.SWITCH_CLIPBOARD -> {
@@ -582,7 +662,7 @@ class KeyboardReceiver(
 
                 currentPaneType = PaneType.GIF
 
-                // Wire up GIF grid with RecyclerView + Coil
+                // Wire up GIF grid with RecyclerView
                 val recyclerView = gifPaneView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.gif_grid)
                 val gifColumns = Config.globalConfig().gif_thumbnail_columns
                 val gifGrid = recyclerView?.let { gifGridFactory(context, it, gifColumns) }
@@ -591,7 +671,7 @@ class KeyboardReceiver(
                     // #149: primary delivery is the locally-shipped media via commitContent;
                     // a (case-preserved) Giphy URL is only the text fallback. See insertGif.
                     insertGif(gif)
-                    // Record usage and close GIF pane
+                    // Close the GIF pane (the grid recorded the use before calling this)
                     handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
                 }
 
@@ -606,6 +686,7 @@ class KeyboardReceiver(
                 val searchInput = gifPaneView.findViewById<EditText>(R.id.gif_search_input)
                 gifSearchInput = searchInput
                 gifSearchActive = true
+                keyboard2.onInlineSearchOpened()
                 searchInput?.requestFocus()
                 val searchClear = gifPaneView.findViewById<ImageButton>(R.id.gif_search_clear)
                 val noResults = gifPaneView.findViewById<TextView>(R.id.gif_no_results)
@@ -614,9 +695,18 @@ class KeyboardReceiver(
                 // getResultCount() right after search() returns the PREVIOUS query's count
                 // (search debounces 150 ms + queries on IO), so the indicator never showed
                 // for the query actually typed.
-                gifGrid?.onResultsChanged = { query, count ->
-                    noResults?.visibility =
-                        if (query.isNotEmpty() && count == 0) View.VISIBLE else View.GONE
+                // A tab with nothing in it says so too, but not while it is still loading; the
+                // view is kept between openings, so a message left over goes first.
+                noResults?.visibility = View.GONE
+                gifGrid?.onLoadStarted = { noResults?.visibility = View.GONE }
+                gifGrid?.onResultsChanged = { _, count ->
+                    if (count == 0) {
+                        noResults?.visibility = View.VISIBLE
+                        // Set once visible: the text change is what a live region announces.
+                        noResults?.setText(R.string.gif_no_results)
+                    } else {
+                        noResults?.visibility = View.GONE
+                    }
                 }
 
                 searchInput?.addTextChangedListener(object : TextWatcher {
@@ -645,12 +735,13 @@ class KeyboardReceiver(
                 val pageNext = gifPaneView.findViewById<TextView>(R.id.gif_page_next)
                 // ◀/▶ swap under RTL, where the bar lays "previous" out on the right.
                 PanePagerArrows.apply(pagePrev, pageNext)
+                PanePagerArrows.fitBar(paginationBar)
 
                 gifGrid?.onPaginationChanged = { needsPagination, currentPage, totalPages ->
                     paginationBar?.visibility = if (needsPagination) View.VISIBLE else View.GONE
                     pageInfo?.text = context.getString(R.string.page_indicator, currentPage, totalPages)
-                    pagePrev?.alpha = if (gifGrid.hasPreviousPage()) 1.0f else 0.3f
-                    pageNext?.alpha = if (gifGrid.hasNextPage()) 1.0f else 0.3f
+                    PanePagerArrows.setAvailable(pagePrev, gifGrid.hasPreviousPage())
+                    PanePagerArrows.setAvailable(pageNext, gifGrid.hasNextPage())
                 }
 
                 pagePrev?.setOnClickListener { gifGrid?.previousPage() }
@@ -919,6 +1010,8 @@ class KeyboardReceiver(
             isOutsideTouchable = true
             elevation = 8f
         }
+        dismissGifPopup()
+        gifPopup = popup
 
         // Helper to create a tappable action row
         fun addAction(label: String, onClick: () -> Unit) {
@@ -1181,7 +1274,7 @@ class KeyboardReceiver(
         val input = gifSearchInput ?: return
         val current = input.text?.toString() ?: ""
         if (current.isNotEmpty()) {
-            val newText = current.dropLast(1)
+            val newText = ClipboardEditCaret.dropLastCodePoint(current)
             input.setText(newText)
             input.setSelection(newText.length)
         }
@@ -1254,7 +1347,7 @@ class KeyboardReceiver(
          */
         /**
          * Builds the GIF pane's grid. A seam so the mock tier can open and close the pane without
-         * a real RecyclerView and Coil loader (`GifPaneGridReleaseTest`); production passes the
+         * a real RecyclerView and thumbnail loader (`GifPaneGridReleaseTest`); production passes the
          * constructor through unchanged.
          */
         @Volatile
@@ -1309,6 +1402,11 @@ internal object PaneRuntimeTheme {
             pane.findViewById<View?>(groupBarId)?.setBackgroundColor(key)
             paginationBarId?.let { pane.findViewById<View?>(it)?.setBackgroundColor(key) }
         }
+        // The category tabs fill the bar with the base style's own key colour (audit 2026-12-24, M-29).
+        when (val tabs = pane.findViewById<View?>(groupBarId)) {
+            is EmojiGroupButtonsBar -> tabs.applyRuntimeTheme(key, label)
+            is GifGroupButtonsBar -> tabs.applyRuntimeTheme(key, label)
+        }
         if (label != 0) {
             for (id in labelViewIds) {
                 when (val v = pane.findViewById<View?>(id)) {
@@ -1322,9 +1420,15 @@ internal object PaneRuntimeTheme {
             // and when they are created later; the GIF grid has no text cells.
             (pane.findViewById<View?>(gridId) as? EmojiGridView)?.setCellTextColor(label)
         }
+        val message = if (label != 0) label else sub
+        if (message != 0) {
+            // The only text in an empty pane, on the keyboard background rather than a key: the
+            // label colour where it can be read there, else black or white.
+            val readable = if (bg == 0) message else SuggestionBarPalette.resolve(message, message, message, bg).text
+            (pane.findViewById<View?>(noResultsId) as? TextView)?.setTextColor(readable)
+        }
         if (sub != 0) {
             (pane.findViewById<View?>(searchInputId) as? TextView)?.setHintTextColor(sub)
-            (pane.findViewById<View?>(noResultsId) as? TextView)?.setTextColor(sub)
             for (id in subLabelViewIds) {
                 (pane.findViewById<View?>(id) as? TextView)?.setTextColor(sub)
             }

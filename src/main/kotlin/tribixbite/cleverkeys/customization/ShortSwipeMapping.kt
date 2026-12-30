@@ -1,8 +1,5 @@
 package tribixbite.cleverkeys.customization
 
-import java.text.SimpleDateFormat
-import java.util.Locale
-
 /**
  * Represents a single short swipe mapping for a key in a specific direction.
  *
@@ -11,7 +8,7 @@ import java.util.Locale
  * @property displayText The text shown on the key's sub-label (max 4 characters for display)
  * @property actionType The type of action to execute
  * @property actionValue The action data (text content, command name, key event code, or
- *     [SimpleDateFormat] pattern for [ActionType.TIMESTAMP])
+ *     [TimestampFormatter] pattern for [ActionType.TIMESTAMP])
  * @property useKeyFont Whether to render displayText with the special keyboard icon font
  */
 data class ShortSwipeMapping(
@@ -30,13 +27,11 @@ data class ShortSwipeMapping(
         require(actionValue.length <= MAX_ACTION_LENGTH) {
             "actionValue must be at most $MAX_ACTION_LENGTH characters"
         }
-        // For TIMESTAMP, validate the actionValue is a parseable SimpleDateFormat pattern.
-        // SimpleDateFormat constructor throws IllegalArgumentException for malformed patterns
-        // (e.g. unclosed quotes "abc'") but accepts unknown pattern letters as literals.
+        // Malformed: an unclosed quote ("abc'") or a letter no formatter knows.
         if (actionType == ActionType.TIMESTAMP) {
             require(actionValue.isNotBlank()) { "TIMESTAMP actionValue (pattern) cannot be blank" }
             require(isValidTimestampPattern(actionValue)) {
-                "TIMESTAMP actionValue must be a valid SimpleDateFormat pattern: '$actionValue'"
+                "TIMESTAMP actionValue must be a valid timestamp pattern: '$actionValue'"
             }
         }
         if (actionType == ActionType.TEMPLATE) {
@@ -71,28 +66,9 @@ data class ShortSwipeMapping(
             actionValue = REMOVED_COMMAND
         )
 
-        /**
-         * Validate that [pattern] is a parseable [SimpleDateFormat] pattern.
-         *
-         * SimpleDateFormat's constructor throws [IllegalArgumentException] for unknown
-         * pattern letters and unterminated quotes — both cases we want to reject.
-         *
-         * @return true if pattern is non-blank and can be used to construct a
-         *         [SimpleDateFormat] without throwing; false otherwise.
-         */
+        /** Whether [pattern] can be saved: not blank, and readable by [TimestampFormatter]. */
         @JvmStatic
-        fun isValidTimestampPattern(pattern: String): Boolean {
-            if (pattern.isBlank()) return false
-            return try {
-                SimpleDateFormat(pattern, Locale.getDefault())
-                true
-            } catch (_: IllegalArgumentException) {
-                false
-            } catch (_: NullPointerException) {
-                // Defensive: shouldn't happen for non-null non-blank input
-                false
-            }
-        }
+        fun isValidTimestampPattern(pattern: String): Boolean = TimestampFormatter.isValid(pattern)
 
         /**
          * Create a text input mapping.
@@ -150,6 +126,9 @@ data class ShortSwipeMapping(
 
         /**
          * Create an intent mapping.
+         *
+         * @throws IllegalArgumentException if [intentJson] is longer than [MAX_ACTION_LENGTH]: cut
+         *         short it would no longer parse, and the swipe would do nothing.
          */
         fun intent(
             keyCode: String,
@@ -162,19 +141,17 @@ data class ShortSwipeMapping(
             direction = direction,
             displayText = displayText.take(MAX_DISPLAY_LENGTH),
             actionType = ActionType.INTENT,
-            actionValue = intentJson.take(MAX_ACTION_LENGTH),
+            actionValue = intentJson,
             useKeyFont = useKeyFont
         )
 
         /**
          * Create a timestamp mapping.
          *
-         * The [pattern] is a [SimpleDateFormat] pattern (e.g. "yyyy-MM-dd HH:mm").
-         * At execution time, the current Date is formatted with [Locale.getDefault]
-         * and the result is committed as text via InputConnection.
+         * At execution time the current time is formatted with the [pattern] (e.g.
+         * "yyyy-MM-dd HH:mm", see [TimestampFormatter]) and committed as text.
          *
-         * @throws IllegalArgumentException if [pattern] is not a valid SimpleDateFormat
-         *         pattern (constructor would throw).
+         * @throws IllegalArgumentException if [pattern] is not valid ([isValidTimestampPattern]).
          */
         fun timestamp(
             keyCode: String,
@@ -228,7 +205,7 @@ data class ShortSwipeMapping(
     /**
      * Get the timestamp pattern if this is a TIMESTAMP type mapping.
      * Validation already happened in [init], so the pattern is guaranteed parseable.
-     * @return The [SimpleDateFormat] pattern, or null if not a TIMESTAMP mapping.
+     * @return The [TimestampFormatter] pattern, or null if not a TIMESTAMP mapping.
      */
     fun getTimestampPattern(): String? {
         return if (actionType == ActionType.TIMESTAMP) actionValue else null
@@ -256,37 +233,52 @@ data class ShortSwipeCustomizations(
     val mappings: Map<String, Map<String, DirectionMapping>> = emptyMap()
 ) {
     /**
-     * Convert to flat list of ShortSwipeMapping objects.
+     * Convert to flat list of ShortSwipeMapping objects, leaving out entries this version cannot
+     * use ([mappingOf]): one of them must not cost the user the others (audit 2026-12-24 M-43).
      */
     fun toMappingList(): List<ShortSwipeMapping> {
-        return mappings.flatMap { (keyCode, directions) ->
-            directions.mapNotNull { (directionName, mapping) ->
-                val direction = SwipeDirection.entries.find { it.name == directionName }
-                direction?.let {
-                    val actionType = ActionType.fromString(mapping.actionType)
-                    // A command's old default label (e.g. Private Copy's "🔒⎘") becomes its
-                    // current default; user-typed labels are kept as saved.
-                    val upgraded = if (actionType == ActionType.COMMAND) {
-                        CommandRegistry.upgradeLegacyDefaultLabel(
-                            mapping.actionValue, mapping.displayText, mapping.useKeyFont
-                        )
-                    } else null
-                    ShortSwipeMapping(
-                        // A saved "\n" / " " / "A" loads under the runtime code (ShortSwipeKeyCodes).
-                        keyCode = ShortSwipeKeyCodes.canonical(keyCode),
-                        direction = it,
-                        displayText = upgraded?.displayText ?: mapping.displayText,
-                        actionType = actionType,
-                        actionValue = mapping.actionValue,
-                        useKeyFont = upgraded?.useKeyFont ?: mapping.useKeyFont
-                    )
-                }
-            }
+        // Gson fills these fields without the constructor, so a damaged file leaves nulls in them.
+        val stored: Map<String, Map<String, DirectionMapping?>?>? = mappings
+        return stored.orEmpty().flatMap { (keyCode, directions) ->
+            directions.orEmpty().mapNotNull { (directionName, mapping) -> mappingOf(keyCode, directionName, mapping) }
         }
     }
 
     companion object {
         const val CURRENT_VERSION = 2
+
+        /**
+         * The mapping stored as [stored] for [keyCode] and [directionName], or null when this
+         * version cannot use it: an unknown direction, a missing field, or a value
+         * [ShortSwipeMapping] refuses (a label or action too long, an invalid pattern or template).
+         */
+        internal fun mappingOf(keyCode: String, directionName: String, stored: DirectionMapping?): ShortSwipeMapping? {
+            val direction = SwipeDirection.entries.find { it.name == directionName } ?: return null
+            // Declared non-null, but Gson leaves a field missing from the JSON null.
+            val storedLabel: String? = stored?.displayText
+            val storedType: String? = stored?.actionType
+            val storedValue: String? = stored?.actionValue
+            if (stored == null || storedLabel == null || storedType == null || storedValue == null) return null
+            val actionType = ActionType.fromString(storedType)
+            // A command's old default label (e.g. Private Copy's "🔒⎘") becomes its
+            // current default; user-typed labels are kept as saved.
+            val upgraded = if (actionType == ActionType.COMMAND) {
+                CommandRegistry.upgradeLegacyDefaultLabel(storedValue, storedLabel, stored.useKeyFont)
+            } else null
+            return try {
+                ShortSwipeMapping(
+                    // A saved "\n" / " " / "A" loads under the runtime code (ShortSwipeKeyCodes).
+                    keyCode = ShortSwipeKeyCodes.canonical(keyCode),
+                    direction = direction,
+                    displayText = upgraded?.displayText ?: storedLabel,
+                    actionType = actionType,
+                    actionValue = storedValue,
+                    useKeyFont = upgraded?.useKeyFont ?: stored.useKeyFont
+                )
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
 
         /**
          * Convert from flat list to storage format.

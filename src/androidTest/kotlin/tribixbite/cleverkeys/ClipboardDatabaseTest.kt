@@ -1835,4 +1835,124 @@ class ClipboardDatabaseTest {
         assertEquals(listOf("pinned ok"), db.getPinnedEntries().map { it.content })
         assertEquals(listOf("todo ok"), db.getTodoEntries().map { it.content })
     }
+
+    // =========================================================================
+    // #156: privacy of an edited row (real SQLite)
+    // =========================================================================
+
+    /** One text row as an older build could have left it, bypassing the capture's de-duplication. */
+    private fun insertTextRow(content: String, isPrivate: Boolean, source: String? = null, expiry: Long = futureExpiry) {
+        val values = android.content.ContentValues().apply {
+            put("content", content)
+            put("content_hash", content.hashCode().toString())
+            put("timestamp", System.currentTimeMillis())
+            put("expiry_timestamp", expiry)
+            put("is_private", if (isPrivate) 1 else 0)
+            if (source != null) put("source_package", source)
+        }
+        assertTrue(db.writableDatabase.insert("clipboard_entries", null, values) > 0)
+    }
+
+    @Test
+    fun pinAndTodoOfAWhitespaceEditedPrivateEntryKeepTextMarkerAndSource() {
+        assertTrue(db.addClipboardEntry("secret", futureExpiry, isPrivate = true, sourcePackage = "com.bank"))
+        val edited = "  secret\n"
+        assertEquals(EditEntryResult.Success, db.updateHistoryEntryContent("secret", edited))
+
+        assertTrue(db.pinEntry(edited))
+        assertTrue(db.addTodoEntry(edited))
+
+        val pinned = db.getPinnedEntriesFull().single()
+        val todo = db.getTodoEntriesFull().single()
+        assertEquals(edited, pinned.content)
+        assertEquals(edited, todo.content)
+        assertTrue(pinned.isPrivate)
+        assertTrue(todo.isPrivate)
+        assertEquals("com.bank", pinned.sourcePackage)
+        assertEquals("com.bank", todo.sourcePackage)
+        assertTrue(db.isPinned(edited))
+        assertTrue(db.isTodo(edited))
+        assertFalse("the same text again is a duplicate", db.pinEntry(edited))
+    }
+
+    @Test
+    fun getPrivateMarkerFindsThePrivateRowBehindAnOrdinaryOne() {
+        insertTextRow("same", isPrivate = false)
+        insertTextRow("same", isPrivate = true, source = "com.bank")
+        assertEquals(Pair(true, "com.bank"), db.getPrivateMarker("same"))
+    }
+
+    @Test
+    fun historyEntryIsPrivateLooksPastMediaAndExpiredRows() {
+        assertTrue(db.addMediaClipboardEntry("secret.png", futureExpiry, "image/png", null, "clipboard_media/0/a.png", "sha"))
+        insertTextRow("secret.png", isPrivate = false, expiry = pastExpiry)
+        insertTextRow("secret.png", isPrivate = true)
+        assertEquals(true, db.historyEntryIsPrivate("secret.png"))
+
+        assertTrue(db.addClipboardEntry("ordinary", futureExpiry))
+        assertEquals(false, db.historyEntryIsPrivate("ordinary"))
+        assertNull(db.historyEntryIsPrivate("never stored"))
+    }
+
+    // =========================================================================
+    // v2.0 audit M-39 / L-19 / L-20
+    // =========================================================================
+
+    @Test
+    fun setTodoStatusAndTagsByRowIdDoNotMutateSameNamedMediaRow() {
+        val image = "clipboard_media/001/${"a1".repeat(32)}.png"
+        db.addTodoEntry("photo.png")
+        db.addTodoEntry("photo.png", mimeType = "image/png", mediaPath = image)
+        db.pinEntry("photo.png")
+        db.pinEntry("photo.png", mimeType = "image/png", mediaPath = image)
+        val todoText = db.getTodoEntries().single { it.mediaPath == null }
+        val pinnedText = db.getPinnedEntries().single { it.mediaPath == null }
+
+        assertTrue(db.setTodoEntryStatus("photo.png", TodoEntry.STATUS_COMPLETED, todoText.rowId))
+        assertTrue(db.setTodoEntryTags("photo.png", listOf("work"), todoText.rowId))
+        assertTrue(db.setPinnedEntryTags("photo.png", listOf("home"), pinnedText.rowId))
+
+        val todos = db.getTodoEntries().associateBy { it.mediaPath }
+        assertEquals(TodoEntry.STATUS_COMPLETED, todos.getValue(null).todoStatus)
+        assertEquals(listOf("work"), todos.getValue(null).tags)
+        assertEquals(TodoEntry.STATUS_ACTIVE, todos.getValue(image).todoStatus)
+        assertEquals(emptyList<String>(), todos.getValue(image).tags)
+        val pins = db.getPinnedEntries().associateBy { it.mediaPath }
+        assertEquals(listOf("home"), pins.getValue(null).tags)
+        assertEquals(emptyList<String>(), pins.getValue(image).tags)
+    }
+
+    @Test
+    fun importFromJsonHandlesNullMediaPathSourcePackageAndV3TimestampsWithoutLegacyTimestamp() {
+        val row = """{"content":"x","created_timestamp":1000,"pinned_timestamp":2000,"added_timestamp":2000,
+            "position":1.0,"media_path":null,"source_package":null}"""
+        val counts = db.importFromJSON(JSONObject(
+            """{"export_version":3,"pinned_entries":[$row],"todo_entries":[$row]}"""))
+
+        assertEquals("pinned rows added", 1, counts[1])
+        assertEquals("to-do rows added", 1, counts[2])
+        for (entry in listOf(db.getPinnedEntries().single(), db.getTodoEntries().single())) {
+            assertNull(entry.mediaPath)
+            assertNull(entry.sourcePackage)
+            assertEquals(2000L, entry.timestamp)
+        }
+        assertEquals(1000L, db.getPinnedEntriesFull().single().createdTimestamp)
+    }
+
+    /**
+     * Clear history removes the text from the database's files too, not only from the list. This
+     * holds with the platform's journal mode (secure delete, journal emptied at commit); a
+     * write-ahead log keeps deleted rows on disk until a later checkpoint.
+     */
+    @Test
+    fun clearedHistoryTextIsNotLeftInTheDatabaseFiles() {
+        val marker = "ck-cleared-${System.nanoTime()}"
+        db.addClipboardEntry(marker, futureExpiry)
+        db.clearAllEntries().getOrThrow()
+
+        val file = context.getDatabasePath("clipboard_history.db")
+        val holding = file.parentFile!!.listFiles { f -> f.name.startsWith(file.name) }!!
+            .filter { String(it.readBytes(), Charsets.ISO_8859_1).contains(marker) }
+        assertEquals("files still holding the cleared text", emptyList<String>(), holding.map { it.name })
+    }
 }

@@ -59,6 +59,9 @@ class CursorSyncEchoSkipTest {
     private var barWords: List<String> = emptyList()
     private var barGeneration = 0
 
+    /** End of the last reported selection; null = a caret at [reportedCaret]. */
+    private var reportedSelectionEnd: Int? = null
+
     @Before
     fun setup() {
         mockkStatic(Log::class)
@@ -173,7 +176,10 @@ class CursorSyncEchoSkipTest {
         // The real coordinator, minus its constructor (which builds a main-looper Handler).
         delayed.clear()
         val syncHandler = mockk<Handler>(relaxed = true)
-        every { syncHandler.postDelayed(any(), any()) } answers { delayed += firstArg<Runnable>(); true }
+        every { syncHandler.postDelayed(any(), any()) } answers {
+            if (secondArg<Long>() == 0L) firstArg<Runnable>().run() else delayed += firstArg<Runnable>()
+            true
+        }
         every { syncHandler.removeCallbacks(any<Runnable>()) } answers { delayed.remove(firstArg<Runnable>()); Unit }
         coordinator = objenesis.newInstance(InputCoordinator::class.java)
         coordinator.setField("config", config)
@@ -204,13 +210,24 @@ class CursorSyncEchoSkipTest {
     }
 
     /** CleverKeysService.onUpdateSelection for a collapsed caret at [caret] (see the class KDoc). */
-    private fun selectionUpdate(info: EditorInfo) {
-        val old = reportedCaret
-        val new = caret
-        reportedCaret = new
-        handler.onEditorSelectionChanged(new, new) {
-            handler.onUnownedSelectionUpdate(old, old, new, new, ic)
-            if (old != new) coordinator.onCursorMoved(new, ic, "en", info)
+    private fun selectionUpdate(info: EditorInfo) = selectionUpdate(caret, caret, info)
+
+    /** CleverKeysService.onUpdateSelection from the last reported selection to [start]..[end]. */
+    private fun selectionUpdate(start: Int, end: Int, info: EditorInfo) {
+        val oldStart = reportedCaret
+        val oldEnd = reportedSelectionEnd ?: oldStart
+        reportedCaret = start
+        reportedSelectionEnd = end
+        handler.onEditorSelectionChanged(start, end) {
+            handler.onUnownedSelectionUpdate(oldStart, oldEnd, start, end, ic)
+            if (InputCoordinator.leavesCaretToSync(oldStart, oldEnd, start, end)) {
+                coordinator.onCursorMoved(
+                    start, ic, "en", info,
+                    selectionDeleted = InputCoordinator.endsSelectionAtItsStart(oldStart, oldEnd, start, end),
+                )
+            } else if (start != end) {
+                coordinator.onSelectionMade(ic, "en", info)
+            }
         }
     }
 
@@ -239,6 +256,161 @@ class CursorSyncEchoSkipTest {
         caret = position
         selectionUpdate(info)
         elapseDebounce()
+    }
+
+    // ------------------------------------------------------------------ a deleted selection
+
+    /** Note10+, rc.4: `hello`, Select all, Backspace, `teh` offered to add `HelloTeh` to the dictionary. */
+    @Test
+    fun theWordAfterADeletedSelectionIsNotJoinedToTheDeletedOne() {
+        val info = field()
+        type("hello", info)
+        selectionUpdate(0, 5, info) // Ctrl+A
+        editor.setLength(0)
+        caret = 0
+        selectionUpdate(0, 0, info) // the selection is deleted: (0,5) → (0,0)
+        elapseDebounce()
+
+        assertWithMessage("the deleted word is forgotten").that(tracker.getCurrentWord()).isEmpty()
+        type("teh", info)
+        assertWithMessage("the new word").that(tracker.getCurrentWord()).isEqualTo("teh")
+    }
+
+    /** Pixels, 2026-12-26: the next letter came inside the 100 ms debounce, `teh ` became `Helter `. */
+    @Test
+    fun aLetterTypedRightAfterADeletedSelectionStartsANewWord() {
+        val info = field()
+        type("hello", info)
+        selectionUpdate(0, 5, info)
+        editor.setLength(0)
+        caret = 0
+        selectionUpdate(0, 0, info)
+
+        // No elapseDebounce() before the letter.
+        type("t", info)
+
+        assertWithMessage("the new word").that(tracker.getCurrentWord()).isEqualTo("t")
+        assertWithMessage("never predicted for a joined word").that(predicted).doesNotContain("hellot")
+    }
+
+    /**
+     * Saga, 2026-12-26: `One hello two`, `hello` selected, `teh ` typed fast over it. The letters
+     * joined `two`, the word at the old caret, and its correction deleted the user's text.
+     */
+    @Test
+    fun aLetterTypedOverASelectionGoesOnFromTheTextBeforeIt() {
+        val info = field()
+        type("One hello two", info)
+        caret = 4 // what the editor reads before and after a selection of "hello"
+        every { ic.getTextAfterCursor(any(), any()) } answers {
+            editor.substring(9, minOf(editor.length, 9 + firstArg<Int>()))
+        }
+        selectionUpdate(4, 9, info)
+        elapseDebounce()
+        assertWithMessage("no word stands before the selection").that(tracker.getCurrentWord()).isEmpty()
+
+        handler.handleRegularTyping("t", ic, info)
+        assertWithMessage("the word typed over it").that(tracker.getCurrentWord()).isEqualTo("t")
+    }
+
+    /** Half a word selected: typing over it continues the half that stays. */
+    @Test
+    fun aSelectionInsideAWordLeavesThePartBeforeIt() {
+        val info = field()
+        type("hello", info)
+        val before = barWords
+        caret = 3
+        selectionUpdate(3, 5, info)
+        elapseDebounce()
+
+        assertWithMessage("the part before the selection").that(tracker.getCurrentWord()).isEqualTo("hel")
+        assertWithMessage("the bar is left as it is").that(barWords).isEqualTo(before)
+    }
+
+    /** What a space leaves after correcting `teh` in [text]: the undo pair on the bar, held like a prompt. */
+    private fun correctedTehAtTheEndOf(text: String) {
+        editor.append(text)
+        caret = editor.length
+        reportedCaret = caret
+        tracker.setLastAutoInsertedWord("the")
+        tracker.setLastAutocorrectOriginalWord("teh")
+        tracker.setLastCommitSource(PredictionSource.AUTOCORRECT)
+        handler.setField("specialPromptActive", true)
+        barWords = listOf("teh", "the")
+    }
+
+    /** Pixel 11 Pro, Note10+ 2026-12-26: `teh | the` stayed at any caret with no word before it. */
+    @Test
+    fun theUndoPairLeavesTheBarWhenTheCaretLeavesTheCorrection() {
+        correctedTehAtTheEndOf("hello the ")
+        moveCaretTo(0, field())
+
+        assertWithMessage("the bar").that(barWords).doesNotContain("teh")
+        assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
+    }
+
+    /**
+     * Pixel 8 Pro, 2026-12-26: 50 ms after a tap on `One` the bar still showed `teh | the` while
+     * the words for `One` were computed, and a tap on `teh` replaced `One`.
+     */
+    @Test
+    fun theUndoPairLeavesTheBarAtOnceWhenTheCaretLandsOnAWord() {
+        correctedTehAtTheEndOf("one hello the ")
+        var shownAtRequest: List<String>? = null
+        every { predictor.predictWordsWithContext("one", any()) } answers {
+            shownAtRequest = barWords
+            WordPredictor.PredictionResult(emptyList(), emptyList())
+        }
+        moveCaretTo(3, field())
+
+        assertWithMessage("the words for the new caret were asked for").that(shownAtRequest).isNotNull()
+        assertWithMessage("the bar meanwhile").that(shownAtRequest).isEmpty()
+    }
+
+    @Test
+    fun theUndoPairLeavesTheBarWhenTextIsSelected() {
+        correctedTehAtTheEndOf("hello the ")
+        caret = 0
+        every { ic.getSelectedText(any()) } returns "hello"
+        selectionUpdate(0, 5, field())
+        elapseDebounce()
+
+        assertWithMessage("the bar").that(barWords).isEmpty()
+        assertWithMessage("nothing to undo here").that(tracker.getLastAutocorrectOriginalWord()).isNull()
+    }
+
+    /** Control: the caret update of the correction's own write keeps the pair. */
+    @Test
+    fun theUndoPairStaysWhileTheCaretIsAtTheCorrection() {
+        correctedTehAtTheEndOf("hello the ")
+        reportedCaret = caret - 1
+        selectionUpdate(field())
+        elapseDebounce()
+
+        assertWithMessage("the bar").that(barWords).containsExactly("teh", "the").inOrder()
+        assertWithMessage("still undoable").that(tracker.getLastAutocorrectOriginalWord()).isEqualTo("teh")
+    }
+
+    @Test
+    fun onlyASelectionThatEndedAtItsStartIsSyncedAtOnce() {
+        fun atOnce(oldStart: Int, oldEnd: Int, start: Int, end: Int) =
+            InputCoordinator.endsSelectionAtItsStart(oldStart, oldEnd, start, end)
+        assertWithMessage("deleted").that(atOnce(0, 5, 0, 0)).isTrue()
+        assertWithMessage("deleted, selected backwards").that(atOnce(7, 4, 4, 4)).isTrue()
+        assertWithMessage("typed over").that(atOnce(4, 7, 5, 5)).isFalse()
+        assertWithMessage("a caret moved").that(atOnce(3, 3, 4, 4)).isFalse()
+        assertWithMessage("a selection resized").that(atOnce(0, 5, 0, 3)).isFalse()
+    }
+
+    @Test
+    fun onlyACaretThatMovedOrEndedASelectionIsSynced() {
+        fun syncs(oldStart: Int, oldEnd: Int, start: Int, end: Int) =
+            InputCoordinator.leavesCaretToSync(oldStart, oldEnd, start, end)
+        assertWithMessage("moved").that(syncs(3, 3, 4, 4)).isTrue()
+        assertWithMessage("a selection deleted, collapsing to its start").that(syncs(0, 5, 0, 0)).isTrue()
+        assertWithMessage("a selection typed over").that(syncs(4, 7, 5, 5)).isTrue()
+        assertWithMessage("a selection made").that(syncs(5, 5, 0, 5)).isFalse()
+        assertWithMessage("nothing changed").that(syncs(3, 3, 3, 3)).isFalse()
     }
 
     // ------------------------------------------------------------------ the echo
@@ -361,6 +533,29 @@ class CursorSyncEchoSkipTest {
         assertWithMessage("typing, then the sync because the bar moved on")
             .that(predicted).containsExactly("cat", "cat").inOrder()
         assertWithMessage("the bar shows the word's candidates again").that(barWords).containsExactly("catx", "caty").inOrder()
+    }
+
+    /**
+     * Audit 2026-12-24, L-1: the caret moved in one field and the user reached another within the
+     * debounce. The sync read the old field's text into the new field's typed word.
+     */
+    @Test
+    fun debouncedCursorSyncDropsWhenFocusedFieldChangedBeforeTimerFires() {
+        val info = field()
+        var live: Pair<InputConnection?, EditorInfo?> = ic to info
+        coordinator.setCurrentInputProvider { live }
+        type("hello world", info)
+        predicted.clear()
+        caret = "hel".length
+        selectionUpdate(info)
+        assertWithMessage("one sync pending").that(delayed).hasSize(1)
+
+        live = mockk<InputConnection>(relaxed = true) to field("com.example.other")
+        tracker.clearAll()
+        elapseDebounce()
+
+        assertWithMessage("the old field's word").that(tracker.getCurrentWord()).isEmpty()
+        assertWithMessage("predictions for the old field").that(predicted).isEmpty()
     }
 
     // ------------------------------------------------------------------ debounce and blind fields

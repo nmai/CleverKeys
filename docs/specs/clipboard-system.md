@@ -3,7 +3,7 @@
 ## Feature Overview
 **Feature Name**: Clipboard System (History + Pinned + Todos + Media)
 **Priority**: P0
-**Status**: Complete (v5 — `DATABASE_VERSION = 5`, verified `ClipboardDatabase.kt:1828` on 2026-08-21)
+**Status**: Complete (v5 — `DATABASE_VERSION = 5`, `ClipboardDatabase.kt:2473`)
 **Target Version**: v1.3.0
 
 ### Summary
@@ -91,9 +91,9 @@ Additionally, support non-text clipboard content (images, videos, GIFs, PDFs) an
 ### Component Breakdown
 
 1. **`ClipboardManager.kt`**: Pane-level state (search mode, tag mode, current tab), tab switching, tab icon pulse animation, filter dialog orchestration.
-2. **`ClipboardHistoryView.kt`**: Entry list (`BaseAdapter`), inline edit mode, expand/collapse state (keyed by timestamp), pagination, per-entry actions.
+2. **`ClipboardHistoryView.kt`**: Entry list (`BaseAdapter`), inline edit mode, expand/collapse state (keyed by row id), pagination, per-entry actions.
 3. **`ClipboardHistoryService.kt`**: Singleton data layer. Handles `OnPrimaryClipChangedListener`, dispatches URI reads to IO, exposes CRUD with Boolean dedup return values.
-4. **`ClipboardDatabase.kt`**: SQLite with FTS4 for history (FTS4, NOT FTS5 — FTS5 is unavailable on Android). V4 added `mime_type`, `thumbnail_blob`, `media_path` to all three tables; tags are a JSON array in the `tags` TEXT column. **V5 (#156, private copy)** adds `is_private` (INTEGER NOT NULL DEFAULT 0) and `source_package` (TEXT) to all three tables via `ALTER TABLE ADD COLUMN` — non-destructive and O(1), existing rows default to not-private with no provenance. `is_private` is STICKY: once any copy marks a row private it stays private, and the dedupe merge ORs it while taking the most-recent non-null `source_package` (`migrateV4toV5`, `ClipboardDatabase.kt:244-258,287`).
+4. **`ClipboardDatabase.kt`**: SQLite with FTS4 for history (FTS4, NOT FTS5 — FTS5 is unavailable on Android). V4 added `mime_type`, `thumbnail_blob`, `media_path` to all three tables; tags are a JSON array in the `tags` TEXT column. **V5 (#156, private copy)** adds `is_private` (INTEGER NOT NULL DEFAULT 0) and `source_package` (TEXT) to all three tables via `ALTER TABLE ADD COLUMN` — non-destructive and O(1), existing rows default to not-private with no provenance. `is_private` is STICKY: once any copy marks a row private it stays private, and the dedupe merge ORs it while taking the most-recent non-null `source_package` (`migrateV4toV5`, `ClipboardDatabase.kt:332`).
 5. **`ClipboardMediaManager.kt`**: File I/O for media. MIME-aware thumbnail generation. Partitioned storage (`{id/1000}`). Orphan cleanup.
 6. **`ClipboardTagDialog.kt`** (`ClipboardTagPanel` object): Inline programmatic tag panel — chips, suggestions, new-tag EditText. FlowLayout inner class for chip wrapping.
 7. **`ClipboardEntry.kt`** / **`TodoEntry.kt`**: Data classes with mime/thumbnail/media fields plus derived `isMedia`/`isImage`/`isVideo`/`isPdf` helpers.
@@ -109,7 +109,11 @@ data class ClipboardEntry(
     val thumbnailBlob: ByteArray? = null,    // ≤10KB for media
     val mediaPath: String? = null,           // filesDir-relative
     val tags: List<String> = emptyList(),    // parsed from JSON column
-    val todoStatus: String? = null           // only set for TODOS tab entries
+    val todoStatus: String? = null,          // only set for TODOS tab entries
+    val isPrivate: Boolean = false,          // #156 private copy (V5)
+    val sourcePackage: String? = null,       // provenance (V5)
+    val rowId: Long = 0,                     // SQLite row id of the tab's table
+    val sizeBytes: Long = …                  // UTF-8 content + thumbnail bytes
 ) {
     val isMedia: Boolean get() = mimeType != "text/plain"
     val isImage: Boolean get() = mimeType.startsWith("image/")
@@ -130,14 +134,14 @@ object TodoEntry {
 
 ```kotlin
 // ClipboardHistoryService — key methods
-fun pinEntry(clip: String, timestamp: Long, mimeType: String = "text/plain",
-             thumbnailBlob: ByteArray? = null, mediaPath: String? = null): Boolean
+fun pinEntry(clip: String, createdTimestamp: Long = now, mimeType: String = "text/plain",
+             thumbnailBlob: ByteArray? = null, mediaPath: String? = null, …): Boolean
 fun unpinEntry(clip: String)
-fun addToTodo(clip: String, timestamp: Long, ...): Boolean
+fun addToTodo(clip: String, createdTimestamp: Long = now, ...): Boolean
 fun removeTodoEntry(clip: String)
-fun setTodoStatus(clip: String, status: String)
-fun setPinnedTags(clip: String, tags: List<String>): Boolean
-fun setTodoTags(clip: String, tags: List<String>): Boolean
+fun setTodoStatus(clip: String, status: String, rowId: Long = 0)
+fun setPinnedTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean
+fun setTodoTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean
 fun getAllPinnedTags(): Set<String>
 fun getAllTodoTags(): Set<String>
 
@@ -150,7 +154,7 @@ var onEditModeExited:  (() -> Unit)?
 ### State Management
 
 - **Pane-level** (`ClipboardManager`): `currentTab`, `searchMode`, `tagMode`, `tagEditText`, filter state (`tagFilter`, `tagMatchAll`, `statusFilter*`, `dateFilter*`)
-- **Entry-level** (`ClipboardHistoryView`): `editingOriginalContent` (non-null = editing), `editingInProgressText`, `expandedStates: Map<Long, Boolean>` (keyed by timestamp), `currentPage`, `paginatedHistory`
+- **Entry-level** (`ClipboardHistoryView`): `editingOriginalContent` (non-null = editing), `editingInProgressText`, `expandedStates: Map<Long, Boolean>` (keyed by row id), `currentPage`, `paginatedHistory`
 - **Persistence**: SQLite for data, SharedPreferences for settings. No in-memory-only state that would need rehydration.
 
 ### Modal Modes (Mutually Exclusive)
@@ -189,8 +193,8 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 
 ## Testing Strategy
 
-### Pure JVM Tests (`./gradlew runPureTests`)
-- `ClipboardFixesJvmTest` (22) — slider mapping, expand state String keys, size limit guards
+### Pure JVM Tests (`scripts/gradle-guard.sh runPureTests`)
+- `ClipboardFixesJvmTest` (27) — slider mapping, expand state String keys, size limit guards
 - `ClipboardPaginationTest` (20) — 100-item page boundary, page navigation
 - `ClipboardDatabaseTest` additions — tags JSON round-trip, status transitions, media fields
 
@@ -268,7 +272,7 @@ Routing priority matches the IME key-event chain (see `.claude/skills/ime-key-ro
 
 1. Should history entries support tags? Currently only pinned/todos do. Adding tags to history would blur the ephemeral/curated boundary.
 2. Should "add to todo" from a pinned entry default to the pinned entry's current tags? Currently todos start with empty tags.
-3. Drag-and-drop ordering within Pinned — `position REAL` column is in place but the UI isn't wired yet.
+3. ~~Drag-and-drop ordering within Pinned.~~ Built 2026-10-27 for Pinned and To-dos ("Reordering Pinned and To-dos rows" below).
 4. ~~Clipboard follow after a cut or copy inside the editor.~~ Decided 2026-11-26 by the
    maintainer: such a fragment stays on the clipboard and is the row above the entry; Save never
    replaces it ("Editing a clipping in the pane", end of this spec).
@@ -673,12 +677,12 @@ entries, todos or their media, and never edits the target field or inline clipbo
 editor. No confirmation is shown for this explicitly assigned single-item action;
 Batch deletion (Delete selected) continues to require confirmation.
 
-The shared platform operation uses `clearPrimaryClip()` on API 28+; API 21–27
+The shared platform operation uses `clearPrimaryClip()` on API 28+; API 24–27 (minSdk is 24)
 replace the current clip with one empty plain-text item. Existing empty-text
 ingestion rejects that fallback. The command does not read the clip, initialize
 the history singleton, or require an InputConnection. Missing services, profile
 restrictions and Binder/OEM failures produce failure feedback. Older apps checking
-only `hasPrimaryClip()` may still see an empty item on API 21–27. See the
+only `hasPrimaryClip()` may still see an empty item on API 24–27. See the
 [Android ClipboardManager reference](https://developer.android.com/reference/android/content/ClipboardManager#clearPrimaryClip()).
 
 # TODO: native-speaker review of the new 22-locale command/feedback wording.
@@ -831,6 +835,8 @@ while the device is locked.
    content hash on API 24–25). Every read — listener, registration, catch-up — marks the clip
    observed **before** any filter, so a skipped clip stays skipped. The password-manager skip
    marks the clip from its description only, so the secret is never read into the IME process.
+   An `IS_SENSITIVE` clip is refused the same way, from its description; the flag is checked again
+   on the clip that was read, in case it was replaced in between.
 
 **Cost (2026-10-08).** On API 26+ the catch-up first reads only `primaryClipDescription`
 and returns when its set timestamp equals the last observed one; the clip's content is
@@ -868,6 +874,37 @@ decision; an unchanged clip is never re-fetched; API 25 catch-up reads nothing a
 password-manager copy is never recorded; a restarted service / IME switch-back does not
 re-record an observed clip on API 34 or 25; the persisted identity is never content;
 encode/decode). Device check: see `memory/todo.md` (October 7 afternoon).
+
+## Media copies, transactions and per-row writes (v2.0 audit, 2026-12-24)
+
+No schema change; rows written by older builds keep working as described.
+
+- **Pin / Add to To-dos of media compares the file, not its name.** Many apps call every copied
+  image `image.png`, so the second one used to be refused as already pinned. A media row is a
+  duplicate when the target table holds the same `media_path` or the same file hash; a text only
+  matches text rows. New copies store the file's SHA-256 as `content_hash`, as History does. Rows
+  older builds copied hold the hash of the name; they are recognised by `media_path`, and a backup
+  containing them is imported with the hash taken from the file name.
+- **Status and tags are written by row id** (`setTodoEntryStatus`, `setPinnedEntryTags`,
+  `setTodoEntryTags` take `rowId`; 0 falls back to the text).
+- **Lookups and the writes that depend on them share one transaction**: adding a clip or media,
+  clearing, expiry cleanup, both history limits.
+- **Threads.** The startup expiry rescue/cleanup runs on IO, and so does the By Size limit when
+  the capture is on the main thread (it asks the disk for every media file's size).
+- **Journal mode stays the platform's default.** A write-ahead log would keep deleted clippings
+  in the `-wal` file until a later checkpoint
+  (`ClipboardDatabaseTest#clearedHistoryTextIsNotLeftInTheDatabaseFiles`).
+- **Import**: a JSON `null` in an optional field counts as absent, and a v3+ row needs no legacy
+  `timestamp`.
+- **Media files**: partition names use ASCII digits in every locale; the file extension keeps only
+  `a-z0-9.` of the MIME subtype; a file that can be neither moved nor copied stores no row; the
+  orphan sweep also deletes `clip_*` partial copies older than an hour.
+- **History switch**: turning it on from Settings records the current clip and registers the
+  listener only while CleverKeys is the selected keyboard (`IMEStatusHelper.isDefaultIME`, which
+  covers ROMs that mask it, GH #211).
+- **Row messages** ("Copied to clipboard", a refused image paste, a failed share) show in the
+  pane's result line (`ClipboardManager.showPaneMessage`), because Android 13+ shows no Toast of an
+  input method.
 
 ## Swipe to delete a row (#175 part 2, 2026-10-21)
 
@@ -1052,9 +1089,10 @@ media row, no duplicate), and, instrumented and not run yet,
   platform's.
 - While a PRIVATE entry is edited the field guards its text (`guardsPrivateText`, decisions in
   `PrivateTextGuard`, #156, 2026-12-19): the text classifier is `TextClassifier.NO_OP` (API 26+:
-  no Call / Open / Translate assist items, no smart selection), the selection toolbar hides every
-  item that carries an intent (PROCESS_TEXT: Translate, dictionaries) or belongs to the assist
-  group, a long press inside the selection (the platform's drag-out) is consumed, and a text drag
+  no Call / Open / Translate assist items, no smart selection), the selection toolbar keeps only
+  the platform editor's own items (an allowlist by id: a phone maker's action often carries no
+  intent, and Autofill sends the field to the autofill service), none that carries an intent
+  (PROCESS_TEXT: Translate, dictionaries) or belongs to the assist group, a long press inside the selection (the platform's drag-out) is consumed, and a text drag
   that starts anyway (a mouse) is cancelled at `ACTION_DRAG_STARTED`, before any drop. Ordinary
   entries keep the platform's toolbar, classifier and drag. Tests: `PrivateTextGuardTest`,
   `ClipboardEditCutFollowTest`, instrumented `ClipboardPrivateTextGuardFieldTest`; the long-press

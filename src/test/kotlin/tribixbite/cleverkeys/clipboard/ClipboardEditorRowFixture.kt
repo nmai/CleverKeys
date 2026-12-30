@@ -73,6 +73,10 @@ internal class ClipboardEditorRowFixture(
     var errorShown = false
         private set
 
+    /** How often the view reported changed rows (each makes a ListView bind them again). */
+    var dataChanges = 0
+        private set
+
     init {
         setGlobalConfig(objenesis.newInstance(Config::class.java))
         every { view.context } returns context
@@ -82,11 +86,11 @@ internal class ClipboardEditorRowFixture(
         view.setField("paginatedHistory", entries)
         view.setField("expandedStates", mutableMapOf<Long, Boolean>())
         view.setField("currentTab", tab)
-        view.setField("animatedCache", mutableMapOf<Long, Boolean>())
+        view.setField("animatedCache", mutableMapOf<String, Boolean>())
         view.setField("deleteActionDelegate", mockk<View.AccessibilityDelegate>(relaxed = true))
         val adapterClass = Class.forName("tribixbite.cleverkeys.ClipboardHistoryView\$ClipboardEntriesAdapter")
         adapter = spyk(objenesis.newInstance(adapterClass) as BaseAdapter)
-        every { adapter.notifyDataSetChanged() } just runs
+        every { adapter.notifyDataSetChanged() } answers { dataChanges++ }
         adapter.setField("this\$0", view)
         view.setField("clipboardAdapter", adapter)
         every { view.reloadInBackground() } just runs

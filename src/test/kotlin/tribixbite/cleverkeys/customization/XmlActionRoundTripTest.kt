@@ -89,6 +89,26 @@ class XmlActionRoundTripTest {
         assertThat(roundTrip(mapping(ActionType.COMMAND, "SELECT_ALL"))).isEqualTo(KeyValue.getKeyByName("selectAll"))
     }
 
+    /** Audit 2026-12-24 L-22: Export XML dropped the label the user had given a command. */
+    @Test
+    fun commandWithCustomTextLabelPreservesLabelAndAction() {
+        assertThat(XmlAttributeMapper.layoutValue(mapping(ActionType.COMMAND, "copy", "CP"))).isEqualTo("CP:copy")
+        for (name in listOf("copy", "paste", "tab", "enter", "voice_input", "switch_forward", "ctrl", "accent_aigu")) {
+            val parsed = roundTrip(mapping(ActionType.COMMAND, name, "CP"))
+            val plain = KeyValue.getSpecialKeyByName(name)!!
+            assertWithMessage(name).that(parsed.getString()).isEqualTo("CP")
+            assertWithMessage("$name still does the same").that(parsed).isEqualTo(plain.withSymbol("CP"))
+            assertWithMessage(name).that(parsed.getKind()).isEqualTo(plain.getKind())
+        }
+        assertThat(XmlAttributeMapper.layoutValue(mapping(ActionType.COMMAND, "SELECT_ALL", "all"))).isEqualTo("all:selectAll")
+        // No label of the user's, or one a layout cannot carry: the bare name, as before.
+        val icon = CommandRegistry.getDisplayInfo("copy")
+        assertThat(XmlAttributeMapper.layoutValue(mapping(ActionType.COMMAND, "copy", icon.displayText, icon.useKeyFont))).isEqualTo("copy")
+        assertThat(XmlAttributeMapper.layoutValue(mapping(ActionType.COMMAND, "copy", "a:b"))).isEqualTo("copy")
+        val esc = CommandRegistry.getDisplayInfo("esc")
+        assertThat(XmlAttributeMapper.layoutValue(mapping(ActionType.COMMAND, "esc", esc.displayText))).isEqualTo("esc")
+    }
+
     @Test
     fun actionsALayoutCannotHoldAreRefusedNotWrittenAsText() {
         // A name only the custom-swipe executor knows would be read as a key TYPING its name.
@@ -161,11 +181,8 @@ internal object XmlActionRoundTripFixtures {
     fun actionOf(kv: KeyValue): Pair<ActionType, Any> = when (kv.getKind()) {
         KeyValue.Kind.Macro -> kv.getMacro().singleOrNull()?.let(::actionOf) ?: (ActionType.COMMAND to kv)
         KeyValue.Kind.Char -> ActionType.TEXT to kv.getChar().toString()
-        KeyValue.Kind.String -> {
-            val s = kv.getString()
-            if (s.startsWith(IntentDefinition.INTENT_PREFIX)) ActionType.INTENT to s.removePrefix(IntentDefinition.INTENT_PREFIX)
-            else ActionType.TEXT to s
-        }
+        KeyValue.Kind.String -> ActionType.TEXT to kv.getString()
+        KeyValue.Kind.Intent -> ActionType.INTENT to kv.getIntentFormat().json
         KeyValue.Kind.Keyevent -> ActionType.KEY_EVENT to kv.getKeyevent().toString()
         KeyValue.Kind.Template -> ActionType.TEMPLATE to kv.getTemplateFormat().template
         KeyValue.Kind.Timestamp -> ActionType.TIMESTAMP to kv.getTimestampFormat().pattern

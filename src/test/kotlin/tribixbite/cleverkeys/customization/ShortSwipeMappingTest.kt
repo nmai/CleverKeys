@@ -1,6 +1,8 @@
 package tribixbite.cleverkeys.customization
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import tribixbite.cleverkeys.EnglishResourceText
 
@@ -15,7 +17,7 @@ import tribixbite.cleverkeys.EnglishResourceText
  * - [ShortSwipeMapping.getTimestampPattern] accessor
  * - JSON round-trip via [ShortSwipeCustomizations.fromMappingList] / [toMappingList]
  *
- * SimpleDateFormat is JVM-native so these tests run without any Android dependencies.
+ * TimestampFormatter is pure JVM code, so these tests run without any Android dependencies.
  */
 class ShortSwipeMappingTest {
 
@@ -89,13 +91,13 @@ class ShortSwipeMappingTest {
 
     @Test
     fun `isValidTimestampPattern rejects unknown pattern letters`() {
-        // 'x' is not a SimpleDateFormat pattern letter — constructor throws.
-        assertThat(ShortSwipeMapping.isValidTimestampPattern("xxxxx")).isFalse()
+        // 'j' is a pattern letter of neither formatter ('x' is one of java.time).
+        assertThat(ShortSwipeMapping.isValidTimestampPattern("jjjjj")).isFalse()
     }
 
     @Test
     fun `isValidTimestampPattern rejects pattern with illegal letter b`() {
-        // 'b' is not a SimpleDateFormat pattern letter on JDK.
+        // 'b' is a pattern letter of neither formatter.
         assertThat(ShortSwipeMapping.isValidTimestampPattern("abc")).isFalse()
     }
 
@@ -128,7 +130,7 @@ class ShortSwipeMappingTest {
             direction = SwipeDirection.N,
             displayText = "TS",
             actionType = ActionType.TIMESTAMP,
-            actionValue = "xxxxx" // 'x' is not a SimpleDateFormat pattern letter
+            actionValue = "jjjjj" // 'j' is a pattern letter of neither formatter
         )
     }
 
@@ -180,7 +182,7 @@ class ShortSwipeMappingTest {
             keyCode = "t",
             direction = SwipeDirection.N,
             displayText = "TS",
-            pattern = "xxxxx"
+            pattern = "jjjjj"
         )
     }
 
@@ -305,5 +307,41 @@ class ShortSwipeMappingTest {
         // The two literal apostrophes in the SDF pattern are escaped to backslash-apostrophe
         // for the KeyValueParser quoted-string grammar.
         assertThat(xml).contains("\\'\\'")
+    }
+
+    // =========================================================================
+    // Damaged stored entries (audit 2026-12-24 M-43)
+    // =========================================================================
+
+    @Test
+    fun toMappingListSkipsSingleCorruptOrNullFieldEntryAndKeepsValidOnes() {
+        val good = """{"displayText":"@","actionType":"TEXT","actionValue":"@"}"""
+        val bad = mapOf(
+            "label too long" to """{"displayText":"12345","actionType":"TEXT","actionValue":"x"}""",
+            "invalid pattern" to """{"displayText":"T","actionType":"TIMESTAMP","actionValue":"yyyy 'oops"}""",
+            "invalid template" to """{"displayText":"T","actionType":"TEMPLATE","actionValue":"{nope}{cursor}{cursor}"}""",
+            "no label" to """{"actionType":"TEXT","actionValue":"x"}""",
+            "no value" to """{"displayText":"x","actionType":"COMMAND"}""",
+            "no type" to """{"displayText":"x","actionValue":"x"}""",
+            "null entry" to "null",
+        )
+        for ((what, entry) in bad) {
+            val stored = com.google.gson.Gson().fromJson(
+                """{"version":2,"mappings":{"a":{"N":$entry,"NE":$good},"b":{"S":$good}}}""",
+                ShortSwipeCustomizations::class.java,
+            )
+            assertWithMessage(what).that(stored.toMappingList().map { it.toStorageKey() }).containsExactly("a:NE", "b:S")
+        }
+    }
+
+    /** Audit 2026-12-24 M-47: a cut JSON no longer parses, so the swipe would do nothing. */
+    @Test
+    fun intentFactoryRejectsOversizedJsonInsteadOfTruncatingToCorruptJson() {
+        val json = IntentDefinition(name = "x", action = "a.b", extras = mapOf("k" to "v".repeat(5000))).toJson()
+        assertThrows(IllegalArgumentException::class.java) {
+            ShortSwipeMapping.intent("a", SwipeDirection.N, "INT", json)
+        }
+        val fits = IntentDefinition(name = "x", action = "a.b", extras = mapOf("k" to "v".repeat(3000)))
+        assertThat(ShortSwipeMapping.intent("a", SwipeDirection.N, "INT", fits.toJson()).getIntentDefinition()).isEqualTo(fits)
     }
 }

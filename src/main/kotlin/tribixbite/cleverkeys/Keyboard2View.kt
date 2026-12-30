@@ -143,6 +143,9 @@ class Keyboard2View @JvmOverloads constructor(
     /** Trail segment endpoints (x0, y0, x1, y1 per segment), grown as swipes get longer. */
     private var _trailSegments = FloatArray(256)
 
+    /** The rainbow trail's hue / saturation / value, reused by every frame; made on first use. */
+    private var _rainbowHsv: FloatArray? = null
+
     private var _keyboard2: CleverKeysService? = null
 
     // Custom short swipe executor for user-defined gesture mappings
@@ -643,15 +646,7 @@ class Keyboard2View @JvmOverloads constructor(
             _swipeRecognizer = EnhancedSwipeGestureRecognizer()
         }
 
-        // ENABLE PROBABILISTIC DETECTION:
-        // Pass the keyboard layout to the recognizer so it can find "nearest keys"
-        // instead of failing on gaps/misalignment (crucial for startup race condition)
-        // NOTE: width is just the key area (excluding margins), marginLeft offsets key positions
-        _swipeRecognizer?.let { recognizer ->
-            val keyAreaWidth = _keyWidth * kw.keysWidth
-            val estimatedHeight = _tc?.row_height?.times(kw.keysHeight) ?: 0f
-            recognizer.setKeyboard(kw, keyAreaWidth, estimatedHeight, _marginLeft)
-        }
+        updateRecognizerGeometry(kw)
 
         reset()
         // Every preference change reaches here (PreferenceUIUpdateHandler), so "Animated scenes"
@@ -660,6 +655,24 @@ class Keyboard2View @JvmOverloads constructor(
         syncBackdropMotion()
         // Layout changed → rebuild the TalkBack virtual-view tree.
         invalidateAccessibilityRoot()
+    }
+
+    /**
+     * ENABLE PROBABILISTIC DETECTION: pass [kw] with its current key geometry to the recognizer,
+     * so it can find "nearest keys" instead of failing on gaps/misalignment (crucial for the
+     * startup race condition). Called with an estimate when the layout is set and again once
+     * [onMeasure] has the real width, margins and row height: until the audit of 2026-12-24
+     * (M-15) a rotation or a first show kept the estimate for the layout's whole life.
+     */
+    private fun updateRecognizerGeometry(kw: KeyboardData) {
+        // Width and height are the key area alone; the margins offset the key positions.
+        _swipeRecognizer?.setKeyboard(
+            kw,
+            _keyWidth * kw.keysWidth,
+            _tc?.row_height?.times(kw.keysHeight) ?: 0f,
+            marginLeft = _marginLeft,
+            marginTop = _config.snapshot.marginTop,
+        )
     }
 
     /**
@@ -1062,7 +1075,7 @@ class Keyboard2View @JvmOverloads constructor(
             // Scales the spacebar-transit trim (SpacebarTransit): samples are view px, as is this.
             keyWidthPx = _keyWidth,
         )
-        continuousSegmenter?.sample(x, y, System.currentTimeMillis(), android.os.SystemClock.uptimeMillis(), key.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, false)
+        continuousSegmenter?.sample(x, y, sampleWallMs(), sampleUptimeMs(), key.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, false)
     }
 
     /** Silent fallback: this gesture is an ordinary single swipe (no phrase, nothing lost). */
@@ -1075,6 +1088,18 @@ class Keyboard2View @JvmOverloads constructor(
         continuousGate.reset()
     }
 
+    /**
+     * The dispatched sample's own time on the path's wall clock ([touchPathTimeMs]). The down and
+     * every later sample must read the same clock: with the down stamped at its HANDLING time, one
+     * handled late lay after the first moves, which the segmenter then dropped as out of order
+     * (audit 2026-12-24, H-17).
+     */
+    private fun sampleWallMs(): Long = touchPathTimeMs.takeIf { it >= 0L } ?: System.currentTimeMillis()
+
+    /** The same sample's time on the uptime clock, which the spacebar dwell is measured on. */
+    private fun sampleUptimeMs(): Long =
+        if (touchPathTimeMs >= 0L) touchEventTimeMs else android.os.SystemClock.uptimeMillis()
+
     private fun sampleContinuousSwipe(x: Float, y: Float, key: KeyboardData.Key?) {
         val segmenter = continuousSegmenter ?: return
         val bounds = continuousSpaceBounds ?: return
@@ -1086,9 +1111,7 @@ class Keyboard2View @JvmOverloads constructor(
         val wasInside = continuousInsideSpace
         continuousInsideSpace = inside
         // Every sample (current or historical, F13) carries its own wall and uptime.
-        val wallMs = touchPathTimeMs.takeIf { it >= 0L } ?: System.currentTimeMillis()
-        val uptimeMs = if (touchPathTimeMs >= 0L) touchEventTimeMs else android.os.SystemClock.uptimeMillis()
-        segmenter.sample(x, y, wallMs, uptimeMs, key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
+        segmenter.sample(x, y, sampleWallMs(), sampleUptimeMs(), key?.takeIf { tribixbite.cleverkeys.swipe.KeyLetter.centreLetterOf(it.keys[0]) != null }, physicalSpace, inside)
         if (!inside) {
             continuousDwell?.let { continuousTimer.removeCallbacks(it) }; continuousDwell = null
         } else if (!wasInside) {
@@ -1144,89 +1167,6 @@ class Keyboard2View @JvmOverloads constructor(
         invalidate() // Clear the trail
     }
 
-    override fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean {
-        return isPointWithinKeyWithTolerance(x, y, key, 0.0f)
-    }
-
-    override fun isPointWithinKeyWithTolerance(x: Float, y: Float, key: KeyboardData.Key, tolerance: Float): Boolean {
-        if (_keyboard == null) {
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: key or keyboard is null")
-            }
-            return false
-        }
-
-        // Find the row containing this key
-        var targetRow: KeyboardData.Row? = null
-        for (row in _keyboard!!.rows) {
-            for (k in row.keys) {
-                if (k == key) {
-                    targetRow = row
-                    break
-                }
-            }
-            if (targetRow != null) break
-        }
-
-        if (targetRow == null) {
-            if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: targetRow not found")
-            }
-            return false
-        }
-
-        // Calculate key bounds
-        var keyX = _marginLeft
-        for (k in targetRow.keys) {
-            if (k == key) {
-                val xLeft = keyX + key.shift * _keyWidth
-                val xRight = xLeft + key.width * _keyWidth
-
-                // Calculate row bounds - MUST use _tc.row_height to scale like rendering does
-                val tc = _tc
-                if (tc == null) {
-                    if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                        android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: _tc is null")
-                    }
-                    return false
-                }
-
-                var rowTop = _config.snapshot.marginTop
-                for (row in _keyboard!!.rows) {
-                    if (row == targetRow) break
-                    rowTop += (row.height + row.shift) * tc.row_height
-                }
-                val rowBottom = rowTop + targetRow.height * tc.row_height
-
-                // FIXED: Use radial (circular) tolerance instead of rectangular
-                val keyWidth = key.width * _keyWidth
-                val keyHeight = targetRow.height * tc.row_height
-
-                // Calculate key center
-                val keyCenterX = (xLeft + xRight) / 2
-                val keyCenterY = (rowTop + rowBottom) / 2
-
-                // Calculate distance from touch point to key center
-                val dx = x - keyCenterX
-                val dy = y - keyCenterY
-                val distanceFromCenter = kotlin.math.sqrt(dx * dx + dy * dy)
-
-                // Calculate max allowed distance
-                val maxHorizontal = keyWidth * (0.5f + tolerance)
-                val maxVertical = keyHeight * (0.5f + tolerance)
-                val maxDistance = kotlin.math.sqrt(maxHorizontal * maxHorizontal + maxVertical * maxVertical)
-
-                return distanceFromCenter <= maxDistance
-            }
-            keyX += k.width * _keyWidth
-        }
-
-        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-            android.util.Log.d("Keyboard2View", "isPointWithinKeyWithTolerance: key not found in targetRow")
-        }
-        return false
-    }
-
     override fun getKeyHypotenuse(key: KeyboardData.Key): Float {
         val keyboard = _keyboard ?: return 0f
         val tc = _tc ?: return 0f  // Need theme computed for actual pixel scaling
@@ -1273,7 +1213,9 @@ class Keyboard2View @JvmOverloads constructor(
         val keyboard = _keyboard ?: return null
         val tc = _tc ?: return null
         val row = keyboard.rows.firstOrNull { r -> r.keys.any { it === key } } ?: return null
-        val cellW = key.width * _keyWidth
+        // Three cells side by side fit the view: a space bar's own width made a grid three space
+        // bars wide (audit 2026-12-24 L-22).
+        val cellW = minOf(key.width * _keyWidth, width / 3f)
         val cellH = row.height * tc.row_height
         if (cellW <= 0f || cellH <= 0f || width == 0 || height == 0) return null
         // The grid stays above the navigation bar: the view reaches under it (`_insets_bottom`),
@@ -1340,7 +1282,10 @@ class Keyboard2View @JvmOverloads constructor(
      * Execute a custom short swipe mapping defined by the user.
      * This is called from Pointers when a custom mapping is found for a short swipe gesture.
      */
-    override fun onCustomShortSwipe(mapping: ShortSwipeMapping) {
+    override fun onCustomShortSwipe(mapping: ShortSwipeMapping): Unit = onCustomShortSwipe(mapping, Pointers.Modifiers.EMPTY)
+
+    /** [onCustomShortSwipe] with the user's modifiers: a mapping that presses a key applies [mods]. */
+    override fun onCustomShortSwipe(mapping: ShortSwipeMapping, mods: Pointers.Modifiers) {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Keyboard2View", "Executing custom short swipe: ${mapping.keyCode}:${mapping.direction} -> ${mapping.actionType}")
 
         val service = _keyboard2
@@ -1364,12 +1309,12 @@ class Keyboard2View @JvmOverloads constructor(
         val typedHandler = if (typedValue != null) _config.handler else null
         if (mapping.actionType == ActionType.COMMAND && mapping.actionValue in setOf("append_possessive", "append_apostrophe")) {
             val suffix = if (mapping.actionValue == "append_possessive") "'s" else "'"
-            if (_config.handler?.execute_suffix(suffix) == true) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (_config.handler?.execute_suffix(suffix) == true) vibrate(HapticEvent.KEY_PRESS)
             return
         }
         if (mapping.actionType == ActionType.TEMPLATE) {
             val executed = _config.handler?.execute_template(mapping.actionValue) == true
-            if (executed) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (executed) vibrate(HapticEvent.KEY_PRESS)
             return // A rejected template must never fall back to typing its payload.
         }
         // Editing commands (copy, paste, undo, clear, text assist, private copy, clear clipboard
@@ -1389,8 +1334,8 @@ class Keyboard2View @JvmOverloads constructor(
                 Log.w("Keyboard2View", "Cannot execute command ${mapping.actionValue}: no key handler")
                 return
             }
-            handler.key_up(pressedValue, Pointers.Modifiers.EMPTY)
-            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            handler.key_up(pressedValue, mods)
+            vibrate(HapticEvent.KEY_PRESS)
             return
         }
         // A multi-character TEXT macro or a TIMESTAMP behind an open inline field goes to that field,
@@ -1403,11 +1348,11 @@ class Keyboard2View @JvmOverloads constructor(
             else -> null
         }
         if (inlineText != null && _config.handler?.insert_inline_text(inlineText) == true) {
-            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            vibrate(HapticEvent.KEY_PRESS)
             return
         }
         val executed = if (typedHandler != null && typedValue != null) {
-            typedHandler.key_up(typedValue, Pointers.Modifiers.EMPTY)
+            typedHandler.key_up(typedValue, mods)
             true
         } else {
             _customSwipeExecutor.execute(mapping, inputConnection, editorInfo)
@@ -1452,7 +1397,7 @@ class Keyboard2View @JvmOverloads constructor(
                             // The IME action is pressed like the action key: the key handler keeps
                             // it inside an open inline field and ends the typed word first
                             // (pre-tag audit 2026-12-02; the service dispatch submitted the app).
-                            handler.key_up(keyValue, Pointers.Modifiers.EMPTY)
+                            handler.key_up(keyValue, mods)
                         } else {
                             service.triggerKeyboardEvent(event)
                         }
@@ -1517,7 +1462,7 @@ class Keyboard2View @JvmOverloads constructor(
         }
 
         // Provide haptic feedback for successful gesture
-        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(HapticEvent.KEY_PRESS)
     }
 
     /**
@@ -2086,6 +2031,7 @@ class Keyboard2View @JvmOverloads constructor(
 
         val height = (tc.row_height * keyboard.keysHeight + snap.marginTop + _marginBottom).toInt()
         setMeasuredDimension(width, height)
+        updateRecognizerGeometry(keyboard)
         // Key geometry (bounds) just changed — rebuild the a11y virtual-view tree.
         invalidateAccessibilityRoot()
     }
@@ -2099,12 +2045,16 @@ class Keyboard2View @JvmOverloads constructor(
             return
         if (VERSION.SDK_INT >= 29) {
             // Disable the back-gesture on the keyboard area (reused Rect — onLayout
-            // is a layout op, lint DrawAllocation applies)
+            // is a layout op, lint DrawAllocation applies). In the view's OWN coordinates, not
+            // its position in the parent: under the suggestion strip or a pane the difference is
+            // that strip's or pane's height (audit 2026-12-24, H-9).
+            val excludedLeft = _marginLeft.toInt()
+            val excludedTop = _config.snapshot.marginTop.toInt()
             _gestureExclusionRect.set(
-                left + _marginLeft.toInt(),
-                top + _config.snapshot.marginTop.toInt(),
-                right - _marginRight.toInt(),
-                bottom - _marginBottom.toInt()
+                excludedLeft,
+                excludedTop,
+                (right - left - _marginRight.toInt()).coerceAtLeast(excludedLeft),
+                (bottom - top - _marginBottom.toInt()).coerceAtLeast(excludedTop)
             )
             systemGestureExclusionRects = listOf(_gestureExclusionRect)
         }
@@ -2434,7 +2384,7 @@ class Keyboard2View @JvmOverloads constructor(
         if (previewTrail != null) {
             drawSwipeTrail(canvas, snap, previewTrail)
         } else if (snap.swipe_typing_enabled && _swipeRecognizer != null && _swipeRecognizer!!.isSwipeTyping()) {
-            if (snap.swipe_trail_enabled) drawSwipeTrail(canvas, snap, _swipeRecognizer!!.getSwipePath())
+            if (snap.swipe_trail_enabled) drawSwipeTrail(canvas, snap, _swipeRecognizer!!.getSwipePathView())
         }
 
         // Subkey popover on top of everything; keep frames coming while it animates.
@@ -2460,7 +2410,9 @@ class Keyboard2View @JvmOverloads constructor(
         // Handle rainbow effect with cycling colors
         if (effect == "rainbow") {
             val hue = (System.currentTimeMillis() % 3600) / 10f // 0-360 cycling
-            paint.color = android.graphics.Color.HSVToColor(200, floatArrayOf(hue, 0.8f, 1.0f))
+            val hsv = _rainbowHsv ?: floatArrayOf(0f, 0.8f, 1.0f).also { _rainbowHsv = it }
+            hsv[0] = hue
+            paint.color = android.graphics.Color.HSVToColor(200, hsv)
         }
         if (paint.alpha == 0) return // "none"
 
@@ -2526,6 +2478,8 @@ class Keyboard2View @JvmOverloads constructor(
         // startup load doesn't leak an uncancelled scope when this view is detached or
         // replaced (theme change re-creates the whole Keyboard2View via
         // CleverKeysService.onThemeChanged / stale-theme rebuild in onStartInputView).
+        // It also drops the presses in progress and their timers. Latched and locked modifiers
+        // stay: an ordinary setInputView and a minimize detach this same view and attach it again.
         // A Keyboard2View is never re-attached after its replacement; the mappings are
         // held in the ShortSwipeCustomizationManager singleton, so cancelling the (idempotent,
         // already-guarded) load here loses nothing.
@@ -2719,6 +2673,8 @@ class Keyboard2View @JvmOverloads constructor(
         canvas.drawRoundRect(_tmpRect, f.headRadius, f.headRadius, fill)
         val p = tc.key.label_paint(modifiedKv.hasFlagsAny(KeyValue.FLAG_KEY_FONT), colors.label, f.labelSize)
         val label = modifiedKv.getString()
+        // A string key's whole text is its label: it stays inside the bubble.
+        p.textSize = SubLabelSizing.fitToWidth(p.textSize, p.measureText(label), (f.headRight - f.headLeft) * 0.9f)
         canvas.drawText(label, f.labelCenterX, f.labelCenterY - (p.ascent() + p.descent()) / 2f, p)
     }
 

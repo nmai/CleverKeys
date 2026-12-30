@@ -1,17 +1,26 @@
 package tribixbite.cleverkeys
 
 import android.widget.Toast
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
+import io.mockk.slot
+import io.mockk.spyk
+import io.mockk.unmockkAll
 import io.mockk.verify
 import java.io.File
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
+import tribixbite.cleverkeys.ml.gesture.GestureOutcome
+import tribixbite.cleverkeys.ml.gesture.GestureSession
+import tribixbite.cleverkeys.ml.gesture.GestureSessionExport
+import tribixbite.cleverkeys.ml.gesture.LateDecodeFilter
+import tribixbite.cleverkeys.ml.gesture.RecordedGesture
 
 /**
  * Pins v1.1.81's "Swipe Debug tool redesigned with copy/save actions" — the toolbar of
@@ -54,7 +63,8 @@ class SwipeDebugActionsTest {
 
     @After
     fun tearDown() {
-        unmockkStatic(Toast::class)
+        for (saved in listOf("heldSession" to null, "heldSessionSaved" to false)) field(saved.first).set(activity, saved.second)
+        unmockkAll()
     }
 
     private fun setLogBuffer(content: String) {
@@ -177,5 +187,206 @@ class SwipeDebugActionsTest {
             .that(body).contains("\"swipe_debug_\$timestamp.txt\"")
         assertWithMessage("EXTRA_TITLE is what pre-names the document")
             .that(body).contains("Intent.EXTRA_TITLE")
+    }
+
+    // =========================================================================
+    // Undo during a recorded session (audit H-31)
+    // =========================================================================
+
+    private fun field(name: String) = activityClass.getDeclaredField(name).apply { isAccessible = true }
+
+    private fun call(name: String, vararg args: Any) {
+        val method = activityClass.declaredMethods.single { it.name == name }.apply { isAccessible = true }
+        try {
+            method.invoke(activity, *args)
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            // onDecodedWord's late branch ends in appendLog -> runOnUiThread, an android.jar stub.
+            if (e.cause?.message != "Stub!") throw e
+        }
+    }
+
+    /** A running session with [pendingWord]'s press waiting for its decode, or no pending press. */
+    private fun startRecordedSession(pendingWordPress: Boolean) {
+        val session = mockk<GestureSession>(relaxed = true)
+        every { session.isFinished } returns false
+        every { session.current } returns null // renderSession then stops before the prompt views
+        every { session.undo() } returns true
+        field("heldSession").set(activity, session)
+        field("lateDecodes").set(activity, LateDecodeFilter())
+        field("uiHandler").set(activity, mockk<android.os.Handler>(relaxed = true))
+        for (view in listOf("sessionPanel", "donePanel")) field(view).set(activity, mockk<android.view.View>(relaxed = true))
+        field("sessionStatus").set(activity, mockk<android.widget.TextView>(relaxed = true))
+        field("inputText").set(activity, mockk<android.widget.EditText>(relaxed = true))
+        if (pendingWordPress) {
+            val gesture = RecordedGesture(org.json.JSONObject(), GestureOutcome.WORD_SWIPE, null, 0.0)
+            val pendingClass = Class.forName("${activityClass.name}\$PendingGesture")
+            val pending = pendingClass.declaredConstructors.first().apply { isAccessible = true }.newInstance(gesture)
+            field("pending").set(activity, pending)
+        }
+    }
+
+    @Test
+    fun undoingAWordPressBeforeItsDecodeLandsKeepsTheDecodeOutOfTheNextPrompt() {
+        startRecordedSession(pendingWordPress = true)
+
+        call("undoLast")
+        call("onDecodedWord", "hello") // the undone press's result
+
+        assertWithMessage("the undone press's decode must not wait for the next press")
+            .that(field("lastDecodedWord").get(activity)).isNull()
+    }
+
+    @Test
+    fun undoForgetsADecodeThatWasWaitingForItsPress() {
+        startRecordedSession(pendingWordPress = false)
+        call("onDecodedWord", "hello")
+        assertWithMessage("a decode that beat its press waits").that(field("lastDecodedWord").get(activity)).isNotNull()
+
+        call("undoLast")
+
+        assertWithMessage("undo cleared the field, so the word is gone with it")
+            .that(field("lastDecodedWord").get(activity)).isNull()
+    }
+
+    /**
+     * A press waiting for its word whose decode found none (L-12): the empty result answers it.
+     * It is recorded without a word, and nothing is owed that would swallow the next one.
+     */
+    @Test
+    fun anEmptyDecodeAnswersThePressThatWaitsForIt() {
+        startRecordedSession(pendingWordPress = true)
+        val session = field("heldSession").get(activity) as GestureSession
+        every { session.record(any(), any(), any(), any(), any()) } returns null
+
+        call("onDecodedWord", "")
+        call("finalizePending")
+
+        verify(exactly = 1) { session.record(any(), any(), isNull(), any(), any()) }
+        call("onDecodedWord", "hello")
+        assertWithMessage("the next press's word is kept for it")
+            .that((field("lastDecodedWord").get(activity) as Pair<*, *>).first).isEqualTo("hello")
+    }
+
+    // =========================================================================
+    // Copy, export and teardown (audit M-18)
+    // =========================================================================
+
+    /** The activity as a spy: its own code runs, the framework calls it makes are answered here. */
+    private fun spiedActivity(): SwipeDebugActivity {
+        activity = spyk(activity, recordPrivateCalls = true)
+        every { activity.getString(any()) } returns "text"
+        every { activity.getString(any(), *anyVararg()) } answers { "string ${firstArg<Int>()}" }
+        every { activity.runOnUiThread(any()) } answers { firstArg<Runnable>().run() }
+        every { activity.isDestroyed } returns false
+        every { activity.isFinishing } returns false
+        every { activity.isChangingConfigurations } returns false
+        return activity
+    }
+
+    @Test
+    fun copyLogsRefusesOversizedBufferWithoutCallingClipboard() {
+        spiedActivity()
+        val clipboard = mockk<android.content.ClipboardManager>(relaxed = true)
+        every { activity.getSystemService(any<String>()) } returns clipboard
+        setLogBuffer("x".repeat(GestureSessionExport.CLIPBOARD_MAX_CHARS + 1))
+
+        call("copyLogsToClipboard")
+
+        verify(exactly = 0) { activity.getSystemService(any<String>()) }
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        verify(exactly = 1) {
+            Toast.makeText(any(), "string ${R.string.debug_session_copy_too_large}", any())
+        }
+    }
+
+    @Test
+    fun onDestroyClearsHeldSessionOnFinishAndKeepsOnConfigChange() {
+        val executor = mockk<java.util.concurrent.ExecutorService>(relaxed = true)
+        val handler = mockk<android.os.Handler>(relaxed = true)
+        fun destroy(finishing: Boolean, saved: Boolean = true) {
+            spiedActivity()
+            every { activity.isFinishing } returns finishing
+            every { activity.isChangingConfigurations } returns !finishing
+            val session = mockk<GestureSession>(relaxed = true)
+            every { session.cursor } returns 12
+            field("heldSession").set(activity, session)
+            field("heldSessionSaved").set(activity, saved)
+            field("uiHandler").set(activity, handler)
+            field("dbExecutor").set(activity, executor)
+            call("releaseScreen")
+        }
+
+        destroy(finishing = false)
+        assertWithMessage("a rotation keeps the session").that(field("heldSession").get(activity)).isNotNull()
+        assertThat(field("heldSessionSaved").get(activity)).isEqualTo(true)
+
+        destroy(finishing = true)
+        assertWithMessage("leaving the screen frees an exported session").that(field("heldSession").get(activity)).isNull()
+        assertThat(field("heldSessionSaved").get(activity)).isEqualTo(false)
+
+        destroy(finishing = true, saved = false)
+        assertWithMessage("a stray Back does not throw away recorded gestures nobody saved")
+            .that(field("heldSession").get(activity)).isNotNull()
+
+        verify(exactly = 3) { handler.removeCallbacksAndMessages(null) }
+        verify(exactly = 3) { executor.shutdown() }
+    }
+
+    @Test
+    fun exportIdentityCheckIncrementalAppendAndLifecycleGuards() {
+        spiedActivity()
+        val output = mockk<android.widget.TextView>(relaxed = true)
+        field("logOutput").set(activity, output)
+        field("logScroll").set(activity, mockk<android.widget.ScrollView>(relaxed = true))
+
+        // A line is appended to the view, not re-rendered with everything before it.
+        setLogBuffer("old\n")
+        call("appendLog", "new\n")
+        verify(exactly = 1) { output.append("new\n") }
+        verify(exactly = 0) { output.setText(any<CharSequence>()) }
+        assertThat(field("logBuffer").get(activity).toString()).isEqualTo("old\nnew\n")
+
+        // A long session does not grow without bound.
+        repeat(6) { call("appendLog", "y".repeat(100_000)) }
+        assertThat((field("logBuffer").get(activity) as StringBuilder).length).isAtMost(512_000)
+
+        // Export finishes after the user started another session: that one is still unsaved.
+        val tasks = ArrayList<Runnable>()
+        val executor = mockk<java.util.concurrent.ExecutorService>(relaxed = true)
+        every { executor.execute(any()) } answers { tasks += firstArg<Runnable>() }
+        field("dbExecutor").set(activity, executor)
+        val dir = java.nio.file.Files.createTempDirectory("ck-export").toFile()
+        every { activity.getExternalFilesDir(any()) } returns dir
+        every { activity["exportMeta"]() } returns mockk<GestureSessionExport.Meta>(relaxed = true)
+        every { activity["shareExportedFile"](any<File>()) } returns Unit
+        mockkObject(GestureSessionExport)
+        val exported = slot<GestureSession>()
+        every { GestureSessionExport.build(capture(exported), any()) } returns org.json.JSONObject()
+        fun session() = GestureSession(
+            tribixbite.cleverkeys.ml.gesture.SessionActivity.SHORT_LONG_COLLISIONS,
+            tribixbite.cleverkeys.ml.gesture.CollisionPrompts.build(null, 1L).prompts.take(3), 1L,
+            tribixbite.cleverkeys.ml.gesture.PromptSource.FALLBACK, null, 0L
+        )
+        try {
+            val first = session()
+            field("heldSession").set(activity, first)
+            field("heldSessionSaved").set(activity, false)
+            call("exportSession")
+            first.skip(5L)
+            field("heldSession").set(activity, session())
+            tasks.single().run()
+            assertWithMessage("the export holds the session as it was at the tap").that(exported.captured.cursor).isEqualTo(0)
+            assertWithMessage("the new session was not exported").that(field("heldSessionSaved").get(activity)).isEqualTo(false)
+
+            // Nothing touches the views of a screen that is gone.
+            tasks.clear()
+            call("exportSession")
+            every { activity.isDestroyed } returns true
+            tasks.single().run()
+            assertWithMessage("the file was written, so the session is saved").that(field("heldSessionSaved").get(activity)).isEqualTo(true)
+            verify(exactly = 1) { activity["shareExportedFile"](any<File>()) }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

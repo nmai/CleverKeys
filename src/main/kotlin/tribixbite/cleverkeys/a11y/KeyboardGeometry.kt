@@ -68,7 +68,8 @@ object KeyboardGeometry {
      * user's tap AND swipe hit-testing (swipe tracing calls this per point).
      *
      *  - left-of-row slop: if `tx < marginLeft` and the row has an 'a' key,
-     *    return 'a' (extends 'a''s zone to the left margin).
+     *    return 'a' (extends 'a''s zone to the left margin); any other row gives its first key
+     *    (2026-12-27; it was null, so touches at the left screen edge did nothing).
      *  - gap slop: if `tx < xRight` for a key, return that key (the gap before a
      *    key belongs to it). The gap of a split keyboard ([WIDE_GAP_KEYS] or more, 2026-12-23) is
      *    shared instead: its near half belongs to the key on its left, so a tap just past `t`
@@ -114,8 +115,10 @@ object KeyboardGeometry {
             return aKey
         }
 
+        // The margin left of any other row belongs to its first key, as the one on the right belongs
+        // to the last: it returned null, so a tap or a swipe that began there was ignored whole.
         if (tx < x) {
-            return null
+            return row.keys.firstOrNull()
         }
 
         for ((index, key) in row.keys.withIndex()) {
@@ -292,7 +295,9 @@ object KeyboardGeometry {
                 val physicalRight = physicalLeft + key.width * params.keyWidth
                 val kv = key.keys[0]
                 if (kv != null) {
-                    val left = if (extendLeftToEdge && isCharacterKey(key, 'a')) 0f else zoneLeft(index, key, x, physicalLeft)
+                    // The left margin: `a`'s in an a/l row, else the first key's, as in [keyAt].
+                    val ownsLeftMargin = if (extendLeftToEdge) isCharacterKey(key, 'a') else index == 0
+                    val left = if (ownsLeftMargin) 0f else zoneLeft(index, key, x, physicalLeft)
                     val next = row.keys.getOrNull(index + 1)
                     val right = if (next == null) hostWidth
                     else zoneLeft(index + 1, next, physicalRight, physicalRight + next.shift * params.keyWidth)

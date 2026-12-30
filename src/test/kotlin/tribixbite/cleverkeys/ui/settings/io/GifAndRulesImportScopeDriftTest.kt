@@ -147,6 +147,74 @@ class GifAndRulesImportScopeDriftTest {
         val dialog = shown.substringBefore("BackupPassphrasePromptDialog(")
         assertThat(dialog).contains("performGifPackImport(")
         assertThat(dialog).contains("replaceExisting = true")
+        // The document is read a second time: only the pack the prompt named may come out of it.
+        assertThat(dialog).contains("expectedPackId = pending.packId")
         assertThat(dialog).contains("onDismissRequest = { pendingGifReplace = null }")
+    }
+
+    /**
+     * Settings is exported, so any app can hand it a ZIP. Such a pack used to be installed (and to
+     * replace an installed one) at once: nothing is imported before the user confirms, and a file
+     * inside the app's own storage is refused. The in-app pickers import directly.
+     */
+    @Test
+    fun aPackFromAnotherAppIsImportedOnlyAfterTheUserConfirms() {
+        val importers = listOf("performGifPackImport(", "performLanguagePackImport(", "performVoicePackImport(")
+        val shared = body(gif, "handleGifPackShareIntent")
+        val inspect = body(gif, "inspectExternalPack")
+        assertThat(shared).contains("externalTargetVerdict(")
+        assertThat(shared).contains("inspectExternalPack(")
+        for (importer in importers) {
+            assertWithMessage("no import before the confirmation").that(shared).doesNotContain(importer)
+            assertWithMessage("no import before the confirmation").that(inspect).doesNotContain(importer)
+        }
+        // The sender's URI is opened once, into the private copy; the prompt and the import use that.
+        assertThat(inspect).contains("ExternalPackStaging.shared(appContext).receive(")
+        assertThat(Regex("""openInputStream\(""").findAll(gif.substringAfter("private fun SettingsActivity.inspectExternalPack(")
+            .substringBefore("internal fun SettingsActivity.performGifPackImport(")).count()).isEqualTo(1)
+        assertThat(inspect).contains("ExternalPackOffer(")
+        assertThat(viewModel).contains("var pendingExternalPackImport by mutableStateOf<")
+
+        val dialog = read("ui/settings/ExternalPackImportDialog.kt")
+        assertThat(dialog).contains("confirmExternalPackImport(")
+        assertThat(dialog).contains("onDismissRequest = { settingsViewModel.dismissExternalPackImport() }")
+        assertWithMessage("only the pack on screen can be confirmed")
+            .that(dialog).contains("if (settingsViewModel.takeExternalPackImport(pending)) confirmExternalPackImport(pending)")
+        assertThat(activity).contains("ExternalPackImportDialog()")
+        // Every importer keeps its place behind the confirm, by the kind the prompt named: the
+        // picker's import asks the file again what it is, which let it answer differently.
+        val confirm = body(gif, "confirmExternalPackImport")
+        for (importer in listOf("importConfirmedGifPack(", "importLanguagePackFile(", "importVoicePackFile(")) {
+            assertThat(confirm).contains(importer)
+        }
+        for (code in listOf(confirm, body(gif, "importConfirmedGifPack"))) {
+            for (again in listOf("performGifPackImport(", "PackArchiveKind.classify", "PackArchiveKind.inspect", "SharedPackStep", "uri")) {
+                assertWithMessage("the confirmed import looks at the file's kind or source again")
+                    .that(code).doesNotContain(again)
+            }
+        }
+        assertThat(body(gif, "importConfirmedGifPack")).contains("expectedPackId = pending.id")
+        assertWithMessage("a second operation is refused out loud")
+            .that(refusedBranch(body(gif, "importConfirmedGifPack"))).contains("showGifPackBusy()")
+    }
+
+    /**
+     * Reading the installed packs is a database query and a walk over every stored GIF file
+     * (audit 2026-12-24, M-28): Settings did both on the main thread, at every launch and after
+     * every pack operation. A removal reads them in its own work; everything else asks
+     * `refreshInstalledGifPacks`, which reads on the IO dispatcher.
+     */
+    @Test
+    fun theInstalledPacksAreNeverReadOnTheMainThread() {
+        val refresh = body(gif, "refreshInstalledGifPacks")
+        assertThat(refresh).contains("Dispatchers.IO")
+        for (read in listOf("getInstalledPacks()", "getTotalStorageUsed()")) {
+            assertWithMessage("refreshInstalledGifPacks reads directly").that(refresh).doesNotContain(read)
+        }
+        for (name in listOf("performGifRemovePack", "performGifRemoveAll")) {
+            val removal = body(gif, name)
+            assertWithMessage("$name reads what is left in its work").that(withoutFollowUps(removal)).contains("readGifPacks(")
+            assertWithMessage("$name's follow-up reads nothing").that(removal).doesNotContain("refreshInstalledGifPacks()")
+        }
     }
 }

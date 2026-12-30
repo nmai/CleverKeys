@@ -20,7 +20,9 @@ Users need word suggestions while typing, and the ability to quickly access emoj
 support check. Unicode emoji sequences must pass `Paint.hasGlyph` as a whole; a
 decomposed unsupported ZWJ sequence is hidden as well as a missing single character.
 The paint comes from an actual cell with `emojiGridButton` styling, so fallback fonts
-match rendering. Answers are cached only for the lifetime of that grid.
+match rendering. Answers are kept for the process (`EmojiGlyphCache`, 2026-12-24) and asked again
+when the cell typeface or the load state of EmojiCompat's font changes. The category tabs use the
+same check: a tab shows its group's first drawable emoji, and a group with none has no tab.
 
 The final resource group is text emoticons/kaomoji. Those are checked per visible
 codepoint instead of demanding a single ligature for an entire face. Whitespace,
@@ -48,7 +50,7 @@ inputViewContainer (LinearLayout, VERTICAL)
 ### Simple TopPane Design
 
 Uses simple FrameLayout swap instead of ViewFlipper for reliability:
-- **topPane**: FrameLayout that holds ONE child at a time (either scrollView or contentPaneContainer)
+- **topPane**: FrameLayout that holds ONE child at a time (either scrollView or contentPaneContainer), except while a message shows over an open pane (below)
 - **View swap**: Child views are removed/added directly, no animation complexity
 - **Height managed**: topPane's LayoutParams.height is updated when switching modes
 - **No gap**: Direct LinearLayout stacking ensures no gap between topPane and keyboard
@@ -66,6 +68,7 @@ Uses simple FrameLayout swap instead of ViewFlipper for reliability:
 | `res/layout/emoji_pane.xml` | - | Emoji picker layout |
 | `res/layout/clipboard_pane.xml` | - | Clipboard manager layout |
 | `res/layout/gif_pane.xml` | - | GIF panel layout (see `gif-panel-spec.md`) |
+| `PaneHeaderLayout.kt` | `PaneHeaderLayout` | Emoji and GIF search over tabs; one row on a phone in landscape, so a whole emoji row fits the 96 dp pane |
 
 ### Component Responsibilities
 
@@ -135,6 +138,25 @@ fun switchToSuggestionBarMode(topPane: FrameLayout, contentPane: FrameLayout,
 }
 ```
 
+### Strip height
+
+The strip is 40 dp (`SuggestionBarPane.stripHeightPx`). With word predictions and swipe typing both
+off it rests at 0 px (#148) and opens to 40 dp only while inline autofill chips, a message or the
+voice indicator are on the bar: `SuggestionBar.onInlineAutofillVisibilityChanged` →
+`KeyboardReceiver.setInlineChipsShowing`, `onOverlayActiveChanged` → `setBarOverlayActive`. A pane
+open at that moment keeps `topPane`; closing it (`hideContentPane`) goes to `restingStripHeight()`,
+the same rule. `PredictionViewSetup` does not collapse the strip under any of them on a field restart.
+
+### Messages and voice input over an open pane (2026-12-24)
+
+The pane takes the bar's place, so a bar message and the voice indicator (with its stop and cancel)
+were invisible while one was open. `SuggestionBar.onOverlayActiveChanged` reports when such content
+starts and ends (`isShowingOverlayContent`: a message, the voice indicator, a password-field notice)
+→ `KeyboardReceiver.setBarOverlayActive` → `SuggestionBarPane.setContentPaneBarOverlay`: the bar
+becomes the first 40 dp of `topPane` and the pane is laid out below it. `topPane` keeps its height,
+so the keyboard does not move. This is the one time `topPane` has two children. With no pane open,
+the same signal opens a collapsed strip (above).
+
 ### Content Pane Addition
 
 Emoji/clipboard panes are added dynamically:
@@ -184,8 +206,7 @@ fun resetContentPaneState() {
 
     // CRITICAL: Always reset pane type to prevent toggle issues
     currentPaneType = PaneType.NONE
-    emojiSearchManager?.onPaneClosed()
-    clipboardManager.resetSearchOnHide()
+    closeCurrentPaneRoutingState(byUser = false)  // clipboard search reset, emojiSearchManager.onPaneClosed(), …
 }
 
 private fun hideContentPane() {
@@ -200,7 +221,7 @@ private fun hideContentPane() {
         return  // Views null, but state already reset
     }
 
-    SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, suggestionBarHeight)
+    SuggestionBarPane.switchToSuggestionBarMode(top, content, scroll, restingStripHeight())
 }
 ```
 
@@ -278,12 +299,11 @@ Text emoticons added as final emoji category:
 Both emoji and clipboard panes now have close buttons (▼ arrow) in their header row:
 
 ```kotlin
-// EmojiSearchManager.kt
+// KeyboardReceiver.kt (the callback setters are in EmojiSearchManager / ClipboardManager)
 emojiSearchManager?.setOnCloseCallback {
     handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
 }
 
-// ClipboardManager.kt
 clipboardManager.setOnCloseCallback {
     handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
 }

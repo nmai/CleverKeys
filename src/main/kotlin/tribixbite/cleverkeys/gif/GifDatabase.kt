@@ -7,7 +7,11 @@ import android.database.DefaultDatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -114,6 +118,7 @@ class GifDatabase private constructor(private val appContext: Context) {
                 FROM gifs_fts fts
                 JOIN gifs g ON g.gif_id = fts.docid
                 WHERE fts.search_text MATCH ?
+                ORDER BY g.gif_id
                 LIMIT ? OFFSET ?
                 """.trimIndent(),
                 arrayOf(ftsQuery, limit.toString(), offset.toString())
@@ -170,6 +175,7 @@ class GifDatabase private constructor(private val appContext: Context) {
                 FROM gifs g
                 JOIN gif_category_map gcm ON g.gif_id = gcm.gif_id
                 WHERE gcm.category_id = ?
+                ORDER BY g.gif_id
                 LIMIT ? OFFSET ?
                 """.trimIndent(),
                 arrayOf(category.id.toString(), limit.toString(), offset.toString())
@@ -198,7 +204,7 @@ class GifDatabase private constructor(private val appContext: Context) {
             FROM gifs g
             JOIN gif_usage u ON g.gif_id = u.gif_id
             WHERE u.use_count > 0
-            ORDER BY u.last_used DESC
+            ORDER BY u.last_used DESC, g.gif_id
             LIMIT ? OFFSET ?
             """.trimIndent(),
             arrayOf(limit.toString(), offset.toString())
@@ -249,6 +255,12 @@ class GifDatabase private constructor(private val appContext: Context) {
             Log.w(TAG, "recordGifUsage failed for $gifId: ${e.message}")
         }
     }
+
+    /**
+     * [recordGifUsage] that outlives the caller: the tap that uses a GIF also closes the pane, and
+     * with it the grid's own coroutines, before the write had started.
+     */
+    fun recordGifUsageAsync(gifId: Long): Job = usageScope.launch { recordGifUsage(gifId) }
 
     /**
      * Get a single GIF by ID.
@@ -408,7 +420,7 @@ class GifDatabase private constructor(private val appContext: Context) {
             try {
                 // A replacement: the installed pack's rows go in this transaction, so they come
                 // back if anything below fails.
-                val replaced = if (replaceExisting) deletePackRows(db, packId) else null
+                val replaced = if (replaceExisting) deletePackRows(db, packId, replacing = true) else null
 
                 // Register pack in packs lookup table to get an integer ID for gifs FK
                 db.execSQL("""
@@ -557,8 +569,11 @@ class GifDatabase private constructor(private val appContext: Context) {
      * Delete [packId]'s rows inside the caller's open transaction: its memberships, the GIFs no
      * other pack holds (with their category and usage rows), and its installed/packs entries.
      * Shared by [removePack] and a replacing [swapInPack].
+     *
+     * @param replacing the new version is attached as `pack_db`: the usage of the GIFs it brings
+     *   back is kept, so an update does not empty "recently used"
      */
-    private fun deletePackRows(db: SQLiteDatabase, packId: String): RemovePackResult {
+    private fun deletePackRows(db: SQLiteDatabase, packId: String, replacing: Boolean = false): RemovePackResult {
         val orphanedIds = mutableListOf<Long>()
         val orphanedFullIds = mutableListOf<Long>()
 
@@ -592,11 +607,12 @@ class GifDatabase private constructor(private val appContext: Context) {
 
         // Delete orphaned gifs (no remaining memberships) and their category mappings
         if (orphanedIds.isNotEmpty()) {
+            val unlessBroughtBack = if (replacing) " AND gif_id NOT IN (SELECT gif_id FROM pack_db.gifs)" else ""
             for (chunk in orphanedIds.chunked(500)) {
                 val ph = chunk.joinToString(",") { "?" }
                 val args = chunk.map { it.toString() }.toTypedArray()
                 db.execSQL("DELETE FROM gif_category_map WHERE gif_id IN ($ph)", args)
-                db.execSQL("DELETE FROM gif_usage WHERE gif_id IN ($ph)", args)
+                db.execSQL("DELETE FROM gif_usage WHERE gif_id IN ($ph)$unlessBroughtBack", args)
                 db.execSQL("DELETE FROM gifs WHERE gif_id IN ($ph)", args)
             }
         }
@@ -725,6 +741,9 @@ class GifDatabase private constructor(private val appContext: Context) {
     }
 
     companion object {
+        /** Lives as long as the process: usage writes nothing waits for ([recordGifUsageAsync]). */
+        private val usageScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         private const val TAG = "GifDatabase"
         const val DATABASE_NAME = "gifs_v5.db"
         const val DATABASE_VERSION = 5
