@@ -9,6 +9,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.SurroundingText
 import com.google.common.truth.Truth.assertWithMessage
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -234,6 +235,7 @@ open class LearningFunnelBookkeepingTest {
         }
         every { bar.getTopSuggestion() } answers { barWords.firstOrNull() }
         every { bar.clearSuggestions() } answers { barWords = emptyList() }
+        every { bar.hasSuggestions() } answers { barWords.isNotEmpty() }
 
         inputCoordinator = mockk(relaxed = true)
         every { inputCoordinator.getCurrentSwipeData() } returns null
@@ -285,6 +287,18 @@ open class LearningFunnelBookkeepingTest {
             true
         }
         every { ic.deleteSurroundingText(any(), any()) } answers {
+            if (selectionAnchor != null) {
+                // Android deletes around a selection, which stays selected.
+                val low = selectionLow()
+                val high = selectionHigh()
+                editor.delete(high, minOf(editor.length, high + secondArg<Int>()))
+                val start = maxOf(0, low - firstArg<Int>())
+                editor.delete(start, low)
+                selectionAnchor = start
+                cursorAt = start + (high - low)
+                ownSelectionWritten(start, start + (high - low))
+                return@answers true
+            }
             val c = cursor()
             val start = maxOf(0, c - firstArg<Int>())
             val end = minOf(editor.length, c + secondArg<Int>())
@@ -1275,6 +1289,7 @@ open class LearningFunnelBookkeepingTest {
     fun backspaceUndoOfAnAutocorrectLearnsTheOriginalInstead() {
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("teh") } returns "the"
         editor.append("fix ")
         handler.updateContext("fix")
@@ -1351,6 +1366,7 @@ open class LearningFunnelBookkeepingTest {
     private fun autocorrectTehAndWer() {
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("teh") } returns "the"
         every { predictor.autoCorrect("wer") } returns "we"
     }
@@ -1782,7 +1798,7 @@ open class LearningFunnelBookkeepingTest {
     ) {
         handler.onEditorSelectionChanged(newStart, newEnd) {
             handler.onUnownedSelectionUpdate(oldStart, oldEnd, newStart, newEnd, ic)
-            if (newStart == newEnd && oldStart != newStart) {
+            if (InputCoordinator.leavesCaretToSync(oldStart, oldEnd, newStart, newEnd)) {
                 tracker.onCursorPositionChanged(newStart)
                 // A newer move replaces a pending sync (InputCoordinator's removeCallbacks).
                 pendingCursorSync = debouncedSync
@@ -2059,6 +2075,7 @@ open class LearningFunnelBookkeepingTest {
     fun scenario6RetypingAnAutocorrectedWordLearnsOnlyTheRetypedWord() {
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("teh") } returns "the"
         editor.append("fix ")
         handler.updateContext("fix")
@@ -2296,6 +2313,140 @@ open class LearningFunnelBookkeepingTest {
     }
 
     /**
+     * rc.4 on the Pixels (2026-12-26): after `hello ` the next words `to | world | I` stayed in the
+     * bar of an empty number or URL field, and a tap wrote one there. A plain typed word leaves
+     * neither a swipe nor an autocorrect to undo, so nothing cleared the bar.
+     */
+    @Test
+    fun aNewFieldDropsTheWordsOfferedInTheOldOne() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("hello ")
+        barWords = listOf("to", "world", "I")
+        editor.setLength(0)
+        val number = textField().apply { inputType = InputType.TYPE_CLASS_NUMBER }
+
+        handler.onEditorSessionChanged()
+        handler.onInputFieldStarted(number, restarting = false, ic)
+
+        assertWithMessage("the old field's next words").that(barWords).isEmpty()
+    }
+
+    /**
+     * Both Pixels, 2026-12-26: `teh ` became `The ` and the bar offered `Teh | The`; in the next
+     * field the pair stayed and a tap wrote `Teh ` there. The pair holds the bar like a prompt.
+     */
+    @Test
+    fun aNewFieldDropsTheAutocorrectUndoOfTheOldOne() {
+        autocorrectTehAndWer()
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+        type("teh ", chromeField())
+        assertWithMessage("the undo pair is offered").that(barWords).containsExactly("teh", "the").inOrder()
+        editor.setLength(0)
+
+        handler.onEditorSessionChanged()
+        handler.onInputFieldStarted(chromeField(), restarting = true, ic)
+
+        assertWithMessage("the old field's undo pair").that(barWords).isEmpty()
+        // The bar is free again: an ordinary letter's candidates are not held back by the pair.
+        val held = SuggestionHandler::class.java.getDeclaredField("specialPromptActive").apply { isAccessible = true }
+        assertWithMessage("no prompt is held").that(held.getBoolean(handler)).isFalse()
+    }
+
+    /** Pixels, 2026-12-26: the undo deleted `the ` worth of text wherever the caret stood: `One ` went. */
+    @Test
+    fun theUndoPairTappedOverASelectionWritesNothing() {
+        autocorrectTehAndWer()
+        type("one hello teh ")
+        assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("one hello the ")
+        selectionAnchor = 4
+        cursorAt = 9
+
+        tap("teh")
+
+        assertWithMessage("the text").that(editor.toString()).isEqualTo("one hello the ")
+        assertWithMessage("the pair is gone").that(barWords).isEmpty()
+    }
+
+    /**
+     * The caret on the empty line above the correction, or at the start of the field, where an
+     * ordinary tap would replace the word after the caret (Pixel 11 Pro and Note10+, 2026-12-26).
+     */
+    @Test
+    fun theUndoPairTappedElsewhereWritesNothing() {
+        autocorrectTehAndWer()
+        for (caret in listOf(6, 0)) {
+            editor.setLength(0)
+            cursorAt = null
+            editor.append("hello\n\n")
+            type("teh ")
+            assertWithMessage("autocorrect ran").that(editor.toString()).isEqualTo("hello\n\nthe ")
+            cursorAt = caret
+
+            tap("teh")
+
+            assertWithMessage("the text, caret at $caret").that(editor.toString()).isEqualTo("hello\n\nthe ")
+        }
+    }
+
+    /** Control: right after the correction the tap still undoes it. */
+    @Test
+    fun theUndoPairTappedRightAfterTheCorrectionUndoesIt() {
+        autocorrectTehAndWer()
+        type("one teh ")
+
+        tap("teh")
+
+        assertWithMessage("undone").that(editor.toString()).isEqualTo("one teh ")
+    }
+
+    /**
+     * Pixel 11 Pro, 2026-12-26: Chrome changes between two fields of a page with a restart, and an
+     * empty text area or text input looks like the old field restarted. It is not: it is empty.
+     */
+    @Test
+    fun aRestartIntoAnEmptyLookAlikeFieldDropsTheOfferedWords() {
+        val textInput = chromeField().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        for (next in listOf(chromeField(), textInput)) {
+            editor.setLength(0)
+            editor.append("hello ")
+            handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+            barWords = listOf("to", "world", "I")
+            editor.setLength(0)
+
+            handler.onEditorSessionChanged()
+            handler.onInputFieldStarted(next, restarting = true, ic)
+
+            assertWithMessage("words of the old field, input type ${next.inputType}").that(barWords).isEmpty()
+        }
+    }
+
+    /** The same field after a rotation keeps its words: they still fit its caret. */
+    @Test
+    fun aRestartOfTheSameFieldKeepsTheOfferedWords() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("hello ")
+        barWords = listOf("to", "world", "I")
+
+        handler.onEditorSessionChanged()
+        handler.onInputFieldStarted(textField(), restarting = true, ic)
+
+        assertWithMessage("the offered words").that(barWords).containsExactly("to", "world", "I").inOrder()
+    }
+
+    /** Autofill chips can reach the bar before the field starts; a bar without words is left alone. */
+    @Test
+    fun aNewFieldLeavesABarWithoutWordsAlone() {
+        handler.onInputFieldStarted(textField(), restarting = false, ic)
+        type("hello ")
+        barWords = emptyList()
+        clearMocks(bar, answers = false)
+
+        handler.onInputFieldStarted(chromeField(), restarting = false, ic)
+
+        verify(exactly = 0) { bar.clearSuggestions() }
+    }
+
+    /**
      * Fable review of 251e9c152, finding 1: only a NEW field resets the detected language. A
      * restart (rotation, a WebView restarting input), a hide and re-show of the same field and a
      * dictation write each wiped a correct detection, and Spanish then needed five new words.
@@ -2446,6 +2597,7 @@ open class LearningFunnelBookkeepingTest {
         val vocabulary = useReceiptVocabulary()
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("tem") } returns "ten"
         editor.append("count ")
         handler.updateContext("count")
@@ -2479,6 +2631,7 @@ open class LearningFunnelBookkeepingTest {
         val vocabulary = useReceiptVocabulary()
         config.autocorrect_enabled = true
         every { predictor.autoCorrect(any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { predictor.autoCorrect(firstArg<String>()) }
         every { predictor.autoCorrect("wirld") } returns "world"
         editor.append("red ")
         handler.updateContext("red")
@@ -3792,6 +3945,34 @@ open class LearningFunnelBookkeepingTest {
     }
 
     // ------------------------------------- test-gap item 2 (2026-11-28): the service's real gate
+
+    /**
+     * An out-of-dictionary word (a name) gets no usage count (D5), but it is still the newest commit:
+     * the per-key suffix edits it and its exact receipt rolls it back. With personalized learning on,
+     * the receipt named no vocabulary while the check expected one, so both were refused.
+     */
+    @Test
+    fun oovCommitWithPersonalizationEnabledAllowsAppendSuffixAndExactRollback() {
+        val vocabulary = useReceiptVocabulary()
+        seedLexicon("fix", "the")
+        editor.append("fix ")
+        handler.updateContext("fix")
+        swipe("glorpz", "cut")
+        assertWithMessage("the suffix edit ran").that(handler.appendSuffix("'s")).isTrue()
+        assertWithMessage("editor").that(editor.toString()).isEqualTo("fix glorpz's ")
+        assertWithMessage("the suffixed word is the newest commit").that(learnWindow().last()).isEqualTo("glorpz's")
+
+        predictor.addWordToContext("zorpq", true)
+        val before = learnWindow().dropLast(1)
+        val handle = requireNotNull(predictor.latestLearningCommit())
+        assertWithMessage("replaceable").that(predictor.canReplaceLearningCommit(handle, true)).isTrue()
+        assertWithMessage("exact rollback").that(predictor.rollbackLearningCommit(handle, true)).isTrue()
+        assertWithMessage("window restored").that(learnWindow()).isEqualTo(before)
+        for (word in listOf("glorpz", "glorpz's", "zorpq")) {
+            assertWithMessage("no usage count for $word").that(vocabulary.getWordUsage(word)).isNull()
+        }
+        assertWithMessage("the dictionary word before it keeps its count").that(vocabulary.getWordUsage("fix")?.usageCount).isEqualTo(1)
+    }
 
     /** `fix ` + swipe `cat`, then the "Append 's" command: `fix cat's `, the receipt follows the suffix. */
     private fun possessiveCat() {

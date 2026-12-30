@@ -118,6 +118,15 @@ class PredictionContextTracker {
     private val currentWord = StringBuilder()
 
     /**
+     * The word before [currentWord] as space-bar autocorrect uses it: "" for none (a sentence start,
+     * or an editor that could not be read), null until it was asked for. It cannot change while the
+     * word is typed, so the editor is read once per word. It lives here, beside [currentWord],
+     * because it is only true for that word: every change of [currentWord] that is not typing on or
+     * deleting a letter of it forgets it.
+     */
+    private var wordBeforeTyped: String? = null
+
+    /**
      * Where each character of [currentWord] was tapped, one entry per character; null when that is
      * not known. Kept in memory only, and only for the word being typed.
      */
@@ -413,6 +422,7 @@ class PredictionContextTracker {
      * - appendToCurrentWord("l") → currentWord = "hel"
      */
     fun appendToCurrentWord(text: String) {
+        if (currentWord.isEmpty()) forgetWordBeforeTyped()
         currentWord.append(text)
         val tap = offeredTap?.takeIf { text.length == 1 && text[0].lowercaseChar() == it.letter }
         offeredTap = null
@@ -447,6 +457,20 @@ class PredictionContextTracker {
     }
 
     /**
+     * The word before the current one, from [read] the first time the word needs it. A null (the
+     * editor did not answer, or showed other text) is remembered as "none" for this word: asking
+     * again would cost a main-thread round-trip per letter, and the space press could decide
+     * differently from the bar. Main thread only.
+     */
+    fun wordBeforeTyped(read: () -> String?): String =
+        wordBeforeTyped ?: read().orEmpty().also { wordBeforeTyped = it }
+
+    /** The caret is elsewhere, or the field is another one ([wordBeforeTyped]). */
+    fun forgetWordBeforeTyped() {
+        wordBeforeTyped = null
+    }
+
+    /**
      * Gets the current partial word being typed.
      *
      * @return Current word string (never null, may be empty)
@@ -471,6 +495,7 @@ class PredictionContextTracker {
      */
     fun clearCurrentWord() {
         currentWord.setLength(0)
+        forgetWordBeforeTyped()
         currentWordTaps.clear()
     }
 
@@ -684,6 +709,7 @@ class PredictionContextTracker {
     fun deleteLastChar() {
         if (currentWord.isNotEmpty()) {
             currentWord.deleteCharAt(currentWord.length - 1)
+            if (currentWord.isEmpty()) forgetWordBeforeTyped()
             currentWordTaps.removeAt(currentWordTaps.size - 1)
         }
     }
@@ -834,6 +860,8 @@ class PredictionContextTracker {
         // Update state
         // Issue #72: Use rawPrefix/rawSuffix to preserve original case for add-to-dictionary prompts
         // Normalization (lowercasing) is done at the point of prediction lookup, not storage
+        // The echo of a typed letter reads back the same word; anything else is another word.
+        if (!currentWord.contentEquals(rawPrefix)) forgetWordBeforeTyped()
         realignTaps(currentWord.toString(), rawPrefix)
         currentWord.clear()
         currentWord.append(rawPrefix)

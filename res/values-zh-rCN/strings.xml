@@ -248,12 +248,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">搜索表情…</string>
     <string name="emoji_close">关闭表情选择器</string>
+    <string name="emoji_tab_recent">最近使用</string>
+    <string name="emoji_tab_smileys">笑脸</string>
+    <string name="emoji_tab_people">人物</string>
+    <string name="emoji_tab_animals">动物和自然</string>
+    <string name="emoji_tab_food">食物和饮料</string>
+    <string name="emoji_tab_travel">旅行和地点</string>
+    <string name="emoji_tab_activities">活动</string>
+    <string name="emoji_tab_objects">物品</string>
+    <string name="emoji_tab_symbols">符号</string>
+    <string name="emoji_tab_flags">旗帜</string>
+    <string name="emoji_tab_new">新表情</string>
+    <string name="emoji_tab_emoticons">颜文字</string>
     <string name="emoji_no_results_query">未找到与“%1$s”匹配的表情</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">搜索 GIF…</string>
     <string name="gif_close">关闭 GIF 选择器</string>
     <string name="gif_no_results">未找到 GIF</string>
+    <string name="gif_category_recent">最近使用</string>
+    <string name="gif_category_all">全部</string>
+    <string name="gif_category_funny">搞笑</string>
+    <string name="gif_category_angry">生气</string>
+    <string name="gif_category_smug">得意</string>
+    <string name="gif_category_relaxed">放松</string>
+    <string name="gif_category_disgusted">厌恶</string>
+    <string name="gif_category_awkward">尴尬</string>
+    <string name="gif_category_excited">兴奋</string>
+    <string name="gif_category_scared">害怕</string>
+    <string name="gif_category_sorry">抱歉</string>
+    <string name="gif_category_happy">开心</string>
+    <string name="gif_category_love">爱</string>
+    <string name="gif_category_proud">自豪</string>
+    <string name="gif_category_relieved">松了一口气</string>
+    <string name="gif_category_sad">难过</string>
+    <string name="gif_category_ashamed">羞愧</string>
+    <string name="gif_category_surprised">惊讶</string>
+    <string name="gif_category_approve">赞同</string>
 
     <!-- WP8 additions -->
     <string name="common_back">返回</string>
@@ -295,7 +326,6 @@
     <string name="theme_delete_title">删除主题</string>
     <string name="theme_delete_confirm">确定要删除此自定义主题吗？</string>
     <string name="theme_edit_desc">编辑</string>
-    <string name="theme_selected_desc">已选择</string>
     <string name="theme_trail_label">轨迹</string>
     <string name="theme_name_label">主题名称</string>
     <string name="theme_section_preview">预览</string>
@@ -315,13 +345,19 @@
     <string name="theme_color_hex">十六进制</string>
     <string name="theme_color_hex_desc">十六进制颜色输入</string>
     <string name="theme_quick_colors">快速颜色</string>
+    <string name="theme_color_name_red">红色</string>
+    <string name="theme_color_name_green">绿色</string>
+    <string name="theme_color_name_blue">蓝色</string>
+    <string name="theme_color_name_yellow">黄色</string>
+    <string name="theme_color_name_cyan">青色</string>
+    <string name="theme_color_name_magenta">洋红色</string>
     <string name="settings_search_hint">搜索设置…</string>
     <string name="settings_swipe_data_title">滑动数据</string>
     <string name="settings_search_words_hint">搜索单词…</string>
     <string name="settings_perf_stats_title">性能统计</string>
     <string name="settings_copy_version_desc">复制版本信息</string>
     <string name="settings_version_long_click_label">复制版本信息</string>
-    <string name="activities_section_title">📱 活动</string>
+    <string name="activities_section_title">📱 功能页面</string>
     <string name="activities_dictionary_title">词典管理器</string>
     <string name="activities_dictionary_desc">自定义词汇、禁用词汇 &amp; 词库</string>
     <string name="activities_theme_title">主题管理器</string>
@@ -542,7 +578,7 @@
     <string name="gesture_sensitivity_preset_desc">滑动识别的快速预设。当值与预设不同时显示「自定义」。</string>
     <string name="gesture_min_swipe_distance_title">最小滑动距离</string>
     <string name="gesture_min_swipe_distance_desc">手势被识别为滑动输入单词前的最小追踪路径，以按键宽度的比例表示，因此会随键盘大小缩放。低值有助于识别很短的单词；高值可防止误触发为单词。（短/长判断由上方最大距离决定。）</string>
-    <string name="gesture_min_key_distance_title">最小按键间距</string>
+    <string name="gesture_min_key_distance_title">最小按键距离</string>
     <string name="gesture_min_key_distance_desc">滑动过程中，从上一个已记录的按键起需要移动的距离（像素），之后才能记录下一个按键。低值捕捉更多按键，但可能增加噪声。</string>
     <string name="gesture_min_key_dwell_title">最小按键停留时间</string>
     <string name="gesture_min_key_dwell_desc">滑动时识别按键所需时间（毫秒）。低值允许更快滑动。</string>
@@ -555,7 +591,7 @@
     <string name="gesture_max_speed_multiplier_title">最大速度倍率</string>
     <string name="gesture_max_speed_multiplier_desc">滑块的最大加速度。值越高，允许越快的滑动。</string>
     <string name="gif_enable_title">启用 GIF 面板</string>
-    <string name="gif_enable_desc">在键盘上显示 GIF 键并启用反应选择器。</string>
+    <string name="gif_enable_desc">在键盘上显示 GIF 键并启用 GIF 表情选择器。</string>
     <string name="gif_key_panel_off">GIF 面板已关闭。请在设置 → GIF 面板中开启。</string>
     <string name="gif_grid_columns_title">网格列数</string>
     <string name="gif_grid_columns_desc">GIF 选择器网格的列数。</string>
@@ -675,6 +711,8 @@
     <string name="swipe_engine_mode_desc">CTC：所选语言和布局受支持时使用设备端 CTC；可在下方查看此配置的状态。几何：适用于所有布局。</string>
     <string name="advanced_provenance_markers_title">候选来源标记</string>
     <string name="advanced_provenance_markers_desc">在每个候选词上显示彩色圆点，指示生成它的引擎（长按候选词可查看完整详情）。</string>
+    <string name="advanced_bar_scores_title">候选分数</string>
+    <string name="advanced_bar_scores_desc">在每个候选词下方显示其排序分数</string>
     <string name="input_next_word_title">下一个词预测</string>
     <string name="input_next_word_desc">在你输入字母前建议下一个词。使用常用短语，并在未于“隐私与数据”中关闭时加入你学习的短语</string>
     <string name="input_context_source_title">上下文来源</string>
@@ -737,6 +775,7 @@
     <string name="backup_password_not_set_desc">未设置。自动化（am start）导出/导入必需；会加密所有备份。</string>
     <string name="backup_password_remove">移除</string>
     <string name="backup_password_remove_dialog_body">自动化备份/恢复将停止工作，新的导出只能通过手动确认以未加密方式进行。请输入当前密码以确认。</string>
+    <string name="backup_password_remove_unreadable_body">此设备已无法读取保存的密码，因此不会要求输入。没有密码时，自动化备份/恢复将停止工作，新的导出也不会加密。使用旧密码创建的备份仍需要该密码。</string>
     <string name="backup_password_remove_dialog_title">移除备份密码</string>
     <string name="backup_password_set">设置密码</string>
     <string name="backup_password_set_dialog_title">设置备份密码</string>
@@ -807,7 +846,7 @@
     <string name="command_palette_pattern_blank">模式不能为空</string>
     <string name="command_palette_pattern_format_failed">无法格式化该模式</string>
     <string name="command_palette_pattern_invalid">模式无效</string>
-    <string name="command_palette_pattern_invalid_format">SimpleDateFormat 模式无效</string>
+    <string name="command_palette_pattern_invalid_format">DateTimeFormatter 模式无效</string>
     <string name="command_palette_pattern_label">模式</string>
     <string name="command_palette_pattern_preview">预览：%1$s</string>
     <string name="command_palette_presets">预设</string>
@@ -821,7 +860,7 @@
     <string name="command_palette_text_placeholder">例如：你好，世界！</string>
     <string name="command_palette_text_to_insert">要插入的文本</string>
     <string name="command_palette_timestamp_desc">插入格式化日期/时间（例如 yyyy-MM-dd HH:mm）</string>
-    <string name="command_palette_timestamp_dialog_desc">使用 java.text.SimpleDateFormat 模式。字母：y M d H h m s a E。字面文本请放在单引号内。</string>
+    <string name="command_palette_timestamp_dialog_desc">使用 DateTimeFormatter 模式。字母：y M d H h m s a E。字面文本请放在单引号内。</string>
     <string name="command_palette_timestamp_dialog_title">时间戳模式</string>
     <string name="command_palette_timestamp_title">时间戳</string>
     <string name="command_palette_title_custom_text">输入自定义文本</string>
@@ -988,6 +1027,7 @@
     <string name="intent_editor_details_header">Intent 详情</string>
     <string name="intent_editor_extra_key_label">键</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">此 Intent 过长，无法保存（%1$d 个字符，最多 %2$d 个）。请缩短数据或 Extras。</string>
     <string name="intent_editor_extra_value_label">值</string>
     <string name="intent_editor_extras_header">Extras（键值字符串）</string>
     <string name="intent_editor_mime_label">MIME 类型（可选）</string>
@@ -1012,6 +1052,9 @@
     <string name="layout_manager_custom_desc">使用 XML 格式创建自定义键盘布局</string>
     <string name="layout_manager_drag_desc">拖动以重新排序</string>
     <string name="layout_manager_editor_title">自定义布局编辑器</string>
+    <string name="layout_manager_intents_title">会启动其他应用的按键</string>
+    <string name="layout_manager_intents_message">按下这些按键会启动以下 Intent。仅在信任此布局的来源时才保存。</string>
+    <string name="layout_manager_intents_save">仍然保存</string>
     <string name="layout_manager_export_xml">导出 XML</string>
     <string name="layout_manager_import_xml">导入 XML</string>
     <string name="layout_manager_item_index">布局 %1$d</string>
@@ -1147,6 +1190,7 @@
     <string name="privacy_learned_data_desc">根据你的输入在本机建立的短语和词频模型。</string>
     <string name="privacy_learned_counts">词对：%1$d • 三词组：%2$d • 词语：%3$d</string>
     <string name="privacy_learned_none">尚未学习任何内容。</string>
+    <string name="privacy_learned_other_only">尚未学习任何短语或词语。另有记录：%1$s</string>
     <string name="privacy_learned_sources">正在记录：%1$s</string>
     <string name="privacy_learned_sources_none">当前未记录任何内容。</string>
     <string name="privacy_learned_source_swipe_corrections">滑动纠正</string>
@@ -1228,7 +1272,7 @@
     <string name="settings_swipe_data_target_word">“%1$s”</string>
     <string name="settings_swipe_data_keys">按键：%1$s</string>
     <string name="settings_faq_numbers_q">如何输入数字和符号？</string>
-    <string name="settings_faq_numbers_a">在字母键上使用短滑动（子键）。每个按键最多有 8 个子键，分别对应北、东北、东、东南、南、西南、西、西北八个方向。例如，在 Q 上向东北滑动可输入“1”（提示：从按键的西南角开始）。前往 设置 → 活动 → 自定义按键操作 可添加你自己的子键设置。</string>
+    <string name="settings_faq_numbers_a">在字母键上使用短滑动（子键）。每个按键最多有 8 个子键，分别对应北、东北、东、东南、南、西南、西、西北八个方向。例如，在 Q 上向东北滑动可输入“1”（提示：从按键的西南角开始）。前往 设置 → 功能页面 → 自定义按键操作 可添加你自己的子键设置。</string>
     <string name="settings_faq_cursor_q">如何移动光标？</string>
     <string name="settings_faq_cursor_a">在空格键上滑动——光标移动速度与滑动距离成正比。如需精确定位，长按导航键（位于空格键和回车键之间）进入 TrackPoint 模式，然后像操纵摇杆一样移动手指。</string>
     <string name="settings_faq_select_delete_q">如何选择和删除文字？</string>
@@ -1304,11 +1348,11 @@
     <string name="autocorrect_unfinished_word_mode_keep_desc">空格会保留 tomorr 原样，而不是改成另一个单词（timor）。候选栏仍会提供 tomorrow。</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">空格把 tomorr 当作普通拼写错误，可能把它改成另一个单词（timor）。</string>
     <string name="autocorrect_max_correction_cost_off">关闭</string>
-    <string name="autocorrect_short_deletion_scope_title">删除代价的适用范围</string>
+    <string name="autocorrect_short_deletion_scope_title">删成短词代价的适用范围</string>
     <string name="autocorrect_short_deletion_scope_desc">希伯来语的单字母前缀让这项代价在那里有用；在英语中，两字母单词旁多出的字母（tpo → to）是真正的打字错误，所以其他文字默认关闭。</string>
     <string name="autocorrect_short_deletion_scope_hebrew">仅希伯来文</string>
     <string name="autocorrect_short_deletion_scope_all">所有语言</string>
-    <string name="autocorrect_frequency_ignored">忽略词频，只由编辑决定。</string>
+    <string name="autocorrect_frequency_ignored">忽略词频，只由编辑操作决定。</string>
     <string name="autocorrect_channel_inflection_cost_title">保留词形代价</string>
     <string name="autocorrect_channel_inflection_cost_desc">纠正结果要好多少，才能替换带词尾的已知词。调到最高时，这类词总会保留。</string>
     <string name="autocorrect_value_always_keep">始终保留</string>
@@ -1474,6 +1518,12 @@
     <string name="gif_replace_dialog_title">包已安装</string>
     <string name="gif_replace_dialog_body">“%1$s”已安装。要用所选文件替换它吗？（重新导入重建后的包会更新其中的 GIF。）</string>
     <string name="gif_replace_dialog_confirm">替换</string>
+    <string name="pack_share_confirm_title">导入此包？</string>
+    <string name="pack_share_confirm_body_language">另一个应用向 CleverKeys 发送了语言包：%1$s。仅在信任其来源时才导入。</string>
+    <string name="pack_share_confirm_body_voice">另一个应用向 CleverKeys 发送了语音包：%1$s。仅在信任其来源时才导入。</string>
+    <string name="pack_share_confirm_body_gif">另一个应用向 CleverKeys 发送了GIF 包：%1$s。仅在信任其来源时才导入。</string>
+    <string name="pack_share_confirm_replaces">它将替换已安装的包“%1$s”。</string>
+    <string name="pack_share_confirm_import">导入</string>
     <string name="gif_toast_pack_removed">已移除 GIF 包</string>
     <string name="gif_toast_all_removed">已移除所有 GIF 数据</string>
     <string name="privacy_error_loading_data">加载数据出错：%1$s</string>
@@ -1482,15 +1532,12 @@
     <string name="backup_headless_init_failed">初始化出错：%1$s</string>
     <string name="backup_headless_no_password">请先在 设置 → 备份与恢复 中设置备份密码</string>
     <string name="backup_headless_throttled">备份操作过于频繁——请稍后再试</string>
+    <string name="backup_intents_message">此备份会添加可启动其他应用的按键。按下这些按键会启动以下 Intent。仅在信任此备份的来源时才导入。</string>
+    <string name="backup_intents_import">仍然导入</string>
+    <string name="backup_intents_declined">已取消导入。未做任何更改。</string>
     <string name="backup_headless_plaintext_rejected">导入失败：自动化方式不接受明文备份——请使用应用内的“导入”按钮</string>
     <string name="backup_headless_invalid_base64">base64 数据无效：%1$s</string>
-    <string name="backup_headless_failure_label">%1$s（%2$s）</string>
-    <string name="backup_headless_reason_malformed">备份数据格式有误</string>
     <string name="backup_headless_reason_unreadable">文件无法读取</string>
-    <string name="backup_headless_reason_access_denied">访问被拒绝</string>
-    <string name="backup_headless_reason_io">I/O 错误</string>
-    <string name="backup_headless_reason_invalid_input">输入无效</string>
-    <string name="backup_headless_reason_see_logcat">请查看 logcat</string>
     <string name="backup_headless_result_with_path">%1$s：%2$s</string>
     <string name="backup_headless_dict_exported">已导出词典：%1$d 个自定义 + %2$d 个禁用</string>
     <string name="backup_headless_dict_export_failed">词典导出失败：%1$s</string>
@@ -1754,7 +1801,7 @@
     <string name="action_type_key_event">按键事件</string>
     <string name="action_type_key_event_desc">发送原始按键事件（高级）</string>
     <string name="action_type_intent_desc">发送 Android Intent（高级）</string>
-    <string name="action_type_timestamp_desc">使用 SimpleDateFormat 模式插入格式化的日期/时间</string>
+    <string name="action_type_timestamp_desc">使用 DateTimeFormatter 模式插入格式化的日期/时间</string>
     <string name="swipe_direction_north">北</string>
     <string name="swipe_direction_northeast">东北</string>
     <string name="swipe_direction_east">东</string>
@@ -1768,8 +1815,9 @@
     <string name="short_swipe_intent_no_app">找不到可处理的应用：%1$s</string>
     <string name="short_swipe_intent_app_not_found">找不到 Intent 对应的应用</string>
     <string name="short_swipe_intent_permission_denied">Intent 权限被拒绝</string>
+    <string name="short_swipe_intent_termux_refused">Termux 已拒绝：CleverKeys 没有 Termux 的 RUN_COMMAND 权限</string>
     <string name="short_swipe_intent_missing_target">Intent 必须包含 action 或 package name</string>
-    <string name="short_swipe_intent_package_missing">未安装软件包：%1$s</string>
+    <string name="short_swipe_intent_own_app">Intent 不能打开 CleverKeys 本身或其内部 action。请改为分配相应的命令。</string>
     <string name="short_swipe_intent_uri_no_scheme">URI 无效（缺少 scheme）：%1$s</string>
     <string name="short_swipe_pinned_read_failed">读取已固定条目失败</string>
     <string name="intent_preset_open_browser">打开浏览器</string>
@@ -2701,6 +2749,9 @@
     <string name="voice_pack_languages">语言：%1$s</string>
     <string name="voice_pack_license">许可：%1$s</string>
     <string name="voice_pack_notice">许可与声明</string>
+    <string name="voice_pack_remove_title">删除 %1$s？</string>
+    <string name="voice_pack_remove_body">此语音包的文件将从本设备中删除。语音输入需要语音包。之后可以重新导入该语音包。</string>
+    <string name="voice_pack_busy">另一个语音包的导入或删除仍在进行中。请在其完成后重试。</string>
     <string name="voice_pack_unsupported">%1$s 需要更新版本的 CleverKeys，无法使用。</string>
     <string name="voice_permission_blocked_desc">CleverKeys 的麦克风权限已被阻止。请在系统设置中允许该权限以使用语音输入。</string>
     <string name="voice_open_app_settings">打开应用设置</string>

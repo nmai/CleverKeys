@@ -254,12 +254,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Пошук емодзі…</string>
     <string name="emoji_close">Закрити вибір емодзі</string>
+    <string name="emoji_tab_recent">Нещодавні</string>
+    <string name="emoji_tab_smileys">Смайлики</string>
+    <string name="emoji_tab_people">Люди</string>
+    <string name="emoji_tab_animals">Тварини та природа</string>
+    <string name="emoji_tab_food">Їжа та напої</string>
+    <string name="emoji_tab_travel">Подорожі та місця</string>
+    <string name="emoji_tab_activities">Заняття</string>
+    <string name="emoji_tab_objects">Предмети</string>
+    <string name="emoji_tab_symbols">Символи</string>
+    <string name="emoji_tab_flags">Прапори</string>
+    <string name="emoji_tab_new">Нові емодзі</string>
+    <string name="emoji_tab_emoticons">Емотикони</string>
     <string name="emoji_no_results_query">Емодзі не знайдено за запитом «%1$s»</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">Пошук GIF…</string>
     <string name="gif_close">Закрити вибір GIF</string>
     <string name="gif_no_results">GIF не знайдено</string>
+    <string name="gif_category_recent">Нещодавні</string>
+    <string name="gif_category_all">Усі</string>
+    <string name="gif_category_funny">Смішне</string>
+    <string name="gif_category_angry">Злість</string>
+    <string name="gif_category_smug">Самовдоволення</string>
+    <string name="gif_category_relaxed">Спокій</string>
+    <string name="gif_category_disgusted">Відраза</string>
+    <string name="gif_category_awkward">Ніяковість</string>
+    <string name="gif_category_excited">Захват</string>
+    <string name="gif_category_scared">Страх</string>
+    <string name="gif_category_sorry">Вибачення</string>
+    <string name="gif_category_happy">Радість</string>
+    <string name="gif_category_love">Любов</string>
+    <string name="gif_category_proud">Гордість</string>
+    <string name="gif_category_relieved">Полегшення</string>
+    <string name="gif_category_sad">Сум</string>
+    <string name="gif_category_ashamed">Сором</string>
+    <string name="gif_category_surprised">Здивування</string>
+    <string name="gif_category_approve">Схвалення</string>
 
     <!-- Common actions (wp8 batch) -->
     <string name="common_back">Назад</string>
@@ -307,7 +338,6 @@
     <string name="theme_delete_title">Видалити тему</string>
     <string name="theme_delete_confirm">Видалити цю власну тему?</string>
     <string name="theme_edit_desc">Змінити</string>
-    <string name="theme_selected_desc">Вибрано</string>
     <string name="theme_trail_label">Слід</string>
     <string name="theme_name_label">Назва теми</string>
     <string name="theme_section_preview">Попередній перегляд</string>
@@ -327,6 +357,12 @@
     <string name="theme_color_hex">HEX</string>
     <string name="theme_color_hex_desc">Введення кольору у форматі HEX</string>
     <string name="theme_quick_colors">Швидкі кольори</string>
+    <string name="theme_color_name_red">Червоний</string>
+    <string name="theme_color_name_green">Зелений</string>
+    <string name="theme_color_name_blue">Синій</string>
+    <string name="theme_color_name_yellow">Жовтий</string>
+    <string name="theme_color_name_cyan">Блакитний</string>
+    <string name="theme_color_name_magenta">Пурпуровий</string>
 
     <!-- Settings screen extras (wp8 batch) -->
     <string name="settings_search_hint">Пошук налаштувань…</string>
@@ -694,6 +730,8 @@
     <string name="swipe_engine_mode_desc">CTC: використовує CTC на пристрої, якщо вибрані мова й розкладка підтримуються; стан цієї конфігурації наведено нижче. Геометричний: доступний для всіх розкладок.</string>
     <string name="advanced_provenance_markers_title">Позначки джерела підказок</string>
     <string name="advanced_provenance_markers_desc">Показувати біля кожної підказки кольорову точку, яка вказує рушій, що її створив (довге натискання на підказку — усі подробиці)</string>
+    <string name="advanced_bar_scores_title">Оцінки підказок</string>
+    <string name="advanced_bar_scores_desc">Показувати оцінку ранжування під кожною підказкою</string>
     <string name="input_next_word_title">Передбачення наступного слова</string>
     <string name="input_next_word_desc">Пропонувати наступне слово до введення літери. Використовує поширені фрази, а також ваші вивчені фрази, якщо це не вимкнено в розділі «Конфіденційність і дані»</string>
     <string name="input_context_source_title">Джерело контексту</string>
@@ -756,6 +794,7 @@
     <string name="backup_password_not_set_desc">Не встановлено. Потрібен для експорту/імпорту через автоматизацію (am start); шифрує всі резервні копії.</string>
     <string name="backup_password_remove">Видалити</string>
     <string name="backup_password_remove_dialog_body">Резервне копіювання/відновлення через автоматизацію перестане працювати, а нові експорти будуть незашифрованими лише через ручну відмову від шифрування. Введіть поточний пароль для підтвердження.</string>
+    <string name="backup_password_remove_unreadable_body">Збережений пароль більше не вдається прочитати на цьому пристрої, тому він не запитується. Без пароля резервне копіювання/відновлення через автоматизацію не працює, а нові експорти не шифруються. Для копій, створених зі старим паролем, він і далі потрібен.</string>
     <string name="backup_password_remove_dialog_title">Видалити пароль резервної копії</string>
     <string name="backup_password_set">Встановити пароль</string>
     <string name="backup_password_set_dialog_title">Встановити пароль резервної копії</string>
@@ -826,7 +865,7 @@
     <string name="command_palette_pattern_blank">Шаблон не може бути порожнім</string>
     <string name="command_palette_pattern_format_failed">Не вдалося відформатувати шаблон</string>
     <string name="command_palette_pattern_invalid">Неправильний шаблон</string>
-    <string name="command_palette_pattern_invalid_format">Неправильний шаблон SimpleDateFormat</string>
+    <string name="command_palette_pattern_invalid_format">Неправильний шаблон DateTimeFormatter</string>
     <string name="command_palette_pattern_label">Шаблон</string>
     <string name="command_palette_pattern_preview">Перегляд: %1$s</string>
     <string name="command_palette_presets">Заготовки</string>
@@ -840,7 +879,7 @@
     <string name="command_palette_text_placeholder">напр., Привіт, світе!</string>
     <string name="command_palette_text_to_insert">Текст для вставлення</string>
     <string name="command_palette_timestamp_desc">Вставити форматовану дату/час (напр. yyyy-MM-dd HH:mm)</string>
-    <string name="command_palette_timestamp_dialog_desc">Використовує шаблони java.text.SimpleDateFormat. Літери: y M d H h m s a E. Літеральний текст беріть в одинарні лапки.</string>
+    <string name="command_palette_timestamp_dialog_desc">Використовує шаблони DateTimeFormatter. Літери: y M d H h m s a E. Літеральний текст беріть в одинарні лапки.</string>
     <string name="command_palette_timestamp_dialog_title">Шаблон мітки часу</string>
     <string name="command_palette_timestamp_title">Мітка часу</string>
     <string name="command_palette_title_custom_text">Введіть власний текст</string>
@@ -1007,6 +1046,7 @@
     <string name="intent_editor_details_header">Деталі intent</string>
     <string name="intent_editor_extra_key_label">Ключ</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Цей intent задовгий для збереження (символів: %1$d, максимум %2$d). Скоротіть дані або extras.</string>
     <string name="intent_editor_extra_value_label">Значення</string>
     <string name="intent_editor_extras_header">Extras (рядкові пари ключ-значення)</string>
     <string name="intent_editor_mime_label">Тип MIME (необов’язково)</string>
@@ -1031,6 +1071,9 @@
     <string name="layout_manager_custom_desc">Створити власний макет клавіатури у форматі XML</string>
     <string name="layout_manager_drag_desc">Перетягніть, щоб змінити порядок</string>
     <string name="layout_manager_editor_title">Редактор власних макетів</string>
+    <string name="layout_manager_intents_title">Клавіші, що запускають інші застосунки</string>
+    <string name="layout_manager_intents_message">Натискання цих клавіш запускає наведені нижче intent. Зберігайте, лише якщо довіряєте джерелу цього макета.</string>
+    <string name="layout_manager_intents_save">Усе одно зберегти</string>
     <string name="layout_manager_export_xml">Експорт XML</string>
     <string name="layout_manager_import_xml">Імпорт XML</string>
     <string name="layout_manager_item_index">Макет %1$d</string>
@@ -1166,6 +1209,7 @@
     <string name="privacy_learned_data_desc">Моделі словосполучень і вживання слів, що будуються на цьому пристрої з того, що ви пишете.</string>
     <string name="privacy_learned_counts">Пари слів: %1$d • Трійки слів: %2$d • Слова: %3$d</string>
     <string name="privacy_learned_none">Поки нічого не вивчено.</string>
+    <string name="privacy_learned_other_only">Фрази та слова поки не вивчено. Також записано: %1$s</string>
     <string name="privacy_learned_sources">Зараз записується: %1$s</string>
     <string name="privacy_learned_sources_none">Зараз нічого не записується.</string>
     <string name="privacy_learned_source_swipe_corrections">Виправлення свайпу</string>
@@ -1526,6 +1570,12 @@
     <string name="gif_replace_dialog_title">Пакет уже встановлено</string>
     <string name="gif_replace_dialog_body">«%1$s» уже встановлено. Замінити його вибраним файлом? (Повторний імпорт перезібраного пакета оновлює його GIF.)</string>
     <string name="gif_replace_dialog_confirm">Замінити</string>
+    <string name="pack_share_confirm_title">Імпортувати цей пакет?</string>
+    <string name="pack_share_confirm_body_language">Інший застосунок передав до CleverKeys мовний пакет: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
+    <string name="pack_share_confirm_body_voice">Інший застосунок передав до CleverKeys голосовий пакет: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
+    <string name="pack_share_confirm_body_gif">Інший застосунок передав до CleverKeys пакет GIF: %1$s. Імпортуйте його, лише якщо довіряєте джерелу.</string>
+    <string name="pack_share_confirm_replaces">Він замінить встановлений пакет %1$s.</string>
+    <string name="pack_share_confirm_import">Імпортувати</string>
     <string name="gif_toast_pack_removed">Пакет GIF видалено</string>
     <string name="gif_toast_all_removed">Усі дані GIF видалено</string>
     <string name="privacy_error_loading_data">Помилка завантаження даних: %1$s</string>
@@ -1534,15 +1584,12 @@
     <string name="backup_headless_init_failed">Помилка ініціалізації: %1$s</string>
     <string name="backup_headless_no_password">Спершу задайте пароль резервної копії в Налаштування → Резервне копіювання та відновлення</string>
     <string name="backup_headless_throttled">Забагато запитів резервного копіювання — повторіть трохи згодом</string>
+    <string name="backup_intents_message">Ця резервна копія додає клавіші, що запускають інші застосунки. Натискання цих клавіш запускає наведені нижче intent. Імпортуйте, лише якщо довіряєте джерелу цієї резервної копії.</string>
+    <string name="backup_intents_import">Усе одно імпортувати</string>
+    <string name="backup_intents_declined">Імпорт скасовано. Нічого не змінено.</string>
     <string name="backup_headless_plaintext_rejected">Помилка імпорту: незашифровані резервні копії не приймаються через автоматизацію — скористайтеся кнопкою імпорту в застосунку</string>
     <string name="backup_headless_invalid_base64">Недійсні дані base64: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">пошкоджені дані резервної копії</string>
     <string name="backup_headless_reason_unreadable">файл не читається</string>
-    <string name="backup_headless_reason_access_denied">доступ заборонено</string>
-    <string name="backup_headless_reason_io">помилка введення-виведення</string>
-    <string name="backup_headless_reason_invalid_input">недійсні вхідні дані</string>
-    <string name="backup_headless_reason_see_logcat">див. logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Словники експортовано: %1$d власних + %2$d вимкнених</string>
     <string name="backup_headless_dict_export_failed">Помилка експорту словника: %1$s</string>
@@ -1884,7 +1931,7 @@
     <string name="action_type_key_event">Подія клавіші</string>
     <string name="action_type_key_event_desc">Надіслати необроблену подію клавіші (для досвідчених)</string>
     <string name="action_type_intent_desc">Надіслати Android Intent (для досвідчених)</string>
-    <string name="action_type_timestamp_desc">Вставити дату/час за шаблоном SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Вставити дату/час за шаблоном DateTimeFormatter</string>
     <string name="swipe_direction_north">Північ</string>
     <string name="swipe_direction_northeast">Північний схід</string>
     <string name="swipe_direction_east">Схід</string>
@@ -1898,8 +1945,9 @@
     <string name="short_swipe_intent_no_app">Не знайдено застосунок для: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Застосунок для intent не знайдено</string>
     <string name="short_swipe_intent_permission_denied">Немає дозволу для intent</string>
+    <string name="short_swipe_intent_termux_refused">Termux відхилив: CleverKeys не має дозволу RUN_COMMAND застосунку Termux</string>
     <string name="short_swipe_intent_missing_target">Intent має містити дію (action) або назву пакета</string>
-    <string name="short_swipe_intent_package_missing">Пакет не встановлено: %1$s</string>
+    <string name="short_swipe_intent_own_app">Intent не може відкривати сам CleverKeys або його внутрішні дії. Призначте натомість відповідну команду.</string>
     <string name="short_swipe_intent_uri_no_scheme">Недійсний URI (немає схеми): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Не вдалося прочитати закріплений запис</string>
     <string name="intent_preset_open_browser">Відкрити браузер</string>
@@ -2852,6 +2900,9 @@
     <string name="voice_pack_languages">Мови: %1$s</string>
     <string name="voice_pack_license">Ліцензія: %1$s</string>
     <string name="voice_pack_notice">Ліцензія та примітка</string>
+    <string name="voice_pack_remove_title">Видалити %1$s?</string>
+    <string name="voice_pack_remove_body">Файли пакета буде видалено з пристрою. Для голосового введення потрібен голосовий пакет. Цей пакет можна буде імпортувати знову.</string>
+    <string name="voice_pack_busy">Ще триває імпорт або видалення іншого голосового пакета. Спробуйте ще раз, коли це завершиться.</string>
     <string name="voice_pack_unsupported">Для %1$s потрібна новіша версія CleverKeys, тому його не можна використати.</string>
     <string name="voice_permission_blocked_desc">Доступ до мікрофона для CleverKeys заблоковано. Дозвольте його в системних налаштуваннях, щоб користуватися голосовим введенням.</string>
     <string name="voice_open_app_settings">Відкрити налаштування застосунку</string>

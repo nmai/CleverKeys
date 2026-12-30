@@ -507,7 +507,11 @@ object Defaults {
 
     // Debug
     const val DEBUG_ENABLED = false
+    // The "Swipe Debug Log" switch. It keeps its historical key; since 2026-12-27 it no longer puts
+    // scores in the suggestion bar (SUGGESTION_BAR_SCORES does).
     const val SWIPE_SHOW_DEBUG_SCORES = false
+    // Opt-in ranking score under each suggestion
+    const val SUGGESTION_BAR_SCORES = false
     // Opt-in per-suggestion origin markers (pipeline transparency, audit §2.3 Tier 2)
     const val SUGGESTION_PROVENANCE_MARKERS = false
     const val SWIPE_DEBUG_DETAILED_LOGGING = false
@@ -614,11 +618,11 @@ object GeoKnobRanges {
 
     /** Clamps a raw `geo_frequency_weight` into [FREQUENCY_WEIGHT]. */
     fun clampFrequencyWeight(value: Float): Float =
-        value.coerceIn(FREQUENCY_WEIGHT.start, FREQUENCY_WEIGHT.endInclusive)
+        value.coerceInFinite(FREQUENCY_WEIGHT, Defaults.GEO_FREQUENCY_WEIGHT)
 
     /** Clamps a raw `geo_endpoint_inset_kw` into [ENDPOINT_INSET_KW]. */
     fun clampEndpointInsetKw(value: Float): Float =
-        value.coerceIn(ENDPOINT_INSET_KW.start, ENDPOINT_INSET_KW.endInclusive)
+        value.coerceInFinite(ENDPOINT_INSET_KW, Defaults.GEO_ENDPOINT_INSET_KW)
 }
 
 /**
@@ -701,7 +705,8 @@ data class ClipboardHistoryLimits(
             // read). safeGetInt still takes the numeric String an older import left.
             maxEntries = Config.safeGetInt(prefs, "clipboard_history_limit", Defaults.CLIPBOARD_HISTORY_LIMIT_FALLBACK)
                 .coerceIn(SettingsRanges.CLIPBOARD_HISTORY_LIMIT.first, SettingsRanges.CLIPBOARD_HISTORY_LIMIT.last),
-            totalSizeMb = Config.safeGetInt(prefs, "clipboard_size_limit_mb", Defaults.CLIPBOARD_SIZE_LIMIT_MB_FALLBACK),
+            totalSizeMb = Config.safeGetIntIn(prefs, "clipboard_size_limit_mb",
+                Defaults.CLIPBOARD_SIZE_LIMIT_MB_FALLBACK, SettingsRanges.CLIPBOARD_SIZE_LIMIT_MB),
             // F-10: same 64..1024 clamp as the Settings UI/state side (SettingsRanges) —
             // the old floor of 1 let an imported sub-64 value display as "64KB" while
             // the service enforced the raw value.
@@ -839,8 +844,8 @@ object SettingsRanges {
     val CLIPBOARD_HISTORY_LIMIT: IntRange = 0..500
 
     /**
-     * Total History size cap in MB (`clipboard_size_limit_mb`). The slider offers 1..100; 0 is
-     * accepted on import because the limits treat it as unlimited (backup validation only).
+     * Total History size cap in MB (`clipboard_size_limit_mb`); 0 = unlimited. Slider, import
+     * validation and read clamp (M-55: read unclamped, and the slider showed an imported 0 as 1).
      */
     val CLIPBOARD_SIZE_LIMIT_MB: IntRange = 0..100
 
@@ -901,6 +906,9 @@ object SettingsRanges {
 
     /** Opacity / brightness percent (`label_brightness`, `*_opacity`). */
     val OPACITY_PERCENT: IntRange = 0..100
+
+    /** Secondary (flick) label size multiplier (`secondary_label_size_scale`), #133. */
+    val SECONDARY_LABEL_SIZE_SCALE: ClosedFloatingPointRange<Float> = 0.5f..2.0f
 
     /** Moving backdrops (`look_motion_speed`, `look_motion_intensity`, `look_motion_twinkle`), percent. */
     val LOOK_MOTION_SPEED: IntRange = tribixbite.cleverkeys.theme.SceneMotionTuning.SPEED_PERCENT
@@ -978,6 +986,20 @@ object SettingsRanges {
      * a divisor, so 0 made the repeat delay infinite.
      */
     val SELECTION_DELETE_VERTICAL_SPEED: ClosedFloatingPointRange<Float> = 0.1f..1f
+
+    // Audit 2026-12-24, M-55: the last float settings without one shared range. The first three
+    // were imported at any value (NaN included); all were read unclamped.
+    /** Strength of learned words in prediction, 0 = off (`personalization_weight`). */
+    val PERSONALIZATION_WEIGHT: ClosedFloatingPointRange<Float> = 0f..2f
+    /** Confidence needed to switch language (`pref_language_detection_sensitivity`). */
+    val LANGUAGE_DETECTION_SENSITIVITY: ClosedFloatingPointRange<Float> = 0.4f..0.9f
+    /** Weight of the secondary dictionary's words (`pref_secondary_prediction_weight`). */
+    val SECONDARY_PREDICTION_WEIGHT: ClosedFloatingPointRange<Float> = 0.5f..1.5f
+    /** Context boost (`prediction_context_boost`). */
+    val PREDICTION_CONTEXT_BOOST: ClosedFloatingPointRange<Float> = 0.5f..5.0f
+    /** Word-frequency scale (`prediction_frequency_scale`). */
+    val PREDICTION_FREQUENCY_SCALE: ClosedFloatingPointRange<Float> = 100f..5000f
+
     /** Swipe trail stroke width, dp (`swipe_trail_width`). */
     val SWIPE_TRAIL_WIDTH: ClosedFloatingPointRange<Float> = 2f..20f
     /** Swipe trail glow radius, dp (`swipe_trail_glow_radius`). */
@@ -1023,6 +1045,12 @@ object SettingsRanges {
      * same holds for every value inside it.
      */
     object ImportEnvelope {
+        /**
+         * `autocorrect_char_match_threshold`: the slider and the import hold 0.5..0.9, but 1.x
+         * offered up to 1.0 and an upgraded install may still store it. Read clamp only.
+         */
+        val AUTOCORRECT_CHAR_MATCH_THRESHOLD: ClosedFloatingPointRange<Float> = 0.5f..1.0f
+
         /** XML `longpress_timeout` slider, 50–2000 ms; any of it is a usable long-press delay. */
         val LONGPRESS_TIMEOUT: IntRange = 50..2000
 
@@ -1069,6 +1097,12 @@ fun sliderSteps(range: ClosedFloatingPointRange<Float>, increment: Float): Int {
     require(increment > 0f) { "slider increment must be positive: $increment" }
     return (((range.endInclusive - range.start) / increment).roundToInt() - 1).coerceAtLeast(0)
 }
+
+/**
+ * A scale stored as a fraction (0.53) as the whole percent its slider shows (53).
+ */
+fun floatScaleToPercent(value: Float, fallback: Float): Int =
+    ((if (value.isFinite()) value else fallback) * 100f).roundToInt()
 
 /**
  * Whether [value] is one of the stops of a slider over [range] in [increment] steps (within float
@@ -1193,6 +1227,27 @@ object KeyBorderOpacityMigration {
     fun seed(isFreshInstall: Boolean, savedVersion: Int, hasExplicitChoice: Boolean, keyOpacityPercent: Int?): Int? =
         if (isFreshInstall || savedVersion >= INTRODUCED_IN_VERSION || hasExplicitChoice || keyOpacityPercent == null) null
         else keyOpacityPercent
+}
+
+/**
+ * Extra-key ticks that 1.x stored but ignored, because it drew their keys without `loc`; 2.0's
+ * layouts obey them (#77, #169), so on an upgrade the keys vanished (pre-tag audit 2026-12-27).
+ *
+ *  - The Greek/Math key of the ?123 pane was always there: an upgrade ticks it, whatever 1.x
+ *    stored. (The tick also shows it on Ctrl's top-left corner, as it always has.)
+ *  - The two space-bar layout gestures were always there, and 1.x's "Reset to defaults" stored
+ *    false for them: a stored false is dropped, so the default (on) applies.
+ *
+ * Version 4 is the first 2.0 build, where these ticks work: from there on they are the user's
+ * choice and stay. 1.5.0 sits at version 3, so no version bump is needed.
+ */
+object IgnoredExtraKeyTicksMigration {
+    const val GREEK_MATH_PREF_KEY = "extra_key_switch_greekmath"
+    val LAYOUT_SWITCH_PREF_KEYS = listOf("extra_key_switch_forward", "extra_key_switch_backward")
+    private const val FIRST_VERSION_THAT_READS_THEM = 4
+
+    fun applies(isFreshInstall: Boolean, savedVersion: Int): Boolean =
+        !isFreshInstall && savedVersion < FIRST_VERSION_THAT_READS_THEM
 }
 
 /**
@@ -1439,6 +1494,7 @@ class Config private constructor(
     var focused_field_is_password = false
         private set
     @JvmField var swipe_show_debug_scores = Defaults.SWIPE_SHOW_DEBUG_SCORES
+    @JvmField var suggestion_bar_scores = Defaults.SUGGESTION_BAR_SCORES // Opt-in score under each suggestion
     @JvmField var suggestion_provenance_markers = Defaults.SUGGESTION_PROVENANCE_MARKERS // Opt-in origin markers in the suggestion bar (audit §2.3 Tier 2)
     @JvmField var show_exact_typed_word = Defaults.SHOW_EXACT_TYPED_WORD  // #42: Tap-to-add exact typed word to dictionary
     @JvmField var word_prediction_enabled = Defaults.WORD_PREDICTION_ENABLED
@@ -1701,7 +1757,7 @@ class Config private constructor(
 
         // F-3: floor at 1% (SettingsRanges) — 0 makes slide_step_px 0 and
         // Pointers.Sliding divides by it (right-swipe emits repeat −1).
-        val slider_sensitivity = (safeGetString(_prefs, "slider_sensitivity", Defaults.SLIDER_SENSITIVITY).toFloatOrNull() ?: Defaults.SLIDER_SENSITIVITY_FALLBACK)
+        val slider_sensitivity = (safeGetString(_prefs, "slider_sensitivity", Defaults.SLIDER_SENSITIVITY).toFloatOrNull()?.takeIf { it.isFinite() } ?: Defaults.SLIDER_SENSITIVITY_FALLBACK)
             .coerceIn(
                 SettingsRanges.SLIDER_SENSITIVITY_PERCENT.first.toFloat(),
                 SettingsRanges.SLIDER_SENSITIVITY_PERCENT.last.toFloat()
@@ -1753,11 +1809,16 @@ class Config private constructor(
         key_vertical_margin = get_dip_pref(dm, "key_vertical_margin", Defaults.KEY_VERTICAL_MARGIN) / 100
         key_horizontal_margin = get_dip_pref(dm, "key_horizontal_margin", Defaults.KEY_HORIZONTAL_MARGIN) / 100
 
-        labelBrightness = safeGetInt(_prefs, "label_brightness", Defaults.LABEL_BRIGHTNESS) * 255 / 100
-        keyboardOpacity = safeGetInt(_prefs, "keyboard_opacity", Defaults.KEYBOARD_OPACITY) * 255 / 100
-        keyOpacity = safeGetInt(_prefs, "key_opacity", Defaults.KEY_OPACITY) * 255 / 100
-        keyActivatedOpacity = safeGetInt(_prefs, "key_activated_opacity", Defaults.KEY_ACTIVATED_OPACITY) * 255 / 100
-        keyBorderOpacity = safeGetInt(_prefs, KeyBorderOpacityMigration.PREF_KEY, Defaults.KEY_BORDER_OPACITY) * 255 / 100
+        labelBrightness = safeGetIntIn(_prefs, "label_brightness", Defaults.LABEL_BRIGHTNESS,
+            SettingsRanges.OPACITY_PERCENT) * 255 / 100
+        keyboardOpacity = safeGetIntIn(_prefs, "keyboard_opacity", Defaults.KEYBOARD_OPACITY,
+            SettingsRanges.OPACITY_PERCENT) * 255 / 100
+        keyOpacity = safeGetIntIn(_prefs, "key_opacity", Defaults.KEY_OPACITY,
+            SettingsRanges.OPACITY_PERCENT) * 255 / 100
+        keyActivatedOpacity = safeGetIntIn(_prefs, "key_activated_opacity", Defaults.KEY_ACTIVATED_OPACITY,
+            SettingsRanges.OPACITY_PERCENT) * 255 / 100
+        keyBorderOpacity = safeGetIntIn(_prefs, KeyBorderOpacityMigration.PREF_KEY, Defaults.KEY_BORDER_OPACITY,
+            SettingsRanges.OPACITY_PERCENT) * 255 / 100
 
         borderConfig = safeGetBoolean(_prefs, "border_config", Defaults.BORDER_CONFIG)
         look_show_hints = safeGetBoolean(_prefs, "look_show_hints", Defaults.LOOK_SHOW_HINTS)
@@ -1780,8 +1841,9 @@ class Config private constructor(
         customBorderLineWidth = get_dip_pref(dm, "custom_border_line_width", Defaults.CUSTOM_BORDER_LINE_WIDTH.toFloat())
         double_tap_lock_shift = safeGetBoolean(_prefs, "lock_double_tap", Defaults.DOUBLE_TAP_LOCK_SHIFT)
         characterSize = safeGetFloat(_prefs, "character_size", Defaults.CHARACTER_SIZE)
-            .coerceIn(SettingsRanges.CHARACTER_SIZE.start, SettingsRanges.CHARACTER_SIZE.endInclusive) * characterSizeScale
+            .coerceInFinite(SettingsRanges.CHARACTER_SIZE, Defaults.CHARACTER_SIZE) * characterSizeScale
         secondary_label_size_scale = safeGetFloat(_prefs, "secondary_label_size_scale", Defaults.SECONDARY_LABEL_SIZE_SCALE)
+            .coerceInFinite(SettingsRanges.SECONDARY_LABEL_SIZE_SCALE, Defaults.SECONDARY_LABEL_SIZE_SCALE)
         // The global theme preference. The EFFECTIVE theme (themeName/theme) is resolved at the
         // end of refresh, once the layouts, the selection and wide_screen are known.
         user_theme_name = safeGetString(_prefs, "theme", Defaults.THEME)
@@ -1839,13 +1901,17 @@ class Config private constructor(
         swipe_typing_enabled = safeGetBoolean(_prefs, "swipe_typing_enabled", Defaults.SWIPE_TYPING_ENABLED)
         swipe_on_password_fields = safeGetBoolean(_prefs, "swipe_on_password_fields", Defaults.SWIPE_ON_PASSWORD_FIELDS)
         swipe_show_debug_scores = safeGetBoolean(_prefs, "swipe_show_debug_scores", Defaults.SWIPE_SHOW_DEBUG_SCORES)
+        suggestion_bar_scores = safeGetBoolean(_prefs, "suggestion_bar_scores", Defaults.SUGGESTION_BAR_SCORES)
         suggestion_provenance_markers = safeGetBoolean(_prefs, "suggestion_provenance_markers", Defaults.SUGGESTION_PROVENANCE_MARKERS)
         show_exact_typed_word = safeGetBoolean(_prefs, "show_exact_typed_word", Defaults.SHOW_EXACT_TYPED_WORD)
         word_prediction_enabled = safeGetBoolean(_prefs, "word_prediction_enabled", Defaults.WORD_PREDICTION_ENABLED)
-        suggestion_bar_opacity = safeGetInt(_prefs, "suggestion_bar_opacity", Defaults.SUGGESTION_BAR_OPACITY)
+        suggestion_bar_opacity = safeGetIntIn(_prefs, "suggestion_bar_opacity", Defaults.SUGGESTION_BAR_OPACITY,
+            SettingsRanges.OPACITY_PERCENT)
 
         prediction_context_boost = safeGetFloat(_prefs, "prediction_context_boost", Defaults.PREDICTION_CONTEXT_BOOST)
+            .coerceInFinite(SettingsRanges.PREDICTION_CONTEXT_BOOST, Defaults.PREDICTION_CONTEXT_BOOST)
         prediction_frequency_scale = safeGetFloat(_prefs, "prediction_frequency_scale", Defaults.PREDICTION_FREQUENCY_SCALE)
+            .coerceInFinite(SettingsRanges.PREDICTION_FREQUENCY_SCALE, Defaults.PREDICTION_FREQUENCY_SCALE)
         context_aware_predictions_enabled = safeGetBoolean(_prefs, "context_aware_predictions_enabled", Defaults.CONTEXT_AWARE_PREDICTIONS_ENABLED)
         personalized_learning_enabled = safeGetBoolean(_prefs, "personalized_learning_enabled", Defaults.PERSONALIZED_LEARNING_ENABLED)
         on_device_learning_enabled = safeGetBoolean(_prefs, "on_device_learning_enabled", Defaults.ON_DEVICE_LEARNING_ENABLED)
@@ -1856,6 +1922,7 @@ class Config private constructor(
         completions_use_learned_incognito = safeGetBoolean(_prefs, "completions_use_learned_incognito", Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO)
         context_source = safeGetString(_prefs, "context_source", Defaults.CONTEXT_SOURCE)
         personalization_weight = safeGetFloat(_prefs, "personalization_weight", Defaults.PERSONALIZATION_WEIGHT)
+            .coerceInFinite(SettingsRanges.PERSONALIZATION_WEIGHT, Defaults.PERSONALIZATION_WEIGHT)
         personalization_max_words = safeGetIntIn(_prefs, "personalization_max_words", Defaults.PERSONALIZATION_MAX_WORDS,
             SettingsRanges.PERSONALIZATION_MAX_WORDS)
         learning_aggression = safeGetString(_prefs, "learning_aggression", Defaults.LEARNING_AGGRESSION)
@@ -1870,12 +1937,15 @@ class Config private constructor(
         auto_detect_language = safeGetBoolean(_prefs, "pref_auto_detect_language", Defaults.AUTO_DETECT_LANGUAGE)
         // SlideBarPreference stores as Float (0.4-0.9), not Int
         language_detection_sensitivity = safeGetFloat(_prefs, "pref_language_detection_sensitivity", Defaults.LANGUAGE_DETECTION_SENSITIVITY)
+            .coerceInFinite(SettingsRanges.LANGUAGE_DETECTION_SENSITIVITY, Defaults.LANGUAGE_DETECTION_SENSITIVITY)
         // v1.1.94: Secondary prediction weight (0.5-1.5)
         secondary_prediction_weight = safeGetFloat(_prefs, "pref_secondary_prediction_weight", Defaults.SECONDARY_PREDICTION_WEIGHT)
+            .coerceInFinite(SettingsRanges.SECONDARY_PREDICTION_WEIGHT, Defaults.SECONDARY_PREDICTION_WEIGHT)
 
         autocorrect_enabled = safeGetBoolean(_prefs, "autocorrect_enabled", Defaults.AUTOCORRECT_ENABLED)
         autocorrect_min_word_length = safeGetInt(_prefs, "autocorrect_min_word_length", Defaults.AUTOCORRECT_MIN_WORD_LENGTH)
         autocorrect_char_match_threshold = safeGetFloat(_prefs, "autocorrect_char_match_threshold", Defaults.AUTOCORRECT_CHAR_MATCH_THRESHOLD)
+            .coerceInFinite(SettingsRanges.ImportEnvelope.AUTOCORRECT_CHAR_MATCH_THRESHOLD, Defaults.AUTOCORRECT_CHAR_MATCH_THRESHOLD)
         autocorrect_confidence_min_frequency = safeGetInt(_prefs, "autocorrect_confidence_min_frequency", Defaults.AUTOCORRECT_MIN_FREQUENCY)
         // Issue #72: Auto-capitalize "I" words
         autocapitalize_i_words = safeGetBoolean(_prefs, "autocapitalize_i_words", Defaults.AUTOCAPITALIZE_I_WORDS)
@@ -1903,13 +1973,9 @@ class Config private constructor(
             .coerceIn(SettingsRanges.FINGER_OCCLUSION_OFFSET)
 
         short_gestures_enabled = safeGetBoolean(_prefs, "short_gestures_enabled", Defaults.SHORT_GESTURES_ENABLED)
-        // Clamped into what the import accepts, then min <= max (robustness audit 2026-12-10, S5/S6).
-        short_gesture_max_distance = PercentOfKey(safeGetIntIn(_prefs, "short_gesture_max_distance",
-            Defaults.SHORT_GESTURE_MAX_DISTANCE, SettingsRanges.SHORT_GESTURE_MAX_DISTANCE))
-        short_gesture_min_distance = PercentOfKey(SettingsRanges.consistentShortGestureMin(
-            safeGetIntIn(_prefs, "short_gesture_min_distance", Defaults.SHORT_GESTURE_MIN_DISTANCE,
-                SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE),
-            short_gesture_max_distance.v))
+        val shortGesture = readShortGestureThresholds(_prefs)
+        short_gesture_min_distance = shortGesture.min
+        short_gesture_max_distance = shortGesture.max
         // GH #147/#87: read after BOTH inputs above. The mode overrides word swipes rather
         // than coexisting with them (see the field KDoc), so the live swipe_typing_enabled —
         // which every swipe consumer reads — is the preference minus this mode.
@@ -1988,7 +2054,9 @@ class Config private constructor(
             .lowercase(java.util.Locale.ROOT)
         geo_max_results = safeGetIntIn(_prefs, "geo_max_results", Defaults.GEO_MAX_RESULTS, GeoKnobRanges.MAX_RESULTS)
         geo_frequency_weight = safeGetFloat(_prefs, "geo_frequency_weight", Defaults.GEO_FREQUENCY_WEIGHT)
+            .coerceInFinite(GeoKnobRanges.FREQUENCY_WEIGHT, Defaults.GEO_FREQUENCY_WEIGHT)
         geo_endpoint_inset_kw = safeGetFloat(_prefs, "geo_endpoint_inset_kw", Defaults.GEO_ENDPOINT_INSET_KW)
+            .coerceInFinite(GeoKnobRanges.ENDPOINT_INSET_KW, Defaults.GEO_ENDPOINT_INSET_KW)
         ctc_beam_width = safeGetInt(_prefs, "ctc_beam_width", Defaults.CTC_BEAM_WIDTH)
             .coerceIn(SettingsRanges.CTC_BEAM_WIDTH)
         swipe_context_rescoring = safeGetBoolean(_prefs,
@@ -2472,6 +2540,23 @@ class Config private constructor(
         @JvmStatic
         fun globalPrefs(): SharedPreferences = globalConfig()._prefs
 
+        /** The short-swipe zone, both ends in % of the touched key's diagonal. */
+        data class ShortGestureThresholds(val min: PercentOfKey, val max: PercentOfKey)
+
+        /**
+         * The saved short-swipe distances, clamped into what the import accepts, then min <= max
+         * (robustness audit 2026-12-10, S5/S6). The one reader of both keys: [refresh], and the
+         * calibration screen, which can open before the keyboard service made a [Config].
+         */
+        fun readShortGestureThresholds(prefs: SharedPreferences): ShortGestureThresholds {
+            val max = safeGetIntIn(prefs, "short_gesture_max_distance",
+                Defaults.SHORT_GESTURE_MAX_DISTANCE, SettingsRanges.SHORT_GESTURE_MAX_DISTANCE)
+            val min = safeGetIntIn(prefs, "short_gesture_min_distance",
+                Defaults.SHORT_GESTURE_MIN_DISTANCE, SettingsRanges.ImportEnvelope.SHORT_GESTURE_MIN_DISTANCE)
+            return ShortGestureThresholds(
+                PercentOfKey(SettingsRanges.consistentShortGestureMin(min, max)), PercentOfKey(max))
+        }
+
         /**
          * THE recovery chain behind [safeGetInt], [safeGetFloat], [safeGetBoolean], [safeGetString]
          * and [dipPrefValue] (audit L3: four ~35-line nested try/catch towers that differed only in
@@ -2747,7 +2832,7 @@ class Config private constructor(
             // Read BEFORE the version stamp below: every install that ever ran wrote
             // "version", so its absence is the fresh-install signal the v4 step needs.
             val isFreshInstall = !prefs.contains("version")
-            val saved_version = prefs.getInt("version", 0)
+            val saved_version = safeGetInt(prefs, "version", 0)
             Logs.debug_config_migration(saved_version, CONFIG_VERSION)
             if (saved_version == CONFIG_VERSION) return
 
@@ -2765,6 +2850,13 @@ class Config private constructor(
             }
             if (LearningMigration.requestsSelectionHistoryReset(isFreshInstall, saved_version)) {
                 e.putBoolean(LearningMigration.SELECTION_HISTORY_RESET_PENDING_KEY, true)
+            }
+            // Ticks 1.x stored and ignored — rules in [IgnoredExtraKeyTicksMigration].
+            if (IgnoredExtraKeyTicksMigration.applies(isFreshInstall, saved_version)) {
+                e.putBoolean(IgnoredExtraKeyTicksMigration.GREEK_MATH_PREF_KEY, true)
+                for (key in IgnoredExtraKeyTicksMigration.LAYOUT_SWITCH_PREF_KEYS) {
+                    if (prefs.contains(key) && !safeGetBoolean(prefs, key, true)) e.remove(key)
+                }
             }
             // v5 (2026-09-30, revised 2026-11-23): subkey popover — rules in [SubkeyPopoverMigration].
             if (SubkeyPopoverMigration.seedsOff(
@@ -2824,12 +2916,16 @@ class Config private constructor(
             }
             if (saved_version < 2) {
                 // v2: the number_row boolean becomes a choice.
-                val add_number_row = prefs.getBoolean("number_row", false)
-                e.putString("number_row", if (add_number_row) "no_symbols" else "no_number_row")
+                // A String is the choice already: only an unreadable `version` gets it here, and
+                // resetting the user's choice then is not a migration.
+                if (prefs.all["number_row"] !is String) {
+                    val add_number_row = safeGetBoolean(prefs, "number_row", false)
+                    e.putString("number_row", if (add_number_row) "no_symbols" else "no_number_row")
+                }
             }
             if (saved_version < 3 && !prefs.contains("number_entry_layout")) {
                 // v3: number_entry_layout replaces pin_entry_enabled.
-                e.putString("number_entry_layout", if (prefs.getBoolean("pin_entry_enabled", true)) "pin" else "number")
+                e.putString("number_entry_layout", if (safeGetBoolean(prefs, "pin_entry_enabled", true)) "pin" else "number")
             }
             e.apply()
         }
@@ -2844,9 +2940,9 @@ class Config private constructor(
          */
         @JvmStatic
         fun migrateForcedVibrateCustom(prefs: SharedPreferences) {
-            if (prefs.getBoolean(HapticsMigration.MIGRATION_MARKER_KEY, false)) return
+            if (safeGetBoolean(prefs, HapticsMigration.MIGRATION_MARKER_KEY, false)) return
 
-            val vibrateCustom = prefs.getBoolean("vibrate_custom", Defaults.VIBRATE_CUSTOM)
+            val vibrateCustom = safeGetBoolean(prefs, "vibrate_custom", Defaults.VIBRATE_CUSTOM)
             // The custom vibration path (VibratorCompat) reads exactly one
             // user-tunable parameter: vibrate_duration. No amplitude pref exists.
             val paramsAtDefaults =
@@ -2888,7 +2984,7 @@ class Config private constructor(
          */
         @JvmStatic
         private fun migrateMarginPrefs(prefs: SharedPreferences, dm: DisplayMetrics) {
-            val savedVersion = prefs.getInt("margin_prefs_version", 0)
+            val savedVersion = safeGetInt(prefs, "margin_prefs_version", 0)
             if (savedVersion >= MARGIN_PREFS_VERSION) return
 
             Log.i("Config", "Migrating margin preferences from dp to percentage (version $savedVersion → $MARGIN_PREFS_VERSION)")

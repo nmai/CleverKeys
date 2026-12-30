@@ -122,15 +122,16 @@ class SpaceCommitRomanOrdinalLanguagesTest {
         val method = SuggestionHandler::class.java.getDeclaredMethod(
             "resolveSpaceCommit",
             String::class.java,
+            Boolean::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType,
+            String::class.java,
             WordTaps::class.java,
-            Boolean::class.javaPrimitiveType,
-            Boolean::class.javaPrimitiveType,
-            Boolean::class.javaPrimitiveType,
             kotlin.jvm.functions.Function0::class.java,
         )
         method.isAccessible = true
         val isNonProse: () -> Boolean = { false }
-        return method.invoke(handler, word, null, false, false, false, isNonProse) as SpaceCommit
+        return method.invoke(handler, word, false, false, false, null, null, isNonProse) as SpaceCommit
     }
 
     private fun Any.setField(name: String, value: Any?) {

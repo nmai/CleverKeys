@@ -2,6 +2,7 @@ package tribixbite.cleverkeys.customization
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -9,11 +10,10 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import tribixbite.cleverkeys.BuildConfig
 import tribixbite.cleverkeys.ClipboardDatabase
+import tribixbite.cleverkeys.DirectBootManager
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.LargeTextCommit
 import tribixbite.cleverkeys.R
@@ -25,6 +25,12 @@ import tribixbite.cleverkeys.R
  * `Keyboard2View.onCustomShortSwipe` instead ([CommandRouting]).
  */
 class CustomShortSwipeExecutor(private val context: Context) {
+
+    /** Creates the empty intent [executeIntent] fills in; JVM tests replace it (android.jar stub). */
+    internal var newIntent: () -> android.content.Intent = { android.content.Intent() }
+
+    /** Shows a failure to the user; JVM tests replace it. */
+    internal var notifyUser: (String) -> Unit = ::showToast
 
     /**
      * Execute a custom short swipe mapping.
@@ -63,10 +69,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
     }
 
     /**
-     * Execute a TIMESTAMP action: format current Date with the SimpleDateFormat
-     * pattern stored in [pattern] and commit the result as text.
+     * Execute a TIMESTAMP action: commit the current time in [pattern] ([TimestampFormatter]).
      *
-     * @param pattern A SimpleDateFormat pattern (e.g. "yyyy-MM-dd HH:mm")
+     * @param pattern a timestamp pattern (e.g. "yyyy-MM-dd HH:mm")
      * @param ic Target [InputConnection]
      * @return true on successful commit; false if [ic] is null, the pattern fails to
      *         format (e.g. malformed at runtime), or commitText returns false.
@@ -76,14 +81,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
             Log.w(TAG, "Cannot execute TIMESTAMP: input connection is null")
             return false
         }
+        val formatted = formatTimestamp(pattern) ?: return false
         return try {
-            val formatted = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
             val committed = ic.commitText(formatted, 1)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed TIMESTAMP action: pattern='$pattern' -> '$formatted' (committed=$committed)")
             committed
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
-            false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute TIMESTAMP action", e)
             false
@@ -132,8 +134,9 @@ class CustomShortSwipeExecutor(private val context: Context) {
      * run by `KeyEventHandler`). Failures are toasted and return false.
      */
     fun executeIntent(intentJson: String): Boolean {
+        var intentDef: IntentDefinition? = null
         return try {
-            val intentDef = IntentDefinition.parseFromGson(intentJson)
+            intentDef = IntentDefinition.parseFromGson(intentJson)
             if (intentDef == null) {
                 Log.e(TAG, "Failed to parse intent JSON")
                 return false
@@ -143,11 +146,11 @@ class CustomShortSwipeExecutor(private val context: Context) {
             val validationError = validateIntent(intentDef)
             if (validationError != null) {
                 Log.w(TAG, "Intent validation failed: $validationError")
-                showToast(context.getString(R.string.short_swipe_intent_failed, validationError))
+                notifyUser(context.getString(R.string.short_swipe_intent_failed, validationError))
                 return false
             }
 
-            val intent = android.content.Intent()
+            val intent = newIntent()
 
             // Set basic fields - use setDataAndType when both are present to avoid
             // mutual clearing (Intent.setData clears type, Intent.setType clears data)
@@ -166,44 +169,56 @@ class CustomShortSwipeExecutor(private val context: Context) {
 
             // Set component if both package and class are provided
             if (!intentDef.packageName.isNullOrBlank() && !intentDef.className.isNullOrBlank()) {
-                intent.component = android.content.ComponentName(intentDef.packageName, intentDef.className)
+                intent.setClassName(intentDef.packageName, intentDef.className)
             }
 
             // Set extras
             intentDef.extras?.forEach { (key, value) ->
-                intent.putExtra(key, value)
+                when (val typed = IntentDefinition.typedExtra(key, value)) {
+                    is Boolean -> intent.putExtra(key, typed)
+                    is Array<*> -> intent.putExtra(key, typed.filterIsInstance<String>().toTypedArray())
+                    else -> intent.putExtra(key, value)
+                }
             }
 
             // Add flags
             intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
 
             when (intentDef.targetType) {
-                IntentTargetType.ACTIVITY -> {
-                    // Check if activity can be resolved before starting
-                    if (intent.resolveActivity(context.packageManager) == null && intentDef.className.isNullOrBlank()) {
-                        Log.w(TAG, "No activity found to handle intent: ${intentDef.name}")
-                        showToast(context.getString(R.string.short_swipe_intent_no_app, intentDef.name))
-                        return false
-                    }
+                // Start it and see: on Android 11+ resolveActivity and getPackageInfo answer "not
+                // found" for every app outside the manifest's <queries>, installed or not, while
+                // startActivity itself is not limited by package visibility.
+                IntentTargetType.ACTIVITY -> try {
                     context.startActivity(intent)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    Log.w(TAG, "No activity found to handle intent: ${intentDef.name}")
+                    notifyUser(
+                        if (intentDef.className.isNullOrBlank()) {
+                            context.getString(R.string.short_swipe_intent_no_app, intentDef.name)
+                        } else {
+                            context.getString(R.string.short_swipe_intent_app_not_found)
+                        }
+                    )
+                    return false
                 }
-                IntentTargetType.SERVICE -> context.startService(intent)
+                // startService answers null for a service that is not there (or not visible).
+                IntentTargetType.SERVICE -> if (context.startService(intent) == null) {
+                    Log.w(TAG, "No service found for intent: ${intentDef.name}")
+                    notifyUser(context.getString(refusalMessage(intentDef, R.string.short_swipe_intent_app_not_found)))
+                    return false
+                }
                 IntentTargetType.BROADCAST -> context.sendBroadcast(intent)
             }
 
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Executed INTENT action: ${intentDef.name}")
             true
-        } catch (e: android.content.ActivityNotFoundException) {
-            Log.e(TAG, "Activity not found for intent", e)
-            showToast(context.getString(R.string.short_swipe_intent_app_not_found))
-            false
         } catch (e: SecurityException) {
             Log.e(TAG, "Permission denied for intent", e)
-            showToast(context.getString(R.string.short_swipe_intent_permission_denied))
+            notifyUser(context.getString(refusalMessage(intentDef, R.string.short_swipe_intent_permission_denied)))
             false
         } catch (e: Exception) {
             Log.e(TAG, "Failed to execute INTENT action", e)
-            showToast(
+            notifyUser(
                 context.getString(
                     R.string.short_swipe_intent_failed,
                     e.message?.take(40) ?: context.getString(R.string.common_unknown_error)
@@ -211,6 +226,18 @@ class CustomShortSwipeExecutor(private val context: Context) {
             )
             false
         }
+    }
+
+    /**
+     * What to tell the user about an intent that was not started: [fallback], or for a Termux command
+     * that Termux wants a permission this app does not request (audit H-29). Android answers such a
+     * command with "no such service" or a SecurityException, depending on whether this app can see
+     * Termux, and neither message would say that the user's action itself is fine.
+     */
+    private fun refusalMessage(intentDef: IntentDefinition?, fallback: Int): Int {
+        val lacksTermuxPermission = intentDef?.action == IntentDefinition.TERMUX_RUN_COMMAND &&
+            context.checkSelfPermission(IntentDefinition.TERMUX_PERMISSION) != PackageManager.PERMISSION_GRANTED
+        return if (lacksTermuxPermission) R.string.short_swipe_intent_termux_refused else fallback
     }
 
     /**
@@ -223,14 +250,7 @@ class CustomShortSwipeExecutor(private val context: Context) {
             return context.getString(R.string.short_swipe_intent_missing_target)
         }
 
-        // If package specified, check it exists (for all target types)
-        if (!intentDef.packageName.isNullOrBlank()) {
-            try {
-                context.packageManager.getPackageInfo(intentDef.packageName, 0)
-            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-                return context.getString(R.string.short_swipe_intent_package_missing, intentDef.packageName)
-            }
-        }
+        if (targetsThisApp(intentDef)) return context.getString(R.string.short_swipe_intent_own_app)
 
         // Validate URI format if data is provided
         // Uri.parse() never throws, so we check scheme presence for non-empty URIs
@@ -242,6 +262,19 @@ class CustomShortSwipeExecutor(private val context: Context) {
         }
 
         return null
+    }
+
+    /**
+     * Whether [intentDef] names CleverKeys itself (either build) or one of its internal actions.
+     * An intent this app sends to itself also reaches components closed to every other app, and
+     * the definition may come from a layout file somebody else wrote. The keyboard's own screens
+     * have commands instead.
+     */
+    private fun targetsThisApp(intentDef: IntentDefinition): Boolean {
+        val own = setOf(context.packageName, OWN_PACKAGE, "$OWN_PACKAGE.debug").map { it.lowercase(Locale.ROOT) }
+        fun clean(value: String?) = value.orEmpty().trim().lowercase(Locale.ROOT)
+        return clean(intentDef.packageName) in own ||
+            listOf(clean(intentDef.className), clean(intentDef.action)).any { name -> own.any { name.startsWith("$it.") } }
     }
 
     /**
@@ -472,13 +505,21 @@ class CustomShortSwipeExecutor(private val context: Context) {
      * Insert the Nth pinned clipboard entry (1-indexed).
      * Reads from ClipboardDatabase.getPinnedEntries() which returns entries ordered
      * by timestamp ASC (oldest pin first). If the entry doesn't exist
-     * (fewer pinned items than requested), shows a toast notification.
+     * (fewer pinned items than requested), shows a toast notification. Does nothing on a locked
+     * device: a gesture on the lock screen's password field pasted private entries (M-52).
      */
     private fun executePastePinned(commandName: String, inputConnection: InputConnection): Boolean {
         // Extract the 1-based index from command name (e.g., "paste_pinned_3" -> 3)
         val index = commandName.removePrefix("paste_pinned_").toIntOrNull()
         if (index == null || index < 1) {
             Log.w(TAG, "Invalid paste_pinned command: $commandName")
+            return false
+        }
+
+        // The clipboard pane is closed on a locked screen; a gesture must not read out of it either.
+        val directBoot = DirectBootManager.getInstance(context)
+        if (directBoot.isDeviceLocked || !directBoot.isUserUnlocked) {
+            Log.w(TAG, "paste_pinned_$index refused: the device is locked")
             return false
         }
 
@@ -526,16 +567,16 @@ class CustomShortSwipeExecutor(private val context: Context) {
     companion object {
         private const val TAG = "ShortSwipeExecutor"
 
+        /** The code namespace, which every internal action and component name starts with. */
+        private const val OWN_PACKAGE = "tribixbite.cleverkeys"
+
         /**
-         * A TIMESTAMP mapping's text: now, formatted with the SimpleDateFormat [pattern]; null for
-         * a pattern that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route
-         * the text into an open inline field; [execute] commits the same text to the app.
+         * A TIMESTAMP mapping's text: now, in [pattern] ([TimestampFormatter]); null for a pattern
+         * that does not format. `Keyboard2View.onCustomShortSwipe` uses it to route the text into
+         * an open inline field; [execute] commits the same text to the app.
          */
-        fun formatTimestamp(pattern: String): String? = try {
-            SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
-        } catch (e: IllegalArgumentException) {
-            Log.e(TAG, "Invalid SimpleDateFormat pattern: '$pattern'", e)
-            null
+        fun formatTimestamp(pattern: String): String? = TimestampFormatter.format(pattern).also {
+            if (it == null) Log.e(TAG, "Invalid timestamp pattern: '$pattern'")
         }
     }
 }

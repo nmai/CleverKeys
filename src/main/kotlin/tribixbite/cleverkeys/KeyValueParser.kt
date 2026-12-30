@@ -28,6 +28,8 @@ Examples:
 
 */
 object KeyValueParser {
+    // Not set in init(): the `:kind attr:'…'` syntax reaches parseQuotedPayload without it.
+    private val QUOTED_PAYLOAD_PAT: Pattern = Pattern.compile("'((?:[^'\\\\]+|\\\\.)*)'")
     private lateinit var KEYDEF_TOKEN: Pattern
     private lateinit var QUOTED_PAT: Pattern
     private lateinit var WORD_PAT: Pattern
@@ -141,8 +143,7 @@ object KeyValueParser {
 
     /** Prefixed actions include their opening quote; ordinary string parsing already consumed it. */
     private fun parseQuotedPayload(m: Matcher): String {
-        val quoted = Pattern.compile("'((?:[^'\\\\]+|\\\\.)*)'")
-        if (!match(m, quoted)) parseError("Expected quoted action payload", m)
+        if (!match(m, QUOTED_PAYLOAD_PAT)) parseError("Expected quoted action payload", m)
         return unescapePayload(m.group(1))
     }
 
@@ -166,17 +167,11 @@ object KeyValueParser {
      * Syntax: intent:'json_payload'
      * Example: intent:'{"name":"Open Browser","targetType":"ACTIVITY","action":"android.intent.action.VIEW"}'
      *
-     * The JSON is stored as a string key with [IntentDefinition.INTENT_PREFIX] prepended.
-     * This prefix serves as a discriminator for profile importers to recognize intent keys
-     * and route them to CustomShortSwipeExecutor rather than typing them as text.
-     *
-     * @see tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX
+     * The result is a [KeyValue.Kind.Intent] key holding the JSON; [KeyEventHandler] starts it.
      */
     private fun parseIntentKeydef(m: Matcher): KeyValue {
         val json = parseQuotedPayload(m)
-        return KeyValue.makeStringKey(
-            tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX + json, 0
-        )
+        return KeyValue.makeIntentKey("↗", json, 0)
     }
 
     /** Returns [true] if the next token is a comma, [false] if it is the end of the input. Throws an error otherwise. */

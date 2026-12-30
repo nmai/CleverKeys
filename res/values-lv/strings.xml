@@ -252,12 +252,43 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">Meklēt emocijzīmes…</string>
     <string name="emoji_close">Aizvērt emocijzīmju atlasītāju</string>
+    <string name="emoji_tab_recent">Nesen lietotās</string>
+    <string name="emoji_tab_smileys">Smaidiņi</string>
+    <string name="emoji_tab_people">Cilvēki</string>
+    <string name="emoji_tab_animals">Dzīvnieki un daba</string>
+    <string name="emoji_tab_food">Ēdieni un dzērieni</string>
+    <string name="emoji_tab_travel">Ceļojumi un vietas</string>
+    <string name="emoji_tab_activities">Aktivitātes</string>
+    <string name="emoji_tab_objects">Priekšmeti</string>
+    <string name="emoji_tab_symbols">Simboli</string>
+    <string name="emoji_tab_flags">Karogi</string>
+    <string name="emoji_tab_new">Jaunās emocijzīmes</string>
+    <string name="emoji_tab_emoticons">Teksta emocijzīmes</string>
     <string name="emoji_no_results_query">Vaicājumam \"%1$s\" nav atrasta neviena emocijzīme</string>
 
     <!-- GIF Picker -->
     <string name="gif_search_hint">Meklēt GIF…</string>
     <string name="gif_close">Aizvērt GIF atlasītāju</string>
     <string name="gif_no_results">GIF nav atrasti</string>
+    <string name="gif_category_recent">Nesen lietotie</string>
+    <string name="gif_category_all">Visi</string>
+    <string name="gif_category_funny">Smieklīgi</string>
+    <string name="gif_category_angry">Dusmas</string>
+    <string name="gif_category_smug">Pašapmierinātība</string>
+    <string name="gif_category_relaxed">Miers</string>
+    <string name="gif_category_disgusted">Riebums</string>
+    <string name="gif_category_awkward">Neveiklība</string>
+    <string name="gif_category_excited">Sajūsma</string>
+    <string name="gif_category_scared">Bailes</string>
+    <string name="gif_category_sorry">Atvainošanās</string>
+    <string name="gif_category_happy">Prieks</string>
+    <string name="gif_category_love">Mīlestība</string>
+    <string name="gif_category_proud">Lepnums</string>
+    <string name="gif_category_relieved">Atvieglojums</string>
+    <string name="gif_category_sad">Skumjas</string>
+    <string name="gif_category_ashamed">Kauns</string>
+    <string name="gif_category_surprised">Pārsteigums</string>
+    <string name="gif_category_approve">Piekrišana</string>
 
     <!-- Common actions (wp8 batch) -->
     <string name="common_back">Atpakaļ</string>
@@ -305,7 +336,6 @@
     <string name="theme_delete_title">Dzēst tēmu</string>
     <string name="theme_delete_confirm">Vai tiešām dzēst šo pielāgoto tēmu?</string>
     <string name="theme_edit_desc">Rediģēt</string>
-    <string name="theme_selected_desc">Atlasīta</string>
     <string name="theme_trail_label">Pēda</string>
     <string name="theme_name_label">Tēmas nosaukums</string>
     <string name="theme_section_preview">Priekšskatījums</string>
@@ -325,6 +355,12 @@
     <string name="theme_color_hex">HEX</string>
     <string name="theme_color_hex_desc">Krāsas ievade HEX formātā</string>
     <string name="theme_quick_colors">Ātrās krāsas</string>
+    <string name="theme_color_name_red">Sarkana</string>
+    <string name="theme_color_name_green">Zaļa</string>
+    <string name="theme_color_name_blue">Zila</string>
+    <string name="theme_color_name_yellow">Dzeltena</string>
+    <string name="theme_color_name_cyan">Ciāna</string>
+    <string name="theme_color_name_magenta">Fuksīna</string>
 
     <!-- Settings screen extras (wp8 batch) -->
     <string name="settings_search_hint">Meklēt iestatījumus…</string>
@@ -692,6 +728,8 @@
     <string name="swipe_engine_mode_desc">CTC: izmanto ierīcē darbinātu CTC, ja izvēlētā valoda un izkārtojums tiek atbalstīti; šīs konfigurācijas statusu skatiet zemāk. Ģeometriskais: pieejams visiem izkārtojumiem.</string>
     <string name="advanced_provenance_markers_title">Ieteikumu izcelsmes atzīmes</string>
     <string name="advanced_provenance_markers_desc">Rāda pie katra ieteikuma krāsainu punktu, kas norāda, kurš dzinis to izveidoja (ilgi nospiediet ieteikumu, lai redzētu visas detaļas)</string>
+    <string name="advanced_bar_scores_title">Ieteikumu vērtējumi</string>
+    <string name="advanced_bar_scores_desc">Rāda ranga vērtējumu zem katra ieteikuma</string>
     <string name="input_next_word_title">Nākamā vārda prognoze</string>
     <string name="input_next_word_desc">Ieteikt nākamo vārdu, pirms ierakstāt burtu. Izmanto izplatītas frāzes un arī jūsu apgūtās frāzes, ja vien tas nav izslēgts sadaļā Privātums un dati</string>
     <string name="input_context_source_title">Konteksta avots</string>
@@ -819,6 +857,7 @@
     <string name="backup_password_change_dialog_title">Mainīt dublējuma paroli</string>
     <string name="backup_password_remove_dialog_title">Noņemt dublējuma paroli</string>
     <string name="backup_password_remove_dialog_body">Automatizācijas dublēšana/atjaunošana pārstās darboties, un jauni eksporti būs nešifrēti tikai ar manuālu atteikšanos. Apstiprināšanai ievadiet pašreizējo paroli.</string>
+    <string name="backup_password_remove_unreadable_body">Saglabāto paroli šajā ierīcē vairs nevar nolasīt, tāpēc tā netiek prasīta. Bez paroles automatizācijas dublēšana/atjaunošana pārstāj darboties un jauni eksporti netiek šifrēti. Dublējumiem, kas izveidoti ar veco paroli, tā joprojām ir vajadzīga.</string>
     <string name="backup_password_current_label">Pašreizējā parole</string>
     <string name="backup_password_new_label">Jaunā parole</string>
     <string name="backup_password_confirm_label">Apstipriniet paroli</string>
@@ -994,6 +1033,7 @@
     <string name="intent_editor_extra_value_label">Vērtība</string>
     <string name="intent_editor_add_extra_desc">Pievienot papildu datus</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Šis nolūks (intent) ir pārāk garš, lai to saglabātu (%1$d rakstzīmes, ne vairāk kā %2$d). Saīsiniet datus vai papildu datus.</string>
     <string name="command_palette_title_select">Atlasīt komandu</string>
     <string name="command_palette_title_custom_text">Ievadīt pielāgotu tekstu</string>
     <string name="command_palette_select_desc">Atlasīt</string>
@@ -1027,11 +1067,11 @@
     <string name="command_palette_quick_suggestions">Ātrie ieteikumi:</string>
     <string name="command_palette_use_text">Izmantot šo tekstu</string>
     <string name="command_palette_timestamp_dialog_title">Laikspiedola šablons</string>
-    <string name="command_palette_timestamp_dialog_desc">Izmanto java.text.SimpleDateFormat šablonus. Burti: y M d H h m s a E. Burtisku tekstu ietveriet vienpēdiņās.</string>
+    <string name="command_palette_timestamp_dialog_desc">Izmanto DateTimeFormatter šablonus. Burti: y M d H h m s a E. Burtisku tekstu ietveriet vienpēdiņās.</string>
     <string name="command_palette_pattern_label">Šablons</string>
     <string name="command_palette_pattern_preview">Priekšskatījums: %1$s</string>
     <string name="command_palette_pattern_blank">Šablons nevar būt tukšs</string>
-    <string name="command_palette_pattern_invalid_format">Nederīgs SimpleDateFormat šablons</string>
+    <string name="command_palette_pattern_invalid_format">Nederīgs DateTimeFormatter šablons</string>
     <string name="command_palette_pattern_format_failed">Neizdevās formatēt šablonu</string>
     <string name="command_palette_pattern_invalid">Nederīgs šablons</string>
     <string name="command_palette_presets">Priekšiestatījumi</string>
@@ -1060,6 +1100,9 @@
     <string name="layout_manager_custom_desc">Izveidot pielāgotu tastatūras izkārtojumu XML formātā</string>
     <string name="layout_manager_create_custom">Izveidot pielāgotu izkārtojumu</string>
     <string name="layout_manager_editor_title">Pielāgotā izkārtojuma redaktors</string>
+    <string name="layout_manager_intents_title">Taustiņi, kas palaiž citas lietotnes</string>
+    <string name="layout_manager_intents_message">Nospiežot šos taustiņus, tiek palaisti tālāk norādītie nolūki (intent). Saglabājiet tikai tad, ja uzticaties šī izkārtojuma avotam.</string>
+    <string name="layout_manager_intents_save">Tomēr saglabāt</string>
     <string name="layout_manager_xml_label">Izkārtojuma XML</string>
     <string name="layout_manager_import_xml">Importēt XML</string>
     <string name="layout_manager_export_xml">Eksportēt XML</string>
@@ -1164,6 +1207,7 @@
     <string name="privacy_learned_data_desc">Frāžu un vārdu lietojuma modeļi, kas šajā ierīcē veidoti no jūsu rakstītā.</string>
     <string name="privacy_learned_counts">Vārdu pāri: %1$d • Vārdu trijnieki: %2$d • Vārdi: %3$d</string>
     <string name="privacy_learned_none">Pagaidām nekas nav apgūts.</string>
+    <string name="privacy_learned_other_only">Pagaidām nav apgūtu frāžu vai vārdu. Reģistrēts arī: %1$s</string>
     <string name="privacy_learned_sources">Pašlaik tiek reģistrēts: %1$s</string>
     <string name="privacy_learned_sources_none">Pašlaik nekas netiek reģistrēts.</string>
     <string name="privacy_learned_source_swipe_corrections">Vilkšanas labojumi</string>
@@ -1513,6 +1557,12 @@
     <string name="gif_replace_dialog_title">Pakotne jau instalēta</string>
     <string name="gif_replace_dialog_body">“%1$s” jau ir instalēta. Vai aizstāt to ar atlasīto failu? (Atkārtoti importējot pārbūvētu pakotni, tiek atjaunināti tās GIF.)</string>
     <string name="gif_replace_dialog_confirm">Aizstāt</string>
+    <string name="pack_share_confirm_title">Vai importēt šo pakotni?</string>
+    <string name="pack_share_confirm_body_language">Cita lietotne nosūtīja CleverKeys valodas pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
+    <string name="pack_share_confirm_body_voice">Cita lietotne nosūtīja CleverKeys balss pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
+    <string name="pack_share_confirm_body_gif">Cita lietotne nosūtīja CleverKeys GIF pakotni: %1$s. Importējiet to tikai tad, ja uzticaties tās avotam.</string>
+    <string name="pack_share_confirm_replaces">Tā aizstāj instalēto pakotni %1$s.</string>
+    <string name="pack_share_confirm_import">Importēt</string>
     <string name="gif_toast_pack_removed">GIF pakotne noņemta</string>
     <string name="gif_toast_all_removed">Visi GIF dati noņemti</string>
     <string name="privacy_error_loading_data">Kļūda, ielādējot datus: %1$s</string>
@@ -1521,15 +1571,12 @@
     <string name="backup_headless_init_failed">Inicializācijas kļūda: %1$s</string>
     <string name="backup_headless_no_password">Vispirms iestatiet dublējuma paroli sadaļā Iestatījumi → Dublēšana un atjaunošana</string>
     <string name="backup_headless_throttled">Dublēšanas darbība ierobežota — mēģiniet vēlreiz pēc brīža</string>
+    <string name="backup_intents_message">Šis dublējums pievieno taustiņus, kas palaiž citas lietotnes. Nospiežot šos taustiņus, tiek palaisti tālāk norādītie nolūki (intent). Importējiet tikai tad, ja uzticaties šī dublējuma avotam.</string>
+    <string name="backup_intents_import">Tomēr importēt</string>
+    <string name="backup_intents_declined">Importēšana atcelta. Nekas netika mainīts.</string>
     <string name="backup_headless_plaintext_rejected">Importēšana neizdevās: nešifrēti dublējumi netiek pieņemti automatizācijā — izmantojiet lietotnes pogu Importēt</string>
     <string name="backup_headless_invalid_base64">Nederīgi base64 dati: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">bojāti dublējuma dati</string>
     <string name="backup_headless_reason_unreadable">failu nevar nolasīt</string>
-    <string name="backup_headless_reason_access_denied">piekļuve liegta</string>
-    <string name="backup_headless_reason_io">I/O kļūda</string>
-    <string name="backup_headless_reason_invalid_input">nederīga ievade</string>
-    <string name="backup_headless_reason_see_logcat">skatiet logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Vārdnīcas eksportētas: %1$d pielāgoti + %2$d atspējoti</string>
     <string name="backup_headless_dict_export_failed">Vārdnīcas eksportēšana neizdevās: %1$s</string>
@@ -1845,7 +1892,7 @@
     <string name="action_type_key_event">Taustiņa notikums</string>
     <string name="action_type_key_event_desc">Sūtīt neapstrādātu taustiņa notikumu (papildu)</string>
     <string name="action_type_intent_desc">Sūtīt Android nolūku (intent) (papildu)</string>
-    <string name="action_type_timestamp_desc">Ievietot formatētu datumu/laiku pēc SimpleDateFormat šablona</string>
+    <string name="action_type_timestamp_desc">Ievietot formatētu datumu/laiku pēc DateTimeFormatter šablona</string>
     <string name="swipe_direction_north">Ziemeļi</string>
     <string name="swipe_direction_northeast">Ziemeļaustrumi</string>
     <string name="swipe_direction_east">Austrumi</string>
@@ -1859,8 +1906,9 @@
     <string name="short_swipe_intent_no_app">Nav atrasta lietotne darbībai: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Nolūkam (intent) nav atrasta lietotne</string>
     <string name="short_swipe_intent_permission_denied">Nolūkam (intent) liegta atļauja</string>
+    <string name="short_swipe_intent_termux_refused">Termux noraidīja: CleverKeys nav Termux atļaujas RUN_COMMAND</string>
     <string name="short_swipe_intent_missing_target">Nolūkam (intent) jābūt norādītai darbībai vai pakotnes nosaukumam</string>
-    <string name="short_swipe_intent_package_missing">Pakotne nav instalēta: %1$s</string>
+    <string name="short_swipe_intent_own_app">Nolūks (intent) nevar atvērt pašu CleverKeys vai tā iekšējās darbības. Tā vietā piešķiriet atbilstošo komandu.</string>
     <string name="short_swipe_intent_uri_no_scheme">Nederīgs URI (trūkst shēmas): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Neizdevās nolasīt piesprausto ierakstu</string>
     <string name="intent_preset_open_browser">Atvērt pārlūku</string>
@@ -2806,6 +2854,9 @@
     <string name="voice_pack_languages">Valodas: %1$s</string>
     <string name="voice_pack_license">Licence: %1$s</string>
     <string name="voice_pack_notice">Licence un paziņojums</string>
+    <string name="voice_pack_remove_title">Noņemt %1$s?</string>
+    <string name="voice_pack_remove_body">Pakotnes faili tiks noņemti no šīs ierīces. Balss ievadei ir nepieciešama balss pakotne. Šo pakotni vēlāk var importēt atkārtoti.</string>
+    <string name="voice_pack_busy">Joprojām notiek citas balss pakotnes importēšana vai noņemšana. Mēģiniet vēlreiz, kad tā būs pabeigta.</string>
     <string name="voice_pack_unsupported">Pakotnei %1$s nepieciešama jaunāka CleverKeys versija, un to nevar izmantot.</string>
     <string name="voice_permission_blocked_desc">Piekļuve mikrofonam ir bloķēta lietotnei CleverKeys. Atļaujiet to sistēmas iestatījumos, lai izmantotu balss ievades funkciju.</string>
     <string name="voice_open_app_settings">Atvērt lietotnes iestatījumus</string>

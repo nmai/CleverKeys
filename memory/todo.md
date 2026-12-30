@@ -1,6 +1,6 @@
 # Current work queue
 
-Updated: 2026-12-06. Push state: read `git status -sb` (a hash written here went stale twice).
+Updated: 2026-12-25. Push state: read `git status -sb` (a hash written here went stale twice).
 Pushes to origin/main are authorized (2026-10-07) and in use; tag, version
 bump, release, publish and GitHub posts still need explicit authorization. Reference state and
 rules: [HANDOFF.md](HANDOFF.md). Release readiness, item by item:
@@ -31,6 +31,137 @@ Owners: **device** = needs a test phone · **maintainer** = the maintainer's han
 **agent** = doable from this box · **RTX** = needs the ML training box.
 
 ## Open now
+
+**Status 2026-12-27: v2.0.0 go** (maintainer: "Tag the release"). Tag-day commit: F-Droid note reworded, release
+record dated and hash-pinned, `PENDING_RELEASES` empty. Next: dry run on that commit, annotated tag, the maintainer
+approves the `release` environment, then check F-Droid after 24-48 h and re-sync `metadata/fdroid/`.
+
+**Status 2026-12-25: audit remediation, then rc.4** (maintainer: "finish everything, all 126 items,
+then prep rc.4"). Work list: [plan](../docs/plans/2026-12-24-v2.0-audit-remediation-plan.md) (ticked =
+done, with commit), from the [audit](../docs/audit/2026-12-24-v2.0-full-audit.md). The 41 pre-tag items
+(Phase A) are on `main`, with the third translation read and the nightly API 37.2 run. **rc.4 takes all
+of `develop`** (maintainer, 2026-12-24): the other 85 items, English and German swipes ranked by the
+previous word, the same for English autocorrect, and 269 newer English words. State before rc.4:
+- **done, device** (2026-12-25, signed build of `e4ab145a9`; Saga, Pixel 8 Pro, and dictation on the Pixel 11 Pro): no
+  app failure, no crash. Passed: smoke, keyboard above the navigation bar on the first show after an install and after
+  hidden rotations (the Saga's window again started 126 px short and was laid out again by itself), landscape emoji
+  pane, first emoji search, the bar for a message with predictions and swipe typing off, M-22, L-5, M-3 (gesture
+  navigation), swipe ranking by the previous word. Dictation: permission prompt, stop and cancel (never two recorders),
+  field, password field and pane changes type nothing in the new place (H-24, H-25), music in Chrome pauses and resumes (L-15).
+- **device, NOT checked**: the minimized button beside a 3-button side bar (M-3), the message over autofill chips,
+  motion of animated scenes (L-23, previews draw), a fresh import of the voice packs and the tiny pack (M-23; the
+  installed small pack loads), the app's own "Microphone access is blocked" dialog (H-26), Spotify and a phone call
+  (L-15), pinned paste with a secure lock (M-52), GIF tiles on the phones.
+- **open, minor**: a GIF tile (80 dp) still does not fit whole in the lowest landscape pane: about
+  51 dp of it shows, 23 dp with the page bar.
+- **done**: before the first unlock (H-6), 2026-12-24, API 34 emulator restarted with a PIN set (runs
+  51721639752, 51722369611): rc.3 crashes opening Settings, the new build's screens cannot be opened until
+  the unlock and open after it; CleverKeys stays the default keyboard and comes back. Not covered: typing
+  a password on the lock screen before the first unlock.
+- **done, agent** (2026-12-25): every gap of the [verification report](../docs/audit/2026-12-25-v2.0-remediation-verification.md)
+  (its "Resolution" table names the commits), the Termux presets removed (H-29), GIF category names translated (H-28), and
+  imports ask before adding keys that start other apps (H-2, maintainer's decision), headless imports included.
+- **rc.4**: published 2026-12-26 from `e67523cd7` (run 51880181641; pre-release, v1.5.0 stays latest; arm64 APK checksum and
+  signer checked). **Done, device** (2026-12-26, published APK; Saga, Note10+, Pixel 8 Pro, Pixel 11 Pro): no app crash or
+  ANR; languages, contractions, clipboard, backup and restore with and without a password, the question about keys that
+  start other apps, emoji, GIF (Saga), rotations, themes, fields. Dictation (Pixel 11 Pro): permission
+  prompt, stop, cancel, field, password and pane changes, letter while listening, Chrome audio pauses and resumes; the log line
+  "callback not registered" is gone. Not checked: Spotify, a phone call, the app's own "access is blocked" dialog.
+- **Pre-tag audit 2026-12-27** of `main` `3714ec9b8`: [report](../docs/audit/2026-12-27-v2.0-pre-tag-audit.md). No blocker.
+  **Its items 1.1-1.4 are FIXED (2026-12-27, maintainer's yes): emoji key, Greek/Math, space-bar switches, store text; the GitHub body is now `docs/release-notes/v2.0.0.md`. F-Droid lint, source and APK scans clean and two rehearsals byte-identical at `6aa69dda0`; rehearsal on `113ba4924` (final notes, audited docs) green: dry run 52141816186.**
+  **README, store text, banners and site landing refocused (2026-12-27, maintainer's request):** swipe is one optional part, not the headline; feature table
+  rechecked against each project's sources; eight 2.0 store screenshots (raw captures: rooted Saga, debug app, made-up text); release notes and the in-app changelog
+  lead with typing, clipboard and keys. v1.5.0's published APK did log typed words (11 ungated strings in its dex, none in the 2.0 dry-run APK).
+  Open for the maintainer: the GitHub repository description still leads with other features (proposed text in the chat); the tag.
+- **Docs audit 2026-12-27 (README, wiki, specs, site against the 2.0 code): corrected, `6484c1cfd`.** Left for after 2.0, no behaviour bug among them:
+  - browsers are in `Defaults.PASSWORD_MANAGER_PACKAGES`: harmless today (the foreground app is rarely visible without usage access), but where it is visible every copy from Chrome, Edge or Firefox is skipped; decide whether they belong there;
+  - `advanced_swipe_debug_log_desc` still says "requires logcat" (string + translations); Character Match Threshold: slider 0.5-0.9, validation to 1.0;
+  - stale comments: `CtcScriptSupport.kt:322` (Ukrainian), `CustomThemePrefPolicy.kt:31`, `ShortSwipeMapping.kt:42` ("143+"), manifest "minSdk 21", `LanguagePackManager.kt:28`; dead: `Pointers.TRACKPOINT_MOVEMENT_THRESHOLD`, layout attribute `anticircle`, unused old copy `srcs/layouts/`;
+  - ADR-004 (coroutines) does not describe the prediction path, which uses executors: mark superseded?
+  - not checked: figures from CleverKeys-ML, dated benchmark tables, silent-mode and touch-feedback statements in the haptics pages, Android settings paths in troubleshooting; the long specs were checked by identifier, limit and label, not sentence by sentence.
+  Original list, before the tag (its section 1): the emoji key puts a password's last word into the emoji search box in clear
+  (old, also in 1.5.0); the Greek/Math key leaves the ?123 pane on upgrade and its tick is dropped from backups; space-bar layout
+  switching is lost where 1.5.0 stored `false`; store text says "100+" layouts and "Sub-100ms" against 92 files and the README;
+  which `develop` fixes go into 2.0.0 (none fixes a 1.5.0 regression). **agent**, after the decision: its sections 2 and 3
+  (Backspace after a swipe ignores a selection, JSON parse failures log the input, the timestamp fallback, pack prompt and GIF
+  file overwrite). Not run: the `-PgeoFull=true` replay measurements.
+- **No rc.5; the v2.0.0 tag waits for the maintainer's own test and explicit word** (2026-12-26). Four fixes found on
+  published rc.4 are on `main` (`f000fe3e4`; CI, instrumented and dry run 51948981877 green). Full round of that build on
+  the four phones: no crash; it found five more, fixed on `develop` (`4787415ab`, `ddf4eccc3`): undo pair and next words
+  kept in a new field, a letter within 0.1 s of a deleted selection, fast typing over a selection damaging text, the
+  minimized bar dead after a rotation, a headless export without the app's folder. Recheck of `43b1a71d6` on the four phones
+  (CI, API 34 and 51969024850 for 35/36/37.2 green): all held except the bar on the Note10+; it also found that the undo tap
+  deletes other text when something is selected. Fixed in `390bebc6b`; its recheck: the bar is right 10 of 10, the undo tap still
+  replaced the word after a moved caret, fixed in `211b7e8f0` (the offer now leaves the bar) and, for a tap within ~50 ms, `d07ce8630`. Build sent.
+  Approved for `main` and fast-forwarded there 2026-12-26 (`3714ec9b8`, app code last changed in `bb2bc65d2`): CI 52031386802, API 34
+  52031386742, dry run 52031385416 green; API 35/36/37.2 52031423519 green on the second attempt (two test races, next item).
+  **maintainer:** test the build, then say when to tag.
+- Two test races from that run, fixed on `develop` only (tests, no app change). `ClipboardLongEntryEditTest.aSuspendedEditResumes…`: a very
+  fast read of the empty test table lands inside `setTab`, before the test can cancel it, and ends the draft (the app's read holds the row);
+  forced: old fails, new passes on API 35 and 37.2. `MultiLanguageSectionComposeTest.aPackCardShows…`: `Espresso.pressBack` before the top
+  dialog has focus picks the activity and waits 10 s on it; API 37.2 old 4 of 20 failed, new 0 of 20 (API 35: 0 of 20 both). Proof 52037566819,
+  throwaway branch `agent/flaky-proof`.
+- **Tablet and Android 9 round of `bb2bc65d2`** (2026-12-26/27, no crash or ANR): Tab S11 (SM-X730, API 37) hand round, upgrade from the
+  2026-11-15 build with settings kept, full suite at `b89eb2116` OK (1840 tests, 6 skipped themselves, 22 memory budgets ok); Galaxy S8+
+  (SM-G955U, API 28) hand round; Tab S6 Lite (SM-P613, API 34) hand round, both orientations. Voice engine with the recorded clip, tiny English pack: OK (6) on both, 1 word error
+  in 31; 11.1 s of speech took 1.4 s on the S11 and 8.0 s on the S8+. **device:** spoken dictation on these three, daytime.
+- **Fixed on `develop`, checked by hand 2026-12-27** (app code `0a9f12f57`, signed test build sha256 `aebc6741…b6d7`; S11, S6 Lite, S8+ all pass, no crash or ANR):
+  bar words whole at large fonts `082c5626f`; emoji cells after a search `0a9f12f57` (the first try `b7fb831cb` emptied most cells on every version: never hand
+  out a build between the two); left screen margin `1547914cc`; minimized bar and button after a split-screen turn `e0a70e730` (S6 Lite 46 of 46);
+  dialogs whole on Android 9 `6f2429a6b`; Extra Keys results above the keyboard `b04ddc8ae`.
+- **S8+ speed, `bb2bc65d2` then `0a9f12f57`** (median ms): tap to screen 84 / 81, tap to field 30 / 27, swipe to field 99 / 96, warm show first pixels
+  229 / 219.5, cold show 702 / 644 (n=10 / 5), first swipe right after a cold start 1426 / 1434. No change beyond run-to-run spread.
+- **open, for 2.0.1** (that round): first swipe after a cold start waits about 1.4 s on the S8+ (engine still loading); about 30 fps while swiping there;
+  "copy to system clipboard?" and private-share dialogs are light (`ClipboardHistoryView`, bare context); wide kaomoji cut at the cell edge (13 of 119 on the
+  S6 Lite); emoji grid can rest 17-19 px low after a fling to the top; Backspace in the emoji pane with an empty search does nothing; the number pad returns
+  to letters on a turn; Extra Keys in landscape needs one scroll to the results; the left margin counts for the first key at any width; full keyboard with
+  equal heights in split screen on Android 14 not retested; filter dialog 47 px above the keyboard window after some turns on Android 9 (title whole);
+  keyboard one navigation bar too tall in portrait split screen on Android 9 (`Keyboard2View.onMeasure`); German swipe `wasser` gives "War", English+German
+  `mädchen` "Maven"; the bar is empty after a turn while it shows an undo pair or swipe alternatives; white navigation icons on a white bar with the
+  floating button (Android 9).
+- Full run 52086903013 (`68e7f33a8`, API 35/36/37.2): 5 failures in 4 of 12 shards, API 34 green. Two were tests, fixed in `82d5c56a4`: the clipboard selection test
+  selected while the list was reloading (selecting does nothing then), the extra-keys test looked for a row while the window was shrinking for the
+  keyboard (new with `adjustResize`). **watch:** `ProcessTextResultInstrumentedTest` on 37.2, 2 tests: the system chooser started the Google app as the only
+  target, our test target was not offered; `SettingsThemeInsets…` "a status bar to keep clear of" on 37.2 (second time, see below).
+- Nightly API 35/36 failures were a test that left the screen locked in landscape (`user_rotation` restored with the launcher
+  in front); fixed in `8ee8c2183`, run 51959996011 green on both.
+- Label dialog test on API 35 (`CommandPaletteStateRestorationTest.aCommandWithAnIconKeepsItWhenTheLabelStepIsConfirmedUntouched`,
+  "pending measure/layout" at Confirm): explained, test fixed. The dialog's Compose root can keep that flag until the next touch while
+  the dialog is drawn, focused and answers taps; only the test rule waits for it. Probe, 40 runs each: `43b1a71d6` 10 stuck (52014186915),
+  `bb2bc65d2` 12 stuck (52014194048), a real tap confirmed in all 22, so not from the undo/bar fixes. The test now taps the screen:
+  46 of 46 (run of `6278a32e6`, 20 with a forced switch to our keyboard, which came up before the end in 11). An earlier version had 1 unanswered tap in 42 (52017963485,
+  our keyboard starting for the first time as the dialog opened); a moved dialog is likely, not proven, and it did not recur. **watch.**
+- API 35 `SettingsThemeInsetsInstrumentedTest.settingsStayClearOfTheBarsAndTheKeyboard` failed once ("a status bar to keep clear of",
+  51998914932), passed on the rerun. **watch.**
+- **open, minor** (this round, not fixed): Note10+: a bar minimized in portrait shows an empty 126 px strip under it in landscape; a letter within ~60 ms of a deletion misses its automatic capital; with Shift locked Ctrl+A goes out as Ctrl+Shift+A; the bar is empty after a hide and
+  show until the next key; the language key and a swipe without a word use up the automatic capital in an empty field; timestamp dialog button and
+  names cut or broken; wide kaomoji cut in emoji search; the headless actions refuse `content://` and typed file URIs.
+- **open, minor** (same test): a machine-drawn swipe of `hello` at a sentence start gives "Help" on the Note10+ and Pixel 11 Pro
+  ("Hello" second; right on the Pixel 8 Pro), not compared with rc.3; with two languages on, swipes of the second one mostly
+  come second (documented ranking); Undo drops a locked Shift in the app's own test field (web fields keep it); in landscape
+  the start screen's test field is under the keyboard; the Short Swipe screen breaks words at large font sizes. Not checked:
+  GIF on the other phones, swipes with a non-Latin language pack.
+- **Hand test 2026-12-27** (agent, by hand; `0a9f12f57`): dictation with the tiny pack on Tab S11 (Android 17), Tab S6 Lite (14) and
+  S8+ (9), first run on the Tab S11, languages, layouts, copy/paste, panes and rotation on the Pixel 11 Pro (17): no crash. Fixed in
+  `4ddd56ff0`: suggestion scores came with "Swipe Debug Log" (maintainer report); checked on the Pixel with the debug log on.
+  On `main` since `6aa69dda0` (maintainer's yes, 2026-12-27; build under test: final7, sha256 `16da6755…c036`).
+- **open for 2.0.1** (hand test): German on Neo 2 / Bone: `schön` swiped over its own ö key gives "Schon" (second: "Schön"), every time,
+  because the ö column is folded into o and the more frequent spelling leads; a stroke that reached the ö key should prefer it. Bone: `wie` -> "We",
+  `grüße` -> "Gast", 3 of 3 (24/25 words right on Neo 2, 22/25 on Bone, 10/10 on QWERTY). Swiped or typed German nouns stay lower case.
+  Typed `gruesse` -> "fresse", `schoen` -> "schon"; `moechte`, `fuer` stay (ae/oe/ue spellings are not known).
+  English + Spanish: a swiped Spanish word is always second (`hola` -> "Holds", `gracias` -> "Gravitas"), since the rank merge puts the
+  main language's best word first whatever its score (`CtcRankMerger`); consider comparing scores. With English second, typed
+  `manana`, `deja`, `jai` are not corrected (right without a second language).
+  Dictating in front of existing text adds no space ("effect.by"). Emoji search `rocket` lists three astronauts before the rocket.
+  The bar keeps the old word's suggestions while another word is selected. Straight machine strokes for `good`/`hello` give "God"/"Help";
+  strokes with a small loop on the double letter give the right word (5 of 6, 4 of 4): draw test swipes that way.
+- **maintainer**, not blocking: digits in timestamp short swipes for Arabic, Persian, Bangla and similar languages (now 0-9 as
+  in timestamp keys; they were native); a rebuilt Greek pack (H-16; the app already corrects the published one); Termux's
+  RUN_COMMAND permission, if the presets should come back (`IntentDefinition.TERMUX_PRESETS`).
+- **open, minor**: the strings added 2026-12-25 (GIF categories, import question, Termux refusal; 21 languages) were not read by a
+  native speaker; a first CTC swipe still cancels and restarts its own warm-up; not seen on a phone yet: the import question, the
+  per-key dialog's letters around the key, the Settings header fix, "callback not registered" gone from the log.
+- **maintainer** (develop, M-62): limit GitHub's `release` environment to `main` and `v*` tags.
 
 **Status 2026-12-06.** v2.0.0 is code-complete and NOT tagged (versionCode 20000). What was
 verified at the candidate, the tag steps and the accepted gaps are one page:
@@ -313,6 +444,12 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   memory-suite on the version-1 limiter (`cbd4bf1db`, Pixel 8 Pro): kill VERIFIED (PID override
   sets memory.high 30 MiB, reason 17, app records MEMORY_LIMITER, clipboard DB intact); tier4
   UNVERIFIED there (`manual -u` accepted but memory.high stayed >= 4096 MiB) and now says so.
+  2026-12-23, same phone (now 37.2), release build `fb04cfda1`, per-PID limits instead
+  (`manual <pid>`): the same 15 synthetic swipe sentences at none / 1024 / 160 / 96 MB / none were
+  15/15 exact each time, one pid throughout, no new exit record. The limiter raises memory.high
+  by about 100 MiB once it is hit (160 -> 260, 96 -> 196), so the low limits squeeze only for a
+  while (49 MiB swapped out at 96); swipe latency not measured. Rotation in the Google app the same
+  evening: keyboard kept 12/12. TODO: tier4 in memory-suite.sh should use the per-PID form.
   A1 phone budget rebased on three Pixel 8 Pro runs (224.6/224.7/224.6) -> 281 MiB. Note10+
   show/hide + rotation + heap lifecycle OK (3), growth 0. Gesture-setting translations done in
   21 locales (`ebd717896`, machine-reviewed only). F2 plan with benchmark and figures:
@@ -363,6 +500,10 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   and `settings_version_long_click_label` was checked against TalkBack's own template (de, ja,
   ro, tr changed; cs, in, nl open). Open leads and glossary questions: its §6, §8, §11. Still not
   a native review; M2 stays not decided.
+  2026-12-23: the second pass's 236 corrections are on `main` too (`50bc21c0d`, maintainer: yes).
+  2026-12-23 third round (record §12): no newer model is measurably better at our languages, but
+  mixing vendors helps, so cs de hu pl zh-rCN got the Gemini 4 Neon read the other 16 had: 91 fixes
+  plus 6 matching strings; on `main` too since 2026-12-24 (maintainer: yes).
 - **M4** maintainer + agent: the tag sequence, checklist §3. The RC1 run (47578415267) exercised
   every job of `release.yml`, `setup-android` (`1d6d46c1e`) and the `runMockTests` gate included;
   only the tag-only branches are unexercised (tag-vs-`build.gradle` check, the `FROM=HEAD^`
@@ -397,14 +538,40 @@ installed over RC1 on the maintainer's phone (data kept, IME read back). M1 soak
   `.claude/skills/ime-key-routing/SKILL.md` "Media keys". Owed, maintainer: start a song normally in
   Spotify, press the swipe, confirm it toggles. Optional, maintainer's decision: dispatch media keys
   straight to the system (helps only where the focused app swallows them).
+- **Context, round 2 (2026-12-22, agent): on develop.** Rare swiped words are neutral after the previous
+  word; English space-bar autocorrect reads the previous word; the joint re-tune was not adopted.
+  [Swipes](../docs/eval/2026-12-22-swipe-context-and-tolerance.md),
+  [autocorrect](../docs/eval/2026-12-22-context-autocorrect.md). Checked on the Pixel 11 (debug,
+  2026-12-23): `we ony` → only, `it migh` → might, `nobel leace` → peace; `ony` at a start stays → on.
 - **Swipe engine, next steps (2026-12-22):** sentence context + 269 words are on develop, CI green, phone
   bench rerun done ([`2026-12-22-ck-rerun.md`](../docs/eval/2026-12-22-ck-rerun.md): replayed sentences
   58.9 % → 77.8 %). Sloppy-endpoint tolerance and other prune keys measured and rejected.
   **maintainer picks** from the [engine study](../docs/research/2026-12-22-swipe-engine-study.md):
-  (a) context for the newly added words (`docker → socket`, `airpods → airpod`); (b) joint re-tune of
-  length, frequency and context weights; (c) previous word in tap autocorrect; (d) port FUTO's GPLv3 beam
+  (a)–(c) are done, see round 2 above; (d) port FUTO's GPLv3 beam
   for speed, then width 300 (+0.16 pt, 0 broken); (e) measure FUTO's 10-word context model before
   training one; (f) geometric engine as a second opinion (+0.4 pt, a second engine per swipe).
+- **IndicSwipe-v2 review (2026-12-25, agent; maintainer picks):** the paper's FP16 9x did not reproduce
+  on the dev phone and its model is 9.0 M parameters against our 1.5 M; of a digest's three proposed
+  experiments none outranks the picks above ([review](../docs/research/2026-12-25-indicswipe-v2-and-digest-review.md)).
+  Candidates from it: (A) a romanised-Hindi pack, no app code, licence of the word list to check;
+  (B) native-script output through the accent display map; (C) CPU provider against XNNPACK for the CTC
+  encoder on a test phone (XNNPACK read 2 to 5 times slower on the loaded dev phone); (D) beam widths
+  16 / 32 / 50 on `SwipeSentenceContextEval`.
+- **Language bench findings (2026-12-23, agent, OPEN; 1 and 6 fixed 2026-12-23):** German QWERTZ, French AZERTY and
+  English Colemak on the Pixel 8 Pro and a Saga, five keyboards
+  ([doc](../docs/eval/2026-12-22-keyboard-bench-languages.md)). In priority order:
+  (1) FIXED on develop and `main` (`904e44b42`, approved 2026-12-23, ships in 2.0.0): French `idee → ide`, `musee → muse` (a regression: step 1.4 plus the 2026-11-21 list
+  clean-up). `WordPredictor` step 6 restores the accented word; French forms right 4,975 → 5,978 of 6,000
+  ([doc](../docs/eval/2026-12-23-accentless-typing.md)). (2) German nouns are never capitalised, tapped or swiped (0 of 56; the others 93 to 100 %).
+  (3) Swipes on Colemak: 83 % of words, others 96 to 100 % (`the → tn`, `she → sn`, `was → war`); partly the bench's
+  strokes, but people's own Dvorak `the` is right only 70 times in 103 (`scripts/kb-bench/stroke_check.py`).
+  (4) A short swipe between neighbouring keys types a corner symbol (`il` on AZERTY gives `\`, `be` on Colemak
+  `)`); check with a finger. (5) French `clé → le`, `près → pres`, `jaime` not turned into `j'aime`.
+  (6) FIXED on develop: `warscheinlich` removed from the German dictionary.
+  (7) IMPROVED on develop: German swipes use the previous word, 84.21 → 85.61 % of 3,432 human swipes, 72 fixed /
+  24 broken ([doc](../docs/eval/2026-12-23-german-swipe-context.md)). Of the 68 misses won by an English word, 55 remain (`ich habe` is a coin flip on the phone);
+  a penalty on them (11 / 4) just missed its bar and needs new German swipes. French has the same data and a
+  candidate model could be tested the same way (not approved, not started).
 - **No choice between installed voice packs (2026-12-21, agent, found by the keyboard bench):**
   `VoicePackManager.activePack` returns the first installed pack for the language in manifest-name
   order, so with `tiny` and `small` English both installed, `small` wins only because "small" sorts
@@ -744,6 +911,9 @@ did not carry; they were NOT re-checked, so read the linked block before startin
 ### Test phones
 
 Addresses verified 2026-12-03 (`adb -P 5038 devices`: all five attached; DHCP leases; rediscover with `nmap -sn` and `getprop ro.product.model`).
+Addresses on 2026-12-24 (all on `:5555`, `adb -P 5038 connect`): Note10+ `192.168.0.111`, Pixel 11 Pro `.168`, Pixel 8 Pro
+`.210`, Sagas `.83` (rooted) and `.202` (opens Chrome about every 10 min for a car inventory poll: do not disturb it). Older ones:
+
 EVERY phone answers on `:5555`: Pixel 8 Pro `192.168.0.196` (2026-12-16; GrapheneOS since 2026-12-08, Android 17,
 sandboxed Play; `.105`, `.188` and `.149` earlier, `.216` its stock-Android lease; on the default adb server too), Pixel 11 Pro `192.168.0.168` (new 2026-12-08;
 paired with this box, NO :5555: wireless-debugging port only, `37595` on 2026-12-11, `38423` on 2026-12-16, rotates; `adb -P 5038 connect`), Galaxy Note10+ `192.168.0.55`, Sagas

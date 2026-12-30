@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
+import tribixbite.cleverkeys.clipboard.ClipboardEditCaret
 
 /**
  * Manages emoji search with a visible EditText input field.
@@ -114,18 +115,36 @@ class EmojiSearchManager {
         if (query.isBlank()) {
             // Empty query - show last used emojis
             showGrid()
-            emojiGrid?.setEmojiGroup(EmojiGridView.GROUP_LAST_USE)
+            emojiGrid?.showDefaultGroup()
         } else {
             // Perform search
             val results = emojiGrid?.searchEmojis(query)
 
-            // Show/hide no results message
-            if (results == 0) {
+            // Show/hide no results message. While the keyword index loads, nothing found is not
+            // an answer yet: the grid stays empty and [repeatSearch] settles it.
+            if (results == 0 && !EmojiKeywordIndex.isLoading()) {
                 showNoResults(query)
             } else {
                 showGrid()
             }
         }
+    }
+
+    /** Empty the search field. Every change re-filters the grid, so an empty one is left alone. */
+    private fun clearQuery() {
+        if (searchInput?.text?.isNotEmpty() == true) searchInput?.setText("")
+    }
+
+    /**
+     * Search again for the query in the bar, if there is one: the keyword index or the emoji font
+     * finished loading after the query was set (the pane opens with the word before the cursor).
+     * @return false when the bar is empty, so the caller keeps its category
+     */
+    fun repeatSearch(): Boolean {
+        val query = searchInput?.text?.toString()
+        if (query.isNullOrBlank()) return false
+        onSearchQueryChanged(query)
+        return true
     }
 
     /**
@@ -153,7 +172,7 @@ class EmojiSearchManager {
         searchInput?.clearFocus()
         clearButton?.visibility = View.GONE
         showGrid()
-        emojiGrid?.setEmojiGroup(EmojiGridView.GROUP_LAST_USE)
+        emojiGrid?.showDefaultGroup()
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Search cleared")
     }
 
@@ -186,9 +205,9 @@ class EmojiSearchManager {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Pane opened with initial query: '$initialQuery'")
         } else {
             // No initial query - show last used emojis
-            searchInput?.setText("")
+            clearQuery()
             clearButton?.visibility = View.GONE
-            emojiGrid?.setEmojiGroup(EmojiGridView.GROUP_LAST_USE)
+            emojiGrid?.showDefaultGroup()
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Pane opened (no initial query)")
         }
     }
@@ -203,7 +222,7 @@ class EmojiSearchManager {
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Search active = false")
 
         // Clear search state when pane closes
-        searchInput?.setText("")
+        clearQuery()
         searchInput?.clearFocus()
         clearButton?.visibility = View.GONE
         showGrid()
@@ -278,7 +297,7 @@ class EmojiSearchManager {
         val input = searchInput ?: return
         val current = input.text?.toString() ?: ""
         if (current.isNotEmpty()) {
-            val newText = current.dropLast(1)
+            val newText = ClipboardEditCaret.dropLastCodePoint(current)
             input.setText(newText)
             input.setSelection(newText.length)
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "Backspace in search: '$current' -> '$newText'")
@@ -349,7 +368,8 @@ class EmojiSearchManager {
     }
 
     /**
-     * Clean up resources.
+     * Let go of the pane's views. The receiver calls it when the pane closes: this object lives as
+     * long as the keyboard, and [initialize] takes the next pane's views.
      */
     fun cleanup() {
         textWatcher?.let { searchInput?.removeTextChangedListener(it) }
@@ -362,6 +382,7 @@ class EmojiSearchManager {
         groupButtonsBar = null
         onCloseCallback = null
         isInitialized = false
+        searchActive = false
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "EmojiSearchManager cleaned up")
     }
 
