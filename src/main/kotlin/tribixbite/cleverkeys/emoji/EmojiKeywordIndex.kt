@@ -37,7 +37,7 @@ object EmojiKeywordIndex {
     @Volatile private var loadJob: Job? = null
     @Volatile private var isLoaded = false
 
-    /** Bumped by [release]; a load started under an older value must not publish. */
+    /** Bumped by [release] and [cancel]; a load started under an older value must not publish. */
     private var generation = 0
 
     /**
@@ -132,6 +132,25 @@ object EmojiKeywordIndex {
         }
     }
 
+    /** Told when a load ends ([addLoadListener]). Copy-on-write: it is read on the loading thread. */
+    private val loadListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    /**
+     * [listener] runs, on the loading thread, each time a load ends, whether it published an index,
+     * failed or was cancelled. The open pane repeats its search then: a pane opens with the word
+     * before the cursor already in its search bar, which is before a first load can end.
+     */
+    fun addLoadListener(listener: () -> Unit) {
+        loadListeners.add(listener)
+    }
+
+    fun removeLoadListener(listener: () -> Unit) {
+        loadListeners.remove(listener)
+    }
+
+    /** True while a load runs: a search that finds nothing now may find something after it. */
+    fun isLoading(): Boolean = !isLoaded && loadJob?.isActive == true
+
     /**
      * Start loading the keyword index in background, unless it is loaded or loading.
      * Called when the emoji pane opens, so the data is ready by the time the user types a query
@@ -140,11 +159,11 @@ object EmojiKeywordIndex {
      */
     @Synchronized
     fun prewarm(context: Context) {
-        if (isLoaded || loadJob?.isActive == true) return
+        if (isLoaded || loadJob?.isActive == true) return // a cancelled load is not active
         val appContext = context.applicationContext ?: context
         val startedIn = generation
 
-        loadJob = CoroutineScope(Dispatchers.IO).launch {
+        val job = CoroutineScope(Dispatchers.IO).launch {
             try {
                 val start = System.currentTimeMillis()
                 val root = BuildNode(Char(0))
@@ -175,9 +194,12 @@ object EmojiKeywordIndex {
                 Log.e(TAG, "Failed to load emoji keywords", e)
             }
         }
+        loadJob = job
+        // After the job ended, so isLoading() is already false when a listener asks.
+        job.invokeOnCompletion { loadListeners.forEach { it() } }
     }
 
-    /** Publishes [built] unless [release] ran since the load started; true when published. */
+    /** Publishes [built] unless [release] or [cancel] ran since the load started; true when published. */
     @Synchronized
     private fun publish(built: Table, startedIn: Int): Boolean {
         if (generation != startedIn) return false
@@ -245,8 +267,13 @@ object EmojiKeywordIndex {
      * or the load already completed. Callers of [awaitReady] must tolerate the join
      * completing early via cancellation (the only production consumer, [search], gates
      * on [isReady] and returns empty until the index is populated). See R-6.
+     *
+     * The load has no suspension point, so it runs on after the cancel: the bumped generation is
+     * what stops it from publishing.
      */
+    @Synchronized
     fun cancel() {
+        generation++
         loadJob?.cancel()
     }
 

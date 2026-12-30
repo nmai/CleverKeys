@@ -36,7 +36,7 @@ while you dictate, is never stored and never leaves the device.
    command to a short swipe or open it from the command palette.
 
 The pack row shows its name, size, engine, languages and license; **License and notice** shows the
-pack's LICENSE and NOTICE text, and **Remove** deletes it (at once, without asking).
+pack's LICENSE and NOTICE text, and **Remove** deletes it after asking.
 
 **Tiny or small?** Start with tiny. The small pack (`voicepack-moonshine-v2-small-en.zip`) made about
 half the mistakes in our tests (on three phones, 9–10 against 18–19, 12–15 against 28 and 5–6
@@ -59,7 +59,10 @@ A choice between installed packs is planned.
   after 20 seconds with the English Moonshine pack, at its quietest moment.
 - Listening stops by itself after 10 seconds without speech, after five minutes in any case,
   and whenever the keyboard closes or you move to another field. If you change fields while words are still underlined, the app
-  you were typing in may keep them as typed text.
+  you were typing in may keep them as typed text. Opening the clipboard, emoji or GIF search does
+  the same.
+- You can type or swipe while it listens: the words heard so far are kept, and dictation goes on
+  after what you typed.
 - Spacing and capitals follow what is already in the field: a space is added after a word, and
   the first word is capitalised only at the start of a sentence.
 

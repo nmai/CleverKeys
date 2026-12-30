@@ -276,12 +276,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Caută emoji…</string>
     <string name="emoji_close">Închide selectorul de emoji</string>
+    <string name="emoji_tab_recent">Folosite recent</string>
+    <string name="emoji_tab_smileys">Fețe zâmbitoare</string>
+    <string name="emoji_tab_people">Persoane</string>
+    <string name="emoji_tab_animals">Animale și natură</string>
+    <string name="emoji_tab_food">Mâncare și băutură</string>
+    <string name="emoji_tab_travel">Călătorii și locuri</string>
+    <string name="emoji_tab_activities">Activități</string>
+    <string name="emoji_tab_objects">Obiecte</string>
+    <string name="emoji_tab_symbols">Simboluri</string>
+    <string name="emoji_tab_flags">Steaguri</string>
+    <string name="emoji_tab_new">Emoji noi</string>
+    <string name="emoji_tab_emoticons">Emoticoane</string>
     <string name="emoji_no_results_query">Niciun emoji găsit pentru „%1$s”</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">Caută GIF-uri…</string>
     <string name="gif_close">Închide selectorul de GIF-uri</string>
     <string name="gif_no_results">Niciun GIF găsit</string>
+    <string name="gif_category_recent">Folosite recent</string>
+    <string name="gif_category_all">Toate</string>
+    <string name="gif_category_funny">Amuzant</string>
+    <string name="gif_category_angry">Furie</string>
+    <string name="gif_category_smug">Îngâmfare</string>
+    <string name="gif_category_relaxed">Relaxare</string>
+    <string name="gif_category_disgusted">Dezgust</string>
+    <string name="gif_category_awkward">Stânjeneală</string>
+    <string name="gif_category_excited">Entuziasm</string>
+    <string name="gif_category_scared">Frică</string>
+    <string name="gif_category_sorry">Scuze</string>
+    <string name="gif_category_happy">Fericire</string>
+    <string name="gif_category_love">Dragoste</string>
+    <string name="gif_category_proud">Mândrie</string>
+    <string name="gif_category_relieved">Ușurare</string>
+    <string name="gif_category_sad">Tristețe</string>
+    <string name="gif_category_ashamed">Rușine</string>
+    <string name="gif_category_surprised">Surpriză</string>
+    <string name="gif_category_approve">Aprobare</string>
 
     <!-- WP8: short-swipe, theme, extra-keys, settings chrome -->
     <string name="common_back">Înapoi</string>
@@ -323,7 +354,6 @@
     <string name="theme_delete_title">Șterge tema</string>
     <string name="theme_delete_confirm">Sigur doriți să ștergeți această temă personalizată?</string>
     <string name="theme_edit_desc">Editează</string>
-    <string name="theme_selected_desc">Selectată</string>
     <string name="theme_trail_label">Urmă</string>
     <string name="theme_name_label">Numele temei</string>
     <string name="theme_section_preview">Previzualizare</string>
@@ -343,6 +373,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Introducere culoare hex</string>
     <string name="theme_quick_colors">Culori rapide</string>
+    <string name="theme_color_name_red">Roșu</string>
+    <string name="theme_color_name_green">Verde</string>
+    <string name="theme_color_name_blue">Albastru</string>
+    <string name="theme_color_name_yellow">Galben</string>
+    <string name="theme_color_name_cyan">Cyan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
     <string name="settings_search_hint">Caută setări…</string>
     <string name="settings_swipe_data_title">Date de glisare</string>
     <string name="settings_search_words_hint">Caută cuvinte…</string>
@@ -704,6 +740,8 @@
     <string name="swipe_engine_mode_desc">CTC: folosește CTC pe dispozitiv când limba și aranjamentul selectate sunt acceptate; verificați mai jos starea acestei configurații. Geometric: disponibil pentru toate aranjamentele.</string>
     <string name="advanced_provenance_markers_title">Marcaje de origine a sugestiilor</string>
     <string name="advanced_provenance_markers_desc">Afișează pe fiecare sugestie un punct colorat care indică motorul care a generat-o (apăsare lungă pe o sugestie pentru toate detaliile)</string>
+    <string name="advanced_bar_scores_title">Scorurile sugestiilor</string>
+    <string name="advanced_bar_scores_desc">Afișează scorul de clasare sub fiecare sugestie</string>
     <string name="input_next_word_title">Predicția cuvântului următor</string>
     <string name="input_next_word_desc">Sugerează cuvântul următor înainte să tastați o literă. Folosește expresii comune și expresiile dvs. învățate, dacă nu sunt oprite în Confidențialitate și date</string>
     <string name="input_context_source_title">Sursa contextului</string>
@@ -831,6 +869,7 @@
     <string name="backup_password_change_dialog_title">Schimbă parola pentru backup</string>
     <string name="backup_password_remove_dialog_title">Elimină parola pentru backup</string>
     <string name="backup_password_remove_dialog_body">Backupul/restaurarea prin automatizare nu vor mai funcționa, iar exporturile noi vor fi necriptate doar prin renunțarea manuală la criptare. Introduceți parola curentă pentru a confirma.</string>
+    <string name="backup_password_remove_unreadable_body">Parola salvată nu mai poate fi citită pe acest dispozitiv, de aceea nu este cerută. Fără parolă, backupul/restaurarea prin automatizare nu mai funcționează, iar exporturile noi nu sunt criptate. Backupurile create cu parola veche au în continuare nevoie de ea.</string>
     <string name="backup_password_current_label">Parola curentă</string>
     <string name="backup_password_new_label">Parolă nouă</string>
     <string name="backup_password_confirm_label">Confirmă parola</string>
@@ -1006,6 +1045,7 @@
     <string name="intent_editor_extra_value_label">Valoare</string>
     <string name="intent_editor_add_extra_desc">Adaugă extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Acest Intent este prea lung pentru a fi salvat (%1$d din maximum %2$d caractere). Scurtează datele sau extras.</string>
     <string name="command_palette_title_select">Selectează comanda</string>
     <string name="command_palette_title_custom_text">Introduceți text personalizat</string>
     <string name="command_palette_select_desc">Selectează</string>
@@ -1039,11 +1079,11 @@
     <string name="command_palette_quick_suggestions">Sugestii rapide:</string>
     <string name="command_palette_use_text">Folosește acest text</string>
     <string name="command_palette_timestamp_dialog_title">Model de marcaj temporal</string>
-    <string name="command_palette_timestamp_dialog_desc">Folosește modele java.text.SimpleDateFormat. Litere: y M d H h m s a E. Textul literal se pune între ghilimele simple.</string>
+    <string name="command_palette_timestamp_dialog_desc">Folosește modele DateTimeFormatter. Litere: y M d H h m s a E. Textul literal se pune între ghilimele simple.</string>
     <string name="command_palette_pattern_label">Model</string>
     <string name="command_palette_pattern_preview">Previzualizare: %1$s</string>
     <string name="command_palette_pattern_blank">Modelul nu poate fi gol</string>
-    <string name="command_palette_pattern_invalid_format">Model SimpleDateFormat nevalid</string>
+    <string name="command_palette_pattern_invalid_format">Model DateTimeFormatter nevalid</string>
     <string name="command_palette_pattern_format_failed">Formatarea modelului a eșuat</string>
     <string name="command_palette_pattern_invalid">Model nevalid</string>
     <string name="command_palette_presets">Presetări</string>
@@ -1077,6 +1117,9 @@
     <string name="layout_manager_custom_desc">Creează un aranjament de tastatură personalizat folosind formatul XML</string>
     <string name="layout_manager_create_custom">Creează aranjament personalizat</string>
     <string name="layout_manager_editor_title">Editor de aranjamente personalizate</string>
+    <string name="layout_manager_intents_title">Taste care pornesc alte aplicații</string>
+    <string name="layout_manager_intents_message">Apăsarea acestor taste pornește următoarele intenturi. Salvați numai dacă aveți încredere în sursa acestui aranjament.</string>
+    <string name="layout_manager_intents_save">Salvează oricum</string>
     <string name="layout_manager_xml_label">XML-ul aranjamentului</string>
     <string name="layout_manager_import_xml">Importă XML</string>
     <string name="layout_manager_export_xml">Exportă XML</string>
@@ -1180,6 +1223,7 @@
     <string name="privacy_learned_data_desc">Modele de expresii și de utilizare a cuvintelor construite pe acest dispozitiv din ceea ce tastați.</string>
     <string name="privacy_learned_counts">Perechi de cuvinte: %1$d • Triplete de cuvinte: %2$d • Cuvinte: %3$d</string>
     <string name="privacy_learned_none">Nu s-a învățat nimic încă.</string>
+    <string name="privacy_learned_other_only">Nu s-au învățat încă expresii sau cuvinte. S-au înregistrat și: %1$s</string>
     <string name="privacy_learned_sources">Se înregistrează acum: %1$s</string>
     <string name="privacy_learned_sources_none">În acest moment nu se înregistrează nimic.</string>
     <string name="privacy_learned_source_swipe_corrections">Corecturi de glisare</string>
@@ -1527,6 +1571,12 @@
     <string name="gif_replace_dialog_title">Pachet deja instalat</string>
     <string name="gif_replace_dialog_body">„%1$s” este deja instalat. Îl înlocuiți cu fișierul selectat? (Reimportarea unui pachet reconstruit îi actualizează GIF-urile.)</string>
     <string name="gif_replace_dialog_confirm">Înlocuiește</string>
+    <string name="pack_share_confirm_title">Importați acest pachet?</string>
+    <string name="pack_share_confirm_body_language">Altă aplicație a trimis către CleverKeys un pachet de limbă: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
+    <string name="pack_share_confirm_body_voice">Altă aplicație a trimis către CleverKeys un pachet vocal: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
+    <string name="pack_share_confirm_body_gif">Altă aplicație a trimis către CleverKeys un pachet GIF: %1$s. Importați-l doar dacă aveți încredere în sursa lui.</string>
+    <string name="pack_share_confirm_replaces">Înlocuiește pachetul instalat %1$s.</string>
+    <string name="pack_share_confirm_import">Importă</string>
     <string name="gif_toast_pack_removed">Pachet GIF eliminat</string>
     <string name="gif_toast_all_removed">Toate datele GIF au fost eliminate</string>
     <string name="privacy_error_loading_data">Eroare la încărcarea datelor: %1$s</string>
@@ -1535,15 +1585,12 @@
     <string name="backup_headless_init_failed">Eroare la inițializare: %1$s</string>
     <string name="backup_headless_no_password">Setați mai întâi o parolă de backup în Setări → Backup și restaurare</string>
     <string name="backup_headless_throttled">Acțiune de backup limitată – reîncercați în câteva momente</string>
+    <string name="backup_intents_message">Acest backup adaugă taste care pornesc alte aplicații. Apăsarea acestor taste pornește următoarele intenturi. Importați numai dacă aveți încredere în sursa acestui backup.</string>
+    <string name="backup_intents_import">Importă oricum</string>
+    <string name="backup_intents_declined">Import anulat. Nu s-a modificat nimic.</string>
     <string name="backup_headless_plaintext_rejected">Import eșuat: backupurile în text simplu nu sunt acceptate prin automatizare – folosiți butonul Import din aplicație</string>
     <string name="backup_headless_invalid_base64">Date base64 invalide: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">date de backup cu format nevalid</string>
     <string name="backup_headless_reason_unreadable">fișier ilizibil</string>
-    <string name="backup_headless_reason_access_denied">acces refuzat</string>
-    <string name="backup_headless_reason_io">eroare I/O</string>
-    <string name="backup_headless_reason_invalid_input">date de intrare invalide</string>
-    <string name="backup_headless_reason_see_logcat">vedeți logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Dicționare exportate: %1$d personalizate + %2$d dezactivate</string>
     <string name="backup_headless_dict_export_failed">Exportul dicționarului a eșuat: %1$s</string>
@@ -1859,7 +1906,7 @@
     <string name="action_type_key_event">Eveniment tastă</string>
     <string name="action_type_key_event_desc">Trimite un eveniment brut de tastă (avansat)</string>
     <string name="action_type_intent_desc">Trimite un Intent Android (avansat)</string>
-    <string name="action_type_timestamp_desc">Inserează data/ora formatată cu un model SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Inserează data/ora formatată cu un model DateTimeFormatter</string>
     <string name="swipe_direction_north">Nord</string>
     <string name="swipe_direction_northeast">Nord-est</string>
     <string name="swipe_direction_east">Est</string>
@@ -1873,8 +1920,9 @@
     <string name="short_swipe_intent_no_app">Nicio aplicație găsită pentru: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Aplicația pentru intent nu a fost găsită</string>
     <string name="short_swipe_intent_permission_denied">Permisiune refuzată pentru intent</string>
+    <string name="short_swipe_intent_termux_refused">Refuzat de Termux: CleverKeys nu are permisiunea RUN_COMMAND a aplicației Termux</string>
     <string name="short_swipe_intent_missing_target">Intentul trebuie să aibă fie o acțiune, fie un nume de pachet</string>
-    <string name="short_swipe_intent_package_missing">Pachetul nu este instalat: %1$s</string>
+    <string name="short_swipe_intent_own_app">Un intent nu poate deschide CleverKeys și nici acțiunile sale interne. Atribuiți în schimb comanda corespunzătoare.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI invalid (lipsește schema): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Citirea intrării fixate a eșuat</string>
     <string name="intent_preset_open_browser">Deschide browserul</string>
@@ -2820,6 +2868,9 @@
     <string name="voice_pack_languages">Limbi: %1$s</string>
     <string name="voice_pack_license">Licență: %1$s</string>
     <string name="voice_pack_notice">Licență și mențiuni</string>
+    <string name="voice_pack_remove_title">Eliminați %1$s?</string>
+    <string name="voice_pack_remove_body">Fișierele pachetului vor fi eliminate de pe acest dispozitiv. Introducerea vocală necesită un pachet vocal. Acesta poate fi importat din nou mai târziu.</string>
+    <string name="voice_pack_busy">Un alt import sau o altă eliminare a unui pachet vocal este încă în curs. Încercați din nou după ce se termină.</string>
     <string name="voice_pack_unsupported">%1$s necesită o versiune mai nouă de CleverKeys și nu poate fi folosit.</string>
     <string name="voice_permission_blocked_desc">Accesul la microfon este blocat pentru CleverKeys. Permiteți-l în setările sistemului pentru a folosi introducerea vocală.</string>
     <string name="voice_open_app_settings">Deschide setările aplicației</string>

@@ -1,5 +1,6 @@
 package tribixbite.cleverkeys.backup
 
+import tribixbite.cleverkeys.IgnoredExtraKeyTicksMigration
 import tribixbite.cleverkeys.swipe.SwipeEngineRouter
 import tribixbite.cleverkeys.MarginPrefKeys
 import com.google.gson.JsonArray
@@ -106,7 +107,7 @@ object SettingsImportPlanBuilder {
         // Legacy-margin migration runs BEFORE the diff so the user sees only
         // the new-format keys in `changes` and the old keys are queued in
         // `internalRemoves` + `parseSkippedKeys`.
-        val (preferences, migration) = applyLegacyMigration(rawPreferences, screen)
+        val (preferences, migration) = applyLegacyMigration(rawPreferences, screen, sourceVersion)
 
         val changes = mutableListOf<SettingsChange>()
         val skipped = mutableListOf<SkippedKey>()
@@ -247,6 +248,7 @@ object SettingsImportPlanBuilder {
                     )
                 }
                 ?.takeIf { it.hasChanges },
+            newIntents = ImportedIntents.find(changes, shortSwipeRaw, currentSnapshot, currentShortSwipeRawJson),
         )
     }
 
@@ -261,6 +263,7 @@ object SettingsImportPlanBuilder {
     private fun applyLegacyMigration(
         prefs: JsonObject,
         screen: ScreenMetrics,
+        sourceVersion: String,
     ): Pair<JsonObject, MigrationOutputs> {
         val out = prefs.deepCopy()
         val removes = mutableListOf<String>()
@@ -312,6 +315,15 @@ object SettingsImportPlanBuilder {
             }
         }
 
+        // 4. A 1.x file's false for the space-bar layout gestures: 1.x ignored it, so it imports as
+        //    "never set", as Config.migrate treats a stored one ([IgnoredExtraKeyTicksMigration]).
+        if (sourceVersion.startsWith("1.")) {
+            for (key in IgnoredExtraKeyTicksMigration.LAYOUT_SWITCH_PREF_KEYS) {
+                val value = out.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+                if (value?.asBoolean == false) out.remove(key)
+            }
+        }
+
         return out to MigrationOutputs(removes, skipped)
     }
 
@@ -354,9 +366,9 @@ object SettingsImportPlanBuilder {
             val canonical = when {
                 element.isJsonObject || element.isJsonArray -> element.toString()
                 element.isJsonPrimitive && element.asJsonPrimitive.isString ->
-                    JsonParser.parseString(element.asString).toString()
-                else -> return null
-            }
+                    canonicalJson(element.asString)
+                else -> null
+            } ?: return null
             return PrefValue.JsonBlob(canonical)
         }
         if (!element.isJsonPrimitive) return null
@@ -439,6 +451,10 @@ object SettingsImportPlanBuilder {
 
     /** [value] clamped into today's range when it lies in [LEGACY_WIDER_INT_RANGES]' older range. */
     private fun coerceLegacyWiderRange(key: String, value: PrefValue): PrefValue {
+        // Every 1.x slider went down to 0, which the reader has always applied as 1 (F-3).
+        if (key == "slider_sensitivity" && value is PrefValue.Str && value.v.toIntOrNull() == 0) {
+            return PrefValue.Str(SettingsRanges.SLIDER_SENSITIVITY_PERCENT.first.toString())
+        }
         val legacy = LEGACY_WIDER_INT_RANGES[key] ?: return value
         val range = SettingsValidation.intRangeFor(key) ?: return value
         val n = when (value) {
@@ -457,10 +473,23 @@ object SettingsImportPlanBuilder {
         return rounded.coerceIn(range.first, range.last)
     }
 
+    /** [raw] in Gson's own spelling, or null when it is not JSON. */
+    private fun canonicalJson(raw: String): String? = try {
+        JsonParser.parseString(raw).toString()
+    } catch (e: JsonParseException) {
+        null
+    }
+
+    /**
+     * A JSON-list setting as stored on this device. One that is not JSON any more is kept as it is,
+     * so it compares as different and an import can replace it.
+     */
+    internal fun storedJsonBlob(raw: String): PrefValue.JsonBlob = PrefValue.JsonBlob(canonicalJson(raw) ?: raw)
+
     private fun currentToPrefValue(value: Any?, isJsonBlob: Boolean): PrefValue {
         if (value == null) return PrefValue.Unset
         return when {
-            isJsonBlob && value is String -> PrefValue.JsonBlob(JsonParser.parseString(value).toString())
+            isJsonBlob && value is String -> storedJsonBlob(value)
             value is Boolean -> PrefValue.Bool(value)
             value is Int -> PrefValue.IntV(value)
             value is Float -> PrefValue.FloatV(value)

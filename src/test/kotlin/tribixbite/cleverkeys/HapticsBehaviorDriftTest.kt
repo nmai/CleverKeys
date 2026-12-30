@@ -153,7 +153,7 @@ class HapticsBehaviorDriftTest {
         val fnIdx = src.indexOf("fun migrateForcedVibrateCustom(")
         assertWithMessage("migrateForcedVibrateCustom must exist in Config.kt").that(fnIdx).isGreaterThan(-1)
         val body = src.substring(fnIdx, minOf(fnIdx + 1500, src.length))
-        val guard = body.indexOf("if (prefs.getBoolean(HapticsMigration.MIGRATION_MARKER_KEY, false)) return")
+        val guard = body.indexOf("if (safeGetBoolean(prefs, HapticsMigration.MIGRATION_MARKER_KEY, false)) return")
         assertWithMessage("Migration must run exactly once (marker set → return before deciding).")
             .that(guard).isGreaterThan(-1)
         assertWithMessage("The marker guard must precede the decision.")
@@ -295,5 +295,18 @@ class HapticsBehaviorDriftTest {
         val line = strings.lineSequence().first { "name=\"accessibility_custom_duration_desc\"" in it }
         assertWithMessage("accessibility_custom_duration_desc must not tell users to 'leave at default' (#154)")
             .that(line.contains("Leave at default", ignoreCase = true)).isFalse()
+    }
+
+    /**
+     * Audit 2026-12-24, M-8: the key view's custom swipes and the minimized bar / button called the
+     * view's haptic directly, so they ticked with haptics off and ignored a custom duration.
+     */
+    @Test
+    fun keyboardAndMinimizedViewsRouteHapticsThroughVibratorCompat() {
+        for (file in listOf("Keyboard2View.kt", "minimize/MinimizedKeyboardView.kt")) {
+            val code = KotlinSourceScan.stripComments(read(file))
+            assertWithMessage("$file: a haptic that skips the user's settings").that(code).doesNotContain("performHapticFeedback(")
+            assertWithMessage("$file: haptics through VibratorCompat").that(code).contains("VibratorCompat.vibrate(")
+        }
     }
 }

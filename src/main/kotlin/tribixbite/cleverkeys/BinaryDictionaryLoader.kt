@@ -6,6 +6,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import tribixbite.cleverkeys.swipe.ctc.CtcGreekOrthography
 
 /** Cancellation is not a format/read failure: callers must not fall back and keep allocating. */
 internal fun checkDictionaryLoadInterrupted() {
@@ -92,6 +93,29 @@ internal fun ByteBuffer.seekSection(offset: Int, sectionName: String) {
     position(offset)
 }
 
+/** The fewest bytes a V1 word takes: a uint16 length in the word section, a uint32 frequency. */
+private const val V1_MIN_BYTES_PER_WORD = 6
+
+/** The fewest bytes a V1 prefix entry takes: a uint8 length and a uint32 match count. */
+private const val V1_MIN_BYTES_PER_PREFIX = 5
+
+/**
+ * Check a file-declared [count] of [what] before anything is allocated for it: like the section
+ * offsets, it comes from an untrusted file, and `Array(Int.MAX_VALUE)` is an OutOfMemoryError no
+ * loader catches (audit L-10).
+ *
+ * @throws IOException unless [count] is in `0..most`.
+ */
+private fun checkedCount(count: Int, most: Int, what: String): Int {
+    if (count !in 0..most) {
+        throw IOException("Impossible $what count $count (at most $most) — truncated or corrupt binary dictionary")
+    }
+    return count
+}
+
+/** The V1 header's word count, read from the buffer and bounded by the file's size. */
+private fun ByteBuffer.readV1WordCount(): Int = checkedCount(int, limit() / V1_MIN_BYTES_PER_WORD, "word")
+
 /**
  * Android-free parse of a V1 (`DICT`) or V2 (`CKDT`) binary dictionary into a word →
  * frequency map plus a 1–3 character prefix index — the TAP-typing dictionary that
@@ -172,7 +196,7 @@ internal object BinaryDictionaryParser {
             val langBytes = ByteArray(4)
             buffer.get(langBytes)
             val language = String(langBytes, Charsets.UTF_8).trim('\u0000')
-            Result.Loaded(VERSION_V2, language, parseV2(buffer, outDictionary, outPrefixIndex))
+            Result.Loaded(VERSION_V2, language, parseV2(buffer, language, outDictionary, outPrefixIndex))
         }
     }
 
@@ -182,7 +206,7 @@ internal object BinaryDictionaryParser {
         outDictionary: MutableMap<String, Int>,
         outPrefixIndex: MutableMap<String, MutableSet<String>>
     ): Int {
-        val wordCount = buffer.int
+        val wordCount = buffer.readV1WordCount()
         val dictOffset = buffer.int
         val freqOffset = buffer.int
         val prefixOffset = buffer.int
@@ -207,7 +231,7 @@ internal object BinaryDictionaryParser {
 
         // Load prefix index
         buffer.seekSection(prefixOffset, "prefix index")
-        val prefixCount = buffer.int
+        val prefixCount = checkedCount(buffer.int, buffer.remaining() / V1_MIN_BYTES_PER_PREFIX, "prefix")
         for (i in 0 until prefixCount) {
             checkDictionaryLoadInterrupted()
             val prefixLen = buffer.get().toInt() and 0xFF // Unsigned byte
@@ -215,12 +239,13 @@ internal object BinaryDictionaryParser {
             buffer.get(prefixBytes)
             val prefix = String(prefixBytes, Charsets.UTF_8)
 
-            val matchCount = buffer.int
+            val matchCount = checkedCount(buffer.int, minOf(wordCount, buffer.remaining() / Int.SIZE_BYTES), "match")
             // HashSet, not LinkedHashSet (mutableSetOf default): ~16 bytes/entry less.
             val matchingWords = HashSet<String>(matchCount)
             for (j in 0 until matchCount) {
                 checkDictionaryLoadInterrupted()
-                matchingWords.add(words[buffer.int])
+                val index = buffer.int
+                matchingWords.add(words.getOrNull(index) ?: throw IOException("Prefix index names word $index of $wordCount"))
             }
             outPrefixIndex[prefix] = matchingWords
         }
@@ -234,6 +259,7 @@ internal object BinaryDictionaryParser {
      */
     private fun parseV2(
         buffer: ByteBuffer,
+        language: String,
         outDictionary: MutableMap<String, Int>,
         outPrefixIndex: MutableMap<String, MutableSet<String>>
     ): Int {
@@ -241,15 +267,17 @@ internal object BinaryDictionaryParser {
         val canonicalOffset = buffer.int
         buffer.position(buffer.position() + 28) // Skip normalized/accent offsets + reserved
 
+        val greek = CtcGreekOrthography.appliesTo(language)
         buffer.seekSection(canonicalOffset, "canonical")
         for (i in 0 until wordCount) {
             checkDictionaryLoadInterrupted()
             val wordLen = buffer.short.toInt() and 0xFFFF
             val wordBytes = ByteArray(wordLen)
             buffer.get(wordBytes)
-            val word = String(wordBytes, Charsets.UTF_8)
-            val rank = buffer.get().toInt() and 0xFF
-            outDictionary[word] = frequencyForRank(rank)
+            val word = CtcGreekOrthography.repairFor(language, String(wordBytes, Charsets.UTF_8))
+            val frequency = frequencyForRank(buffer.get().toInt() and 0xFF)
+            // A Greek list with both spellings of a word holds it twice: the more common one counts.
+            outDictionary[word] = if (greek) maxOf(frequency, outDictionary[word] ?: 0) else frequency
 
             val maxPrefixLen = kotlin.math.min(V2_PREFIX_MAX_LENGTH, word.length)
             for (len in 1..maxPrefixLen) {
@@ -627,7 +655,7 @@ object BinaryDictionaryLoader {
      * Converts raw frequencies to ranks (0-255).
      */
     private fun loadV1IntoNormalizedIndex(buffer: ByteBuffer, outIndex: NormalizedPrefixIndex) {
-        val wordCount = buffer.int
+        val wordCount = buffer.readV1WordCount()
         val dictOffset = buffer.int
         val freqOffset = buffer.int
         buffer.position(buffer.position() + 12) // Skip prefix offset + reserved
@@ -715,7 +743,7 @@ object BinaryDictionaryLoader {
             val wordLen = buffer.short.toInt() and 0xFFFF
             val wordBytes = ByteArray(wordLen)
             buffer.get(wordBytes)
-            canonicals[i] = String(wordBytes, Charsets.UTF_8)
+            canonicals[i] = CtcGreekOrthography.repairFor(language, String(wordBytes, Charsets.UTF_8))
             ranks[i] = buffer.get().toInt() and 0xFF
         }
 
@@ -736,6 +764,14 @@ object BinaryDictionaryLoader {
             normalizeds[i] = String(wordBytes, Charsets.UTF_8)
         }
 
+        // A Greek list with both spellings of a word holds it twice after the repair: index it once,
+        // at its better rank.
+        val bestRank: Map<String, Int>? = if (!CtcGreekOrthography.appliesTo(language)) null else
+            HashMap<String, Int>(wordCount * 2).also { best ->
+                for (i in 0 until wordCount) best[canonicals[i]] = minOf(ranks[i], best[canonicals[i]] ?: Int.MAX_VALUE)
+            }
+        val indexed = HashSet<String>()
+
         // Load accent map and populate index
         buffer.seekSection(accentMapOffset, "accent map")
         for (i in 0 until normalizedCount) {
@@ -745,7 +781,9 @@ object BinaryDictionaryLoader {
                 checkDictionaryLoadInterrupted()
                 val canonicalIdx = buffer.int
                 if (canonicalIdx < wordCount) {
-                    outIndex.addWord(canonicals[canonicalIdx], ranks[canonicalIdx])
+                    val word = canonicals[canonicalIdx]
+                    if (bestRank == null) outIndex.addWord(word, ranks[canonicalIdx])
+                    else if (indexed.add(word)) outIndex.addWord(word, bestRank.getValue(word))
                 }
             }
         }

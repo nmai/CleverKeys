@@ -274,12 +274,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">جستجوی ایموجی…</string>
     <string name="emoji_close">بستن انتخابگر ایموجی</string>
+    <string name="emoji_tab_recent">استفاده‌شدهٔ اخیر</string>
+    <string name="emoji_tab_smileys">شکلک‌ها</string>
+    <string name="emoji_tab_people">افراد</string>
+    <string name="emoji_tab_animals">حیوانات و طبیعت</string>
+    <string name="emoji_tab_food">غذا و نوشیدنی</string>
+    <string name="emoji_tab_travel">سفر و مکان‌ها</string>
+    <string name="emoji_tab_activities">فعالیت‌ها</string>
+    <string name="emoji_tab_objects">اشیا</string>
+    <string name="emoji_tab_symbols">نمادها</string>
+    <string name="emoji_tab_flags">پرچم‌ها</string>
+    <string name="emoji_tab_new">ایموجی‌های جدید</string>
+    <string name="emoji_tab_emoticons">شکلک‌های متنی</string>
     <string name="emoji_no_results_query">ایموجی‌ای برای \"%1$s\" یافت نشد</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">جستجوی گیف…</string>
     <string name="gif_close">بستن انتخابگر گیف</string>
     <string name="gif_no_results">گیفی یافت نشد</string>
+    <string name="gif_category_recent">استفاده‌شدهٔ اخیر</string>
+    <string name="gif_category_all">همه</string>
+    <string name="gif_category_funny">خنده‌دار</string>
+    <string name="gif_category_angry">خشم</string>
+    <string name="gif_category_smug">ازخودراضی</string>
+    <string name="gif_category_relaxed">آرامش</string>
+    <string name="gif_category_disgusted">انزجار</string>
+    <string name="gif_category_awkward">خجالت‌آور</string>
+    <string name="gif_category_excited">هیجان</string>
+    <string name="gif_category_scared">ترس</string>
+    <string name="gif_category_sorry">عذرخواهی</string>
+    <string name="gif_category_happy">شادی</string>
+    <string name="gif_category_love">عشق</string>
+    <string name="gif_category_proud">افتخار</string>
+    <string name="gif_category_relieved">آسودگی</string>
+    <string name="gif_category_sad">غم</string>
+    <string name="gif_category_ashamed">شرمندگی</string>
+    <string name="gif_category_surprised">تعجب</string>
+    <string name="gif_category_approve">تأیید</string>
 
     <!-- دکمه‌های مشترک / Common buttons -->
     <string name="common_back">برگشت</string>
@@ -327,7 +358,6 @@
     <string name="theme_delete_title">حذف تم</string>
     <string name="theme_delete_confirm">آیا مطمئن هستید که می‌خواهید این تم سفارشی را حذف کنید؟</string>
     <string name="theme_edit_desc">ویرایش</string>
-    <string name="theme_selected_desc">انتخاب‌شده</string>
     <string name="theme_trail_label">ردپا</string>
     <string name="theme_name_label">نام تم</string>
     <string name="theme_section_preview">پیش‌نمایش</string>
@@ -347,6 +377,12 @@
     <string name="theme_color_hex">هگز</string>
     <string name="theme_color_hex_desc">ورودی رنگ هگزادسیمال</string>
     <string name="theme_quick_colors">رنگ‌های سریع</string>
+    <string name="theme_color_name_red">قرمز</string>
+    <string name="theme_color_name_green">سبز</string>
+    <string name="theme_color_name_blue">آبی</string>
+    <string name="theme_color_name_yellow">زرد</string>
+    <string name="theme_color_name_cyan">فیروزه‌ای</string>
+    <string name="theme_color_name_magenta">سرخابی</string>
 
     <!-- تنظیمات / Settings -->
     <string name="settings_search_hint">جستجوی تنظیمات…</string>
@@ -714,6 +750,8 @@
     <string name="swipe_engine_mode_desc">CTC: وقتی زبان و چیدمان انتخاب‌شده پشتیبانی شوند، از CTC روی دستگاه استفاده می‌کند؛ وضعیت این پیکربندی را در پایین ببینید. هندسی: برای همهٔ چیدمان‌ها در دسترس است.</string>
     <string name="advanced_provenance_markers_title">نشانگرهای منشأ پیشنهاد</string>
     <string name="advanced_provenance_markers_desc">روی هر پیشنهاد یک نقطهٔ رنگی نشان می‌دهد که مشخص می‌کند کدام موتور آن را ساخته است (برای جزئیات کامل، پیشنهاد را لمس طولانی کنید)</string>
+    <string name="advanced_bar_scores_title">امتیاز پیشنهادها</string>
+    <string name="advanced_bar_scores_desc">امتیاز رتبه‌بندی را زیر هر پیشنهاد نشان می‌دهد</string>
     <string name="input_next_word_title">پیش‌بینی واژهٔ بعدی</string>
     <string name="input_next_word_desc">پیش از تایپ حرفی، واژهٔ بعدی را پیشنهاد می‌دهد. از عبارت‌های رایج استفاده می‌کند و عبارت‌های آموختهٔ شما را هم، مگر اینکه در حریم خصوصی و داده‌ها خاموش شده باشد</string>
     <string name="input_context_source_title">منبع بافتار</string>
@@ -841,6 +879,7 @@
     <string name="backup_password_change_dialog_title">تغییر گذرواژهٔ پشتیبان</string>
     <string name="backup_password_remove_dialog_title">حذف گذرواژهٔ پشتیبان</string>
     <string name="backup_password_remove_dialog_body">پشتیبان‌گیری/بازیابی خودکار از کار می‌افتد و برون‌بری‌های جدید فقط با گزینهٔ دستی بدون رمزگذاری خواهند بود. برای تأیید، گذرواژهٔ کنونی را وارد کنید.</string>
+    <string name="backup_password_remove_unreadable_body">گذرواژهٔ ذخیره‌شده دیگر در این دستگاه خواندنی نیست، بنابراین پرسیده نمی‌شود. بدون گذرواژه، پشتیبان‌گیری/بازیابی خودکار از کار می‌افتد و برون‌بری‌های جدید رمزگذاری نمی‌شوند. پشتیبان‌هایی که با گذرواژهٔ قبلی ساخته شده‌اند همچنان به آن نیاز دارند.</string>
     <string name="backup_password_current_label">گذرواژهٔ کنونی</string>
     <string name="backup_password_new_label">گذرواژهٔ جدید</string>
     <string name="backup_password_confirm_label">تأیید گذرواژه</string>
@@ -1016,6 +1055,7 @@
     <string name="intent_editor_extra_value_label">مقدار</string>
     <string name="intent_editor_add_extra_desc">افزودن اکسترا</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">این اینتنت برای ذخیره بیش از حد طولانی است (%1$d نویسه؛ حداکثر %2$d). داده یا اکستراها را کوتاه کنید.</string>
     <string name="command_palette_title_select">انتخاب فرمان</string>
     <string name="command_palette_title_custom_text">ورود متن سفارشی</string>
     <string name="command_palette_select_desc">انتخاب</string>
@@ -1049,11 +1089,11 @@
     <string name="command_palette_quick_suggestions">پیشنهادهای سریع:</string>
     <string name="command_palette_use_text">استفاده از این متن</string>
     <string name="command_palette_timestamp_dialog_title">الگوی برچسب زمانی</string>
-    <string name="command_palette_timestamp_dialog_desc">از الگوهای java.text.SimpleDateFormat استفاده می‌کند. حروف: y M d H h m s a E. متن ثابت را داخل نقل‌قول تکی بگذارید.</string>
+    <string name="command_palette_timestamp_dialog_desc">از الگوهای DateTimeFormatter استفاده می‌کند. حروف: y M d H h m s a E. متن ثابت را داخل نقل‌قول تکی بگذارید.</string>
     <string name="command_palette_pattern_label">الگو</string>
     <string name="command_palette_pattern_preview">پیش‌نمایش: %1$s</string>
     <string name="command_palette_pattern_blank">الگو نمی‌تواند خالی باشد</string>
-    <string name="command_palette_pattern_invalid_format">الگوی SimpleDateFormat نامعتبر</string>
+    <string name="command_palette_pattern_invalid_format">الگوی DateTimeFormatter نامعتبر</string>
     <string name="command_palette_pattern_format_failed">قالب‌بندی الگو ناموفق بود</string>
     <string name="command_palette_pattern_invalid">الگوی نامعتبر</string>
     <string name="command_palette_presets">پیش‌تنظیم‌ها</string>
@@ -1086,6 +1126,9 @@
     <string name="layout_manager_custom_desc">ایجاد چیدمان سفارشی صفحه‌کلید با قالب XML</string>
     <string name="layout_manager_create_custom">ایجاد چیدمان سفارشی</string>
     <string name="layout_manager_editor_title">ویرایشگر چیدمان سفارشی</string>
+    <string name="layout_manager_intents_title">کلیدهایی که برنامه‌های دیگر را اجرا می‌کنند</string>
+    <string name="layout_manager_intents_message">فشردن این کلیدها اینتنت‌های زیر را اجرا می‌کند. فقط اگر به منبع این چیدمان اعتماد دارید ذخیره کنید.</string>
+    <string name="layout_manager_intents_save">در هر صورت ذخیره شود</string>
     <string name="layout_manager_xml_label">XML چیدمان</string>
     <string name="layout_manager_import_xml">وارد کردن XML</string>
     <string name="layout_manager_export_xml">برون‌بری XML</string>
@@ -1189,6 +1232,7 @@
     <string name="privacy_learned_data_desc">مدل‌های عبارت و کاربرد واژه که روی همین دستگاه از نوشته‌های شما ساخته می‌شوند.</string>
     <string name="privacy_learned_counts">جفت‌واژه‌ها: %1$d • سه‌واژه‌ها: %2$d • واژه‌ها: %3$d</string>
     <string name="privacy_learned_none">هنوز چیزی آموخته نشده است.</string>
+    <string name="privacy_learned_other_only">هنوز عبارت یا واژه‌ای آموخته نشده است. موارد ثبت‌شدهٔ دیگر: %1$s</string>
     <string name="privacy_learned_sources">در حال ثبت: %1$s</string>
     <string name="privacy_learned_sources_none">هم‌اکنون چیزی ثبت نمی‌شود.</string>
     <string name="privacy_learned_source_swipe_corrections">تصحیح‌های کشیدن</string>
@@ -1345,7 +1389,7 @@
     <string name="autocorrect_unfinished_word_mode_keep_desc">کلید فاصله tomorr را همان‌طور که تایپ شده نگه می‌دارد و آن را به واژه‌ای دیگر (timor) تبدیل نمی‌کند. نوار همچنان tomorrow را پیشنهاد می‌دهد.</string>
     <string name="autocorrect_unfinished_word_mode_off_desc">کلید فاصله با tomorr مانند هر غلط تایپی رفتار می‌کند و ممکن است آن را به واژه‌ای دیگر (timor) تبدیل کند.</string>
     <string name="autocorrect_max_correction_cost_off">خاموش</string>
-    <string name="autocorrect_short_deletion_scope_title">هزینهٔ حذف تا واژهٔ کوتاه برای</string>
+    <string name="autocorrect_short_deletion_scope_title">دامنهٔ اعمال هزینهٔ حذف به واژهٔ کوتاه</string>
     <string name="autocorrect_short_deletion_scope_desc">پیشوندهای یک‌حرفی عبری این هزینه را آنجا سودمند می‌کنند؛ در انگلیسی یک حرف اضافه کنار واژهٔ دوحرفی (tpo → to) غلط تایپی واقعی است، پس برای خط‌های دیگر به‌طور پیش‌فرض خاموش است.</string>
     <string name="autocorrect_short_deletion_scope_hebrew">فقط خط عبری</string>
     <string name="autocorrect_short_deletion_scope_all">همهٔ زبان‌ها</string>
@@ -1525,6 +1569,12 @@
     <string name="gif_replace_dialog_title">بسته از قبل نصب شده است</string>
     <string name="gif_replace_dialog_body">«%1$s» از قبل نصب شده است. با فایل انتخاب‌شده جایگزین شود؟ (وارد کردن دوبارهٔ بسته‌ای که از نو ساخته شده، گیف‌های آن را به‌روز می‌کند.)</string>
     <string name="gif_replace_dialog_confirm">جایگزینی</string>
+    <string name="pack_share_confirm_title">این بسته وارد شود؟</string>
+    <string name="pack_share_confirm_body_language">برنامهٔ دیگری یک بستهٔ زبان به CleverKeys فرستاده است: %1$s. فقط اگر به منبع آن اعتماد دارید واردش کنید.</string>
+    <string name="pack_share_confirm_body_voice">برنامهٔ دیگری یک بستهٔ صوتی به CleverKeys فرستاده است: %1$s. فقط اگر به منبع آن اعتماد دارید واردش کنید.</string>
+    <string name="pack_share_confirm_body_gif">برنامهٔ دیگری یک بستهٔ گیف به CleverKeys فرستاده است: %1$s. فقط اگر به منبع آن اعتماد دارید واردش کنید.</string>
+    <string name="pack_share_confirm_replaces">جایگزین بستهٔ نصب‌شدهٔ %1$s می‌شود.</string>
+    <string name="pack_share_confirm_import">وارد کردن</string>
     <string name="gif_toast_pack_removed">بستهٔ گیف برداشته شد</string>
     <string name="gif_toast_all_removed">همهٔ داده‌های گیف حذف شد</string>
     <string name="privacy_error_loading_data">خطا در بارگذاری داده‌ها: %1$s</string>
@@ -1533,15 +1583,12 @@
     <string name="backup_headless_init_failed">خطا در راه‌اندازی: %1$s</string>
     <string name="backup_headless_no_password">ابتدا در تنظیمات ← پشتیبان‌گیری و بازیابی یک گذرواژهٔ پشتیبان تعیین کنید</string>
     <string name="backup_headless_throttled">درخواست پشتیبان‌گیری محدود شد — کمی بعد دوباره تلاش کنید</string>
+    <string name="backup_intents_message">این پشتیبان کلیدهایی اضافه می‌کند که برنامه‌های دیگر را اجرا می‌کنند. فشردن این کلیدها اینتنت‌های زیر را اجرا می‌کند. فقط اگر به منبع این پشتیبان اعتماد دارید آن را وارد کنید.</string>
+    <string name="backup_intents_import">در هر صورت وارد شود</string>
+    <string name="backup_intents_declined">وارد کردن لغو شد. چیزی تغییر نکرد.</string>
     <string name="backup_headless_plaintext_rejected">وارد کردن ناموفق بود: پشتیبان‌های متن ساده از راه خودکارسازی پذیرفته نمی‌شوند — از دکمهٔ وارد کردن در برنامه استفاده کنید</string>
     <string name="backup_headless_invalid_base64">دادهٔ base64 نامعتبر: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">دادهٔ پشتیبان خراب</string>
     <string name="backup_headless_reason_unreadable">فایل قابل خواندن نیست</string>
-    <string name="backup_headless_reason_access_denied">دسترسی رد شد</string>
-    <string name="backup_headless_reason_io">خطای ورودی/خروجی</string>
-    <string name="backup_headless_reason_invalid_input">ورودی نامعتبر</string>
-    <string name="backup_headless_reason_see_logcat">logcat را ببینید</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">واژه‌نامه‌ها برون‌بری شد: %1$d سفارشی + %2$d غیرفعال</string>
     <string name="backup_headless_dict_export_failed">برون‌بری واژه‌نامه ناموفق بود: %1$s</string>
@@ -1831,7 +1878,7 @@
     <string name="action_type_key_event">رویداد کلید</string>
     <string name="action_type_key_event_desc">ارسال رویداد خام کلید (پیشرفته)</string>
     <string name="action_type_intent_desc">ارسال اینتنت اندروید (پیشرفته)</string>
-    <string name="action_type_timestamp_desc">درج تاریخ/زمان قالب‌بندی‌شده با الگوی SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">درج تاریخ/زمان قالب‌بندی‌شده با الگوی DateTimeFormatter</string>
     <string name="swipe_direction_north">شمال</string>
     <string name="swipe_direction_northeast">شمال‌شرق</string>
     <string name="swipe_direction_east">شرق</string>
@@ -1845,8 +1892,9 @@
     <string name="short_swipe_intent_no_app">برنامه‌ای برای این مورد یافت نشد: %1$s</string>
     <string name="short_swipe_intent_app_not_found">برنامهٔ مقصد اینتنت یافت نشد</string>
     <string name="short_swipe_intent_permission_denied">اجازهٔ اجرای اینتنت داده نشد</string>
+    <string name="short_swipe_intent_termux_refused">Termux نپذیرفت: CleverKeys اجازهٔ RUN_COMMAND برنامهٔ Termux را ندارد</string>
     <string name="short_swipe_intent_missing_target">اینتنت باید یک action یا یک package name داشته باشد</string>
-    <string name="short_swipe_intent_package_missing">بسته نصب نشده است: %1$s</string>
+    <string name="short_swipe_intent_own_app">اینتنت نمی‌تواند خود CleverKeys یا کنش‌های داخلی آن را باز کند. به‌جای آن فرمان مربوط را اختصاص دهید.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI نامعتبر (بدون scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">خواندن مورد سنجاق‌شده ناموفق بود</string>
     <string name="intent_preset_open_browser">باز کردن مرورگر</string>
@@ -2785,6 +2833,9 @@
     <string name="voice_pack_languages">زبان‌ها: %1$s</string>
     <string name="voice_pack_license">مجوز: %1$s</string>
     <string name="voice_pack_notice">مجوز و اطلاعیه</string>
+    <string name="voice_pack_remove_title">حذف %1$s؟</string>
+    <string name="voice_pack_remove_body">پرونده‌های این بسته از این دستگاه حذف می‌شوند. ورودی صوتی به یک بستهٔ صوتی نیاز دارد. می‌توانید بعداً این بسته را دوباره وارد کنید.</string>
+    <string name="voice_pack_busy">وارد کردن یا حذف یک بستهٔ صوتی دیگر هنوز در حال انجام است. پس از پایان آن دوباره امتحان کنید.</string>
     <string name="voice_pack_unsupported">%1$s به نسخهٔ جدیدتری از CleverKeys نیاز دارد و قابل استفاده نیست.</string>
     <string name="voice_permission_blocked_desc">دسترسی به میکروفون برای CleverKeys مسدود است. برای استفاده از ورودی صوتی، آن را در تنظیمات سیستم مجاز کنید.</string>
     <string name="voice_open_app_settings">باز کردن تنظیمات برنامه</string>

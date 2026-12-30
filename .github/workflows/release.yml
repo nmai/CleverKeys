@@ -34,8 +34,10 @@ on:
         required: false
         default: 0
 
+# Read-only for every job but `publish`, which creates the release (audit 2026-12-24, M-62): the
+# build runs plugins, dependencies and scripts, and needs no write access to the repository.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}-${{ inputs.mode || 'tag' }}
@@ -160,8 +162,10 @@ jobs:
     - name: Run pure JVM tests
       run: ./gradlew runPureTests --stacktrace
 
+    # One job here, three in ci.yml. It took 14 min on 2026-12-24 and over 20 on a slower runner the
+    # next day (dry run 51732822847, stopped by the old limit); the limit only catches a hang.
     - name: Run MockK tests
-      timeout-minutes: 20
+      timeout-minutes: 45
       run: ./gradlew runMockTests --stacktrace
 
     - name: Run Android lint and compile instrumented tests
@@ -476,15 +480,22 @@ jobs:
           } >> CHANGELOG.md
         fi
 
-        # The per-version fastlane changelog is the single source of truth for BOTH the
-        # GitHub release body and F-Droid's in-app "What's New" (materialized per version by
-        # scripts/prepare-release.sh). Do NOT read the mutable repo-root RELEASE_NOTES.md
-        # here: a stale RELEASE_NOTES.md (left at v1.2.9) once shadowed the correct fastlane
+        # The GitHub body is docs/release-notes/v<version>.md when that file exists (detailed
+        # notes, 2026-12-27), else the per-version fastlane changelog, which F-Droid shows
+        # in-app and limits to 500 characters (materialized by scripts/prepare-release.sh).
+        # Both carry the version in their name. Do NOT read the mutable repo-root
+        # RELEASE_NOTES.md here: a stale one (left at v1.2.9) once shadowed the correct fastlane
         # file and shipped v1.2.9 text as the v1.4.0 release body. arm64 ABI suffix = 2.
+        # The notes must hold no "Version:" text: F-Droid's bot reads the first one on the page
+        # (ReleaseNotesSdkTextTest).
+        DETAILED_NOTES="docs/release-notes/v${{ env.VERSION }}.md"
         CHANGELOG_CODE=$((${{ env.VERSION_CODE }} * 10 + 2))
         CHANGELOG_FILE="fastlane/metadata/android/en-US/changelogs/${CHANGELOG_CODE}.txt"
 
-        if [ -f "$CHANGELOG_FILE" ]; then
+        if [ -f "$DETAILED_NOTES" ]; then
+          cat "$DETAILED_NOTES" >> CHANGELOG.md
+          echo "📋 Read detailed notes from $DETAILED_NOTES"
+        elif [ -f "$CHANGELOG_FILE" ]; then
           cat "$CHANGELOG_FILE" >> CHANGELOG.md
           echo "📋 Read changelog from $CHANGELOG_FILE"
         else
@@ -625,6 +636,8 @@ jobs:
     needs: build
     if: github.event_name == 'push' || inputs.mode == 'release-candidate'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     # The signing job runs in the `release` environment (audit H19). GitHub creates it
     # on first use with no rules; the maintainer then adds a required reviewer and moves
     # SIGNING_KEY, KEY_STORE_PASSWORD, KEY_PASSWORD and ALIAS into it as environment
@@ -665,8 +678,7 @@ jobs:
         path: .
 
     # The artifact keeps its paths: build/outputs/apk/release/*.apk and CHANGELOG.md.
-    # Sign the APKs with our release key after fixes
-    # inplace-fix.py already did zipalign with -P 16
+    # Sign the APKs with our release key, as Gradle built (and zipaligned) them.
     # The keystore exists only inside this step (repo health audit H19, 2026-12-02): it
     # used to be decoded before the Gradle build, where any plugin, dependency or build
     # script could read it. RELEASE_KEYSTORE stays unset so build.gradle builds unsigned
@@ -687,7 +699,7 @@ jobs:
         cd build/outputs/apk/release
         for apk in *.apk; do
           echo "Signing $apk..."
-          # Sign with apksigner (APK already zipaligned by inplace-fix.py)
+          # Sign with apksigner (AGP already zipaligned the APK)
           "$BUILD_TOOLS_DIR/apksigner" sign \
             --ks "$KS" \
             --ks-pass env:KS_PASS \

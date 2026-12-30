@@ -104,8 +104,9 @@ class KeyValueParserTest {
             tribixbite.cleverkeys.customization.SwipeDirection.N, "open",
             tribixbite.cleverkeys.customization.ActionType.INTENT, json)
         val key = KeyValueParser.parse(tribixbite.cleverkeys.customization.XmlAttributeMapper.layoutValue(mapping)!!)
-        assertThat(key.getKind()).isEqualTo(KeyValue.Kind.Macro)
-        assertThat(key.getMacro()[0].getString()).isEqualTo(tribixbite.cleverkeys.customization.IntentDefinition.INTENT_PREFIX + json)
+        assertThat(key.getKind()).isEqualTo(KeyValue.Kind.Intent)
+        assertThat(key.getString()).isEqualTo("open")
+        assertThat(key.getIntentFormat().json).isEqualTo(json)
     }
 
     // =========================================================================
@@ -255,7 +256,7 @@ class KeyValueParserTest {
     // =========================================================================
     // E. Intent Definitions
     // =========================================================================
-    // `label:intent:'json'` parses to a string key carrying INTENT_PREFIX + json
+    // `label:intent:'json'` parses to an intent key holding the json
     // (exportedIntentPreservesJsonQuotesAndBackslashes below); KeyEventHandler starts it
     // (KeyEventHandlerLayoutIntentTest). The old note here about QUOTED_PAT not consuming the
     // opening quote predates parseQuotedPayload.
@@ -774,5 +775,15 @@ class KeyValueParserTest {
             assertThat(flag).isGreaterThan(0)
             assertThat(flag and (flag - 1)).isEqualTo(0)
         }
+    }
+
+    /** Audit 2026-12-24 L-23: every prefixed payload compiled its regular expression again. */
+    @Test
+    fun parseQuotedPayloadUsesCachedPatternAndParsesEscapes() {
+        val src = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt")
+        assertThat(SourceScan.functionBody(src, "private fun parseQuotedPayload(")).doesNotContain("Pattern.compile")
+        assertThat(KeyValueParser.parse("x:timestamp:'h \\'o\\' '").getTimestampFormat().pattern).isEqualTo("h 'o' ")
+        assertThat(KeyValueParser.parse(":template symbol='x':'a\\\\b'").getTemplateFormat().template).isEqualTo("a\\b")
+        assertThat(KeyValueParser.parse("x:intent:'{}'").getIntentFormat().json).isEqualTo("{}")
     }
 }

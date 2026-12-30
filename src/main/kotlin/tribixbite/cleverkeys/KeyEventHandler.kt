@@ -16,15 +16,13 @@ import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import tribixbite.cleverkeys.clipboard.PrivateCopyDispatch
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 class KeyEventHandler(
     private val recv: IReceiver
 ) : Config.IKeyEventHandler, ClipboardHistoryService.ClipboardPasteCallback {
 
     /**
-     * Starts a layout key's intent (`label:intent:'json'`, see [IntentDefinition.layoutIntentJson])
+     * Starts a layout key's intent (`label:intent:'json'`, [KeyValue.Kind.Intent])
      * with the custom short swipe's implementation; tests replace it.
      */
     internal var layoutIntentRunner: (Context, String) -> Boolean =
@@ -67,6 +65,13 @@ class KeyEventHandler(
      */
     var learningHooks: LearningHooks? = null
 
+    /**
+     * Told before a key ([endsBarPrompt]), a clipboard-pane paste or a custom short swipe edits the
+     * text or moves the caret: the service lets a running dictation keep its underlined
+     * words first, because the edit would replace them.
+     */
+    var onUserEdit: (() -> Unit)? = null
+
     /** Track last typed character and timestamp for double-space-to-period feature */
     private var lastTypedChar: Char = '\u0000'
     private var lastTypedTimestamp: Long = 0L
@@ -80,8 +85,14 @@ class KeyEventHandler(
     fun started(info: EditorInfo) {
         editorEpoch++
         val conn = recv.getCurrentInputConnection()
+        val macro = macroSession
+        // Another app: the macro's remaining steps are not for it. Its auto-capitalisation starts
+        // below from the new field alone, so the macro's end does not resume the old field's.
+        if (macro != null && macroLeftItsApp(macro, info)) endMacros(macro, resumeAutocap = conn == null)
         if (conn != null) {
             autocap.started(info, conn)
+            // A field the macro itself moved to, or a restart of its own: still paused for its steps.
+            macroSession?.let { it.autocapPaused = autocap.pause() }
         }
         moveCursorForceFallback = shouldMoveCursorForceFallback(info)
     }
@@ -116,7 +127,7 @@ class KeyEventHandler(
     override fun key_down(key: KeyValue?, isSwipe: Boolean) {
         if (key == null) return
         // D4: the space-bar slider moves the caret on key down, before any key up.
-        if (key.getKind() == KeyValue.Kind.Slider) learningHooks?.dismissBarPrompt()
+        if (key.getKind() == KeyValue.Kind.Slider) onUserEditStarting()
 
         // Stop auto capitalisation when pressing some keys
         when (key.getKind()) {
@@ -148,20 +159,13 @@ class KeyEventHandler(
         // D4: any key that types, deletes, moves the caret, edits or submits ends a dismissable bar
         // prompt before it acts. Modifiers, compose and layout/pane events (Kind.Event other than
         // the IME action) change no text, so they leave it.
-        if (endsBarPrompt(key)) learningHooks?.dismissBarPrompt()
+        if (endsBarPrompt(key)) onUserEditStarting()
 
         when (key.getKind()) {
             KeyValue.Kind.Char -> sendText(key.getChar().toString(), isKeyRepeat)
-            KeyValue.Kind.String -> {
-                // An exported INTENT short swipe is a string key carrying the intent's JSON: start
-                // it, never type it (it typed `__intent__:{…}` before 2026-10-30).
-                val intentJson = tribixbite.cleverkeys.customization.IntentDefinition.layoutIntentJson(key.getString())
-                if (intentJson != null) {
-                    recv.getContext()?.let { layoutIntentRunner(it, intentJson) }
-                } else {
-                    sendText(key.getString(), isKeyRepeat)
-                }
-            }
+            // Always typed, whatever the text says: only a Kind.Intent key starts an intent.
+            KeyValue.Kind.String -> sendText(key.getString(), isKeyRepeat)
+            KeyValue.Kind.Intent -> recv.getContext()?.let { layoutIntentRunner(it, key.getIntentFormat().json) }
             KeyValue.Kind.Event -> {
                 if (key.getEvent() == KeyValue.Event.ACTION && isInlineFieldActive()) {
                     // Behind an inline field the action (Go / Search / Send: the Enter key of a
@@ -264,7 +268,15 @@ class KeyEventHandler(
                     if (key.getKeyevent() == KeyEvent.KEYCODE_V && (metaState and KeyEvent.META_CTRL_ON) != 0) {
                         learningHooks?.onTextPasted()
                     }
-                    send_key_down_up(key.getKeyevent())
+                    if (key.getKeyevent() == KeyEvent.KEYCODE_DEL && onlyShiftIsHeld() && !isTerminalStyleEditor()) {
+                        // Shift for the next letter (auto-capitalisation after `abc. `, or a tap) is
+                        // no part of Backspace: a Compose text field ignores Shift+Backspace, so the
+                        // first press deleted nothing (rc.4, Note10+, 2026-12-26). Terminals and
+                        // remote desktops still get the chord.
+                        send_key_down_up(KeyEvent.KEYCODE_DEL, 0)
+                    } else {
+                        send_key_down_up(key.getKeyevent())
+                    }
                     // Handle backspace for word prediction
                     if (key.getKeyevent() == KeyEvent.KEYCODE_DEL) {
                         // SAS-1: backspace invalidates the pending auto-space swallow
@@ -283,13 +295,20 @@ class KeyEventHandler(
             KeyValue.Kind.Editing -> handleEditingKey(key.getEditing())
             KeyValue.Kind.Compose_pending -> recv.set_compose_pending(true)
             KeyValue.Kind.Slider -> handleSlider(key.getSlider(), key.getSliderRepeat(), false)
-            KeyValue.Kind.Macro -> evaluateMacro(key.getMacro())
+            KeyValue.Kind.Macro -> evaluateMacro(key.getMacro(), oldMods)
             KeyValue.Kind.Template -> execute_template(key.getTemplateFormat().template)
             KeyValue.Kind.Timestamp -> handleTimestampKey(key.getTimestampFormat())
             else -> {} // Handle Hangul_initial, Hangul_medial, Placeholder
         }
 
-        updateMetaState(oldMods)
+        // While a macro runs the user's modifiers stay up between its steps ([MacroSession]).
+        updateMetaState(if (macroSession != null) Pointers.Modifiers.EMPTY else oldMods)
+    }
+
+    /** The user is about to edit the text or move the caret: a dictation's tail and a bar prompt end first. */
+    private fun onUserEditStarting() {
+        onUserEdit?.invoke()
+        learningHooks?.dismissBarPrompt()
     }
 
     /** Whether releasing [key] ends a dismissable bar prompt (see [key_up]). */
@@ -297,19 +316,21 @@ class KeyEventHandler(
         KeyValue.Kind.Modifier, KeyValue.Kind.Compose_pending -> false
         KeyValue.Kind.Event -> key.getEvent() == KeyValue.Event.ACTION
         KeyValue.Kind.Char, KeyValue.Kind.String, KeyValue.Kind.Keyevent, KeyValue.Kind.Editing,
-        KeyValue.Kind.Slider, KeyValue.Kind.Macro, KeyValue.Kind.Template, KeyValue.Kind.Timestamp -> true
+        KeyValue.Kind.Slider, KeyValue.Kind.Macro, KeyValue.Kind.Template, KeyValue.Kind.Timestamp,
+        KeyValue.Kind.Intent -> true
         else -> false
     }
 
     override fun mods_changed(mods: Pointers.Modifiers) {
-        updateMetaState(mods)
+        val macro = macroSession
+        if (macro != null) macro.heldMods = mods else updateMetaState(mods)
     }
 
     /** The clipboard service's messages go to the bar while the keyboard is shown (Pixel r31). */
     override fun showClipboardMessage(message: String): Boolean = recv.showClipboardBarMessage(message)
 
     override fun paste_from_clipboard_pane(content: String) {
-        learningHooks?.dismissBarPrompt()
+        onUserEditStarting()
         // Exit clipboard search mode before pasting to target field
         // Otherwise send_text routes to search box instead of target
         if (recv.isClipboardSearchMode()) {
@@ -331,7 +352,7 @@ class KeyEventHandler(
         mediaPath: String,
         isPrivate: Boolean,
     ): Boolean {
-        learningHooks?.dismissBarPrompt()
+        onUserEditStarting()
         if (recv.isClipboardSearchMode()) {
             recv.exitClipboardSearchMode()
         }
@@ -430,10 +451,15 @@ class KeyEventHandler(
             if (!isInlineFieldActive()) postMetaDownToApp(key)
         } else {
             metaState = metaState and key.metaFlags.inv()
-            if ((appMetaState and key.metaFlags) == 0) return
-            appMetaState = appMetaState and key.metaFlags.inv()
-            postKeyEvent(KeyEvent.ACTION_UP, key.eventCode, appMetaState)
+            postMetaUpToApp(key)
         }
+    }
+
+    /** Sends [key]'s UP to the app if it saw its DOWN; the UP no longer carries the modifier. */
+    private fun postMetaUpToApp(key: MetaKey) {
+        if ((appMetaState and key.metaFlags) == 0) return
+        appMetaState = appMetaState and key.metaFlags.inv()
+        postKeyEvent(KeyEvent.ACTION_UP, key.eventCode, appMetaState)
     }
 
     /** Sends [key]'s DOWN to the app and records that it saw it (not recorded with no connection: nothing was seen). */
@@ -468,6 +494,10 @@ class KeyEventHandler(
         sendMetaKey(key, down)
     }
 
+    /** Shift is held, latched or locked, and no other modifier is. */
+    private fun onlyShiftIsHeld(): Boolean =
+        metaState != 0 && (metaState and MetaKey.SHIFT.metaFlags.inv()) == 0
+
     /**
      * A key event sent to the app with the modifiers held now. Behind an inline field (only
      * system and media keys get this far there) it carries the modifiers the APP saw, not the
@@ -477,10 +507,33 @@ class KeyEventHandler(
         send_key_down_up(keyCode, if (isInlineFieldActive()) appMetaState else metaState)
     }
 
-    /** Ignores currently pressed system modifiers. */
+    /**
+     * Sends [keyCode] with exactly [metaState], whatever modifiers are held. A modifier in it that
+     * the app has not seen go down (a chord the keyboard makes itself: the terminal word delete's
+     * Ctrl+W, an undo's Ctrl+Z) is pressed before the key and released after it, as a hardware
+     * keyboard does. Without the pair a Flutter app (RustDesk) presses the modifier itself to match
+     * the key's meta state, and nothing ever releases it (audit 2026-12-24, H-10). A modifier the
+     * app already saw, held, latched or locked, gets no second DOWN and no early UP, and a key with
+     * no modifier in [metaState] is still two events.
+     *
+     * A chord also releases, around itself, each modifier the app saw go down that [metaState] does
+     * not have: with Shift locked, an undo's Ctrl+Z was a redo to an app that keeps its own record
+     * of the keys (a remote desktop). Only for a chord: a plain key ([metaState] 0) would put a
+     * Shift UP and DOWN around every terminal Backspace.
+     */
     fun send_key_down_up(keyCode: Int, metaState: Int) {
+        val pressed = MetaKey.values().filter {
+            (metaState and it.metaFlags) != 0 && (appMetaState and it.metaFlags) == 0
+        }
+        val released = if (metaState == 0) emptyList() else MetaKey.values().filter {
+            (metaState and it.metaFlags) == 0 && (appMetaState and it.metaFlags) != 0
+        }
+        released.forEach(::postMetaUpToApp)
+        pressed.forEach(::postMetaDownToApp)
         sendKeyevent(KeyEvent.ACTION_DOWN, keyCode, metaState)
         sendKeyevent(KeyEvent.ACTION_UP, keyCode, metaState)
+        pressed.asReversed().forEach(::postMetaUpToApp)
+        released.asReversed().forEach(::postMetaDownToApp)
     }
 
     private fun sendKeyevent(eventAction: Int, eventCode: Int, metaState: Int) {
@@ -1173,6 +1226,8 @@ class KeyEventHandler(
      * swallowed — never sent to the app behind the panel.
      */
     private fun handleInlineShortcut(keyCode: Int) {
+        // Only Ctrl (with or without Shift) names these: Alt+V, Meta+C or Ctrl+Alt+X is another chord.
+        if ((metaState and SYSTEM_META and KeyEvent.META_CTRL_ON.inv()) != 0) return
         val shifted = (metaState and KeyEvent.META_SHIFT_ON) != 0
         val editing = when (keyCode) {
             KeyEvent.KEYCODE_V -> KeyValue.Editing.PASTE
@@ -1671,16 +1726,12 @@ class KeyEventHandler(
         }
     }
 
-    /**
-     * Handle timestamp key: format current date/time and insert as text.
-     * Uses Java DateTimeFormatter patterns (e.g., "yyyy-MM-dd", "HH:mm:ss").
-     * Requires Android API 26+ for java.time APIs.
-     */
     internal fun isCurrentEditor(ic: InputConnection, info: EditorInfo): Boolean = recv.getCurrentInputConnection() === ic && recv.getCurrentEditorInfo() === info
 
     override fun execute_suffix(suffix: String): Boolean {
         // A suffix rewrites the committed word and its auto-space in place: impossible in a
         // terminal-style (blind) field, where only appended text and key events arrive.
+        onUserEdit?.invoke()
         val success = canUseEditorActions() && !isTerminalStyleEditor() &&
             learningHooks?.appendSuffix(suffix) == true
         if (!success) recv.getContext()?.let { recv.showPrivateCopyFeedback(it.getString(R.string.dynamic_action_unavailable)) }
@@ -1694,6 +1745,7 @@ class KeyEventHandler(
      * when no inline field is active; the caller then commits it to the app as before.
      */
     override fun insert_inline_text(text: String): Boolean {
+        onUserEdit?.invoke() // also when the caller commits it to the app
         if (!isInlineFieldActive()) return false
         sendText(text)
         return true
@@ -1708,37 +1760,21 @@ class KeyEventHandler(
         val capturedEpoch = editorEpoch
         val inline = recv.isClipboardTagMode() || recv.isClipboardEditMode() || recv.isClipboardSearchMode() || recv.isEmojiPaneOpen() || recv.isGifPaneOpen()
         val success = !inline && ic != null && editor != null &&
-            tribixbite.cleverkeys.customization.DynamicTemplate.execute(template, context, ic, editor, onEditing = { learningHooks?.onExplicitEdit(); recv.onExplicitEditStarted() }) {
+            tribixbite.cleverkeys.customization.DynamicTemplate.execute(template, context, ic, editor, onEditing = { onUserEdit?.invoke(); learningHooks?.onExplicitEdit(); recv.onExplicitEditStarted() }) {
                 editorEpoch == capturedEpoch && recv.getCurrentInputConnection() === ic && recv.getCurrentEditorInfo() === editor
             }
         if (!success) recv.showPrivateCopyFeedback(context.getString(R.string.dynamic_action_unavailable))
         return success
     }
 
+    /**
+     * Handle timestamp key: format current date/time and insert as text.
+     * Patterns: [tribixbite.cleverkeys.customization.TimestampFormatter].
+     */
     private fun handleTimestampKey(format: KeyValue.TimestampFormat) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            // Fallback for API < 26: use SimpleDateFormat
-            try {
-                val sdf = java.text.SimpleDateFormat(format.pattern, java.util.Locale.getDefault())
-                val formattedTime = sdf.format(java.util.Date())
-                sendText(formattedTime)
-            } catch (e: Exception) {
-                android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}", e)
-                sendText(format.pattern) // Fall back to showing the pattern itself
-            }
-            return
-        }
-
-        // API 26+: Use modern java.time API
-        try {
-            val formatter = DateTimeFormatter.ofPattern(format.pattern)
-            val now = LocalDateTime.now()
-            val formattedTime = now.format(formatter)
-            sendText(formattedTime)
-        } catch (e: Exception) {
-            android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}", e)
-            sendText(format.pattern) // Fall back to showing the pattern itself
-        }
+        val text = tribixbite.cleverkeys.customization.TimestampFormatter.format(format.pattern)
+        if (text == null) android.util.Log.w("KeyEventHandler", "Invalid timestamp format: ${format.pattern}")
+        sendText(text ?: format.pattern) // show the pattern itself, so the user sees what is wrong
     }
 
     /** Query the cursor position. The extracted text is empty. Returns [null] if
@@ -1897,22 +1933,64 @@ class KeyEventHandler(
         }
     }
 
-    private fun evaluateMacro(keys: Array<KeyValue>) {
+    /**
+     * The macros running now (one, or several started before the first ended), and what comes back
+     * after the last of them. Their steps run 33 ms apart, so meanwhile:
+     *  - the user's modifiers are up ([heldMods] keeps them current): a macro ignores them, and
+     *    pressed again between the steps the app saw a burst of modifier taps;
+     *  - auto-capitalisation is paused; [autocapPaused] is [Autocapitalisation.pause]'s answer for
+     *    the field typing is in now. One pause for all: a second one would answer "was off".
+     */
+    private class MacroSession(var heldMods: Pointers.Modifiers, val appPackage: String?) {
+        var running = 0
+        var autocapPaused = false
+        /** A step started an intent: the macro means to go on in the app it opens. */
+        var opensAnotherApp = false
+    }
+
+    private var macroSession: MacroSession? = null
+
+    /**
+     * Whether the user or the system moved to another app under a running macro. Another field of
+     * the same app is no reason to stop: a login macro's Tab, one-time-code boxes that advance
+     * after each digit, and apps that restart their own field all change it on purpose.
+     */
+    private fun macroLeftItsApp(macro: MacroSession, info: EditorInfo?): Boolean =
+        info != null && !macro.opensAnotherApp && info.packageName != macro.appPackage
+
+    /** The last macro finished, or its app was left: the modifiers held now go down again. */
+    private fun endMacros(macro: MacroSession, resumeAutocap: Boolean) {
+        macroSession = null
+        updateMetaState(macro.heldMods)
+        if (resumeAutocap) autocap.unpause(macro.autocapPaused)
+    }
+
+    /** Runs [keys] without the modifiers held at the time; [heldMods] come back after the macro. */
+    private fun evaluateMacro(keys: Array<KeyValue>, heldMods: Pointers.Modifiers) {
         if (keys.isEmpty()) return
 
-        // Ignore modifiers that are activated at the time the macro is evaluated
-        mods_changed(Pointers.Modifiers.EMPTY)
-        evaluateMacroLoop(keys, 0, Pointers.Modifiers.EMPTY, autocap.pause())
+        val macro = macroSession ?: MacroSession(heldMods, recv.getCurrentEditorInfo()?.packageName).also {
+            macroSession = it
+            it.autocapPaused = autocap.pause()
+        }
+        macro.running++
+        updateMetaState(Pointers.Modifiers.EMPTY)
+        evaluateMacroLoop(macro, keys, 0, Pointers.Modifiers.EMPTY)
     }
 
     /** Evaluate the macro asynchronously to make sure events are processed in the right order.
      * Always applies a delay between keys to avoid race conditions. */
     private fun evaluateMacroLoop(
+        macro: MacroSession,
         keys: Array<KeyValue>,
         i: Int,
-        mods: Pointers.Modifiers,
-        autocapPaused: Boolean
+        mods: Pointers.Modifiers
     ) {
+        if (macroSession !== macro) return // ended by a move to another app
+        if (macroLeftItsApp(macro, recv.getCurrentEditorInfo())) {
+            endMacros(macro, resumeAutocap = true)
+            return
+        }
         var currentI = i
         var currentMods = mods
 
@@ -1925,6 +2003,7 @@ class KeyEventHandler(
                 }
                 currentMods = currentMods.with_extra_mod(kv)
             } else {
+                if (kv.getKind() == KeyValue.Kind.Intent) macro.opensAnotherApp = true
                 key_down(kv, false)
                 key_up(kv, currentMods)
                 currentMods = Pointers.Modifiers.EMPTY
@@ -1934,14 +2013,14 @@ class KeyEventHandler(
         currentI++
         if (currentI >= keys.size) {
             // Stop looping
-            autocap.unpause(autocapPaused)
+            if (--macro.running == 0 && macroSession === macro) endMacros(macro, resumeAutocap = true)
         } else {
             // Always add a delay before sending the next key to avoid race conditions
             // causing keys to be handled in the wrong order. KeyEvent handling is
             // scheduled differently than other edit functions, so consistent delay
             // ensures proper ordering for all key types.
             recv.getHandler().postDelayed({
-                evaluateMacroLoop(keys, currentI, currentMods, autocapPaused)
+                evaluateMacroLoop(macro, keys, currentI, currentMods)
             }, 1000 / 30)
         }
     }
@@ -1978,7 +2057,7 @@ class KeyEventHandler(
             return true
         }
         // Godot editor: Doesn't handle setSelection() but returns true.
-        return info.packageName.startsWith("org.godotengine.editor")
+        return info.packageName?.startsWith("org.godotengine.editor") == true // null from some apps
     }
 
     /**
