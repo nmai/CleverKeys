@@ -482,6 +482,8 @@
     <string name="appearance_border_line_width_desc">按键边框的宽度（dp）。</string>
     <string name="autocorrect_enable_title">启用自动纠错</string>
     <string name="autocorrect_enable_desc">自动纠正拼写错误的单词。</string>
+    <string name="autocorrect_on_punctuation_title">标点前自动纠错</string>
+    <string name="autocorrect_on_punctuation_desc">输入句号、逗号或其他标点时，像按空格一样纠正前面的单词。</string>
     <string name="autocorrect_backspace_undo_title">退格撤销纠错</string>
     <string name="autocorrect_backspace_undo_desc">自动纠错后立即按退格键，可恢复原始单词。</string>
     <string name="autocorrect_min_word_length_title">最小单词长度</string>

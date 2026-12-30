@@ -499,6 +499,8 @@
     <string name="appearance_border_line_width_desc">Taustiņu apmales platums (dp)</string>
     <string name="autocorrect_enable_title">Iespējot autokorektūru</string>
     <string name="autocorrect_enable_desc">Automātiski labot nepareizi uzrakstītus vārdus</string>
+    <string name="autocorrect_on_punctuation_title">Labot pirms pieturzīmēm</string>
+    <string name="autocorrect_on_punctuation_desc">Punkts, komats vai cita pieturzīme izlabo vārdu pirms tās tāpat kā atstarpe</string>
     <string name="autocorrect_backspace_undo_title">Backspace atsauc autokorektūru</string>
     <string name="autocorrect_backspace_undo_desc">Nospiežot Backspace uzreiz pēc autokorektūras, tiek atjaunots sākotnējais vārds</string>
     <string name="autocorrect_min_word_length_title">Minimālais vārda garums</string>

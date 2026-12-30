@@ -22,10 +22,7 @@ CleverKeys autocorrect knows that **adjacent keys are more likely typos than dis
 
 ## How Autocorrect Works
 
-When you finish a word by pressing **space**:
-
-> Autocorrect runs at the space only. A word ended by punctuation (`teh,` or `teh.`) is committed as typed; correcting at punctuation is planned for 2.1.
-
+When you finish a word by pressing **space**, or by typing a **punctuation mark** after it (`teh,` → `the,`; see [Punctuation](#punctuation)):
 
 1. **Non-prose context check** — if the token at the cursor looks like a URL, email address, or file path (it contains `. / : @ # ? & = %` or digits), autocorrect skips it entirely. Domains and pasted-then-edited links never get "corrected".
 2. **Exact alias check** — if the typed word is a known contraction base (`dont`, `im`, `cant`), it expands directly (`don't`, `I'm`, `can't`).
@@ -45,6 +42,24 @@ When you finish a word by pressing **space**:
 10. **Frequency floor** — the winner must be a reasonably common word (see the slider below). Words you added yourself are exempt.
 11. **Alias rerouting** — if the winning candidate is a contraction base (`dont` → `don't`), the apostrophe form is returned.
 12. **Capitalization preservation** — `Teh` → `The`, `TEH` → `THE`.
+
+## Punctuation
+
+A period, comma or other mark after a word corrects it to the word space would have written:
+`. , ; : ! ? ) " ” » …`, and the Arabic and Indic marks. An `i` standing by itself gets its capital
+the same way (`so do i.` → `so do I.`).
+
+- **Web addresses and abbreviations.** A period or a colon can also be in the middle of
+  something: `github.com`, `i.e.`, `localhost:8080`. The word is corrected when you type the mark,
+  and if the next character is a letter, a digit or a sign such as `/`, your own letters come back:
+  `helo.` becomes `hello.`, then `helo.c` once you type the `c`.
+- **Not in web address and e-mail fields**, nor in terminals.
+- **Undo** works as after a space: tap your word in the prediction bar (still there after the space
+  that follows the mark), or press backspace right after the mark. The mark stays: `the,` → `teh,`.
+- `'` and `-` join words, and `(`, `/`, `@` and `_` are not the end of one, so none of them corrects.
+
+To correct at the space only, turn off **Correct Before Punctuation** in Settings →
+Auto-Correction.
 
 ## The Key Proximity System
 
@@ -151,6 +166,7 @@ All in the Settings → **Auto-Correction** section. Most users only ever touch 
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | **Enable Auto-Correction** (`autocorrect_enabled`) | on | Master toggle |
+| **Correct Before Punctuation** (`autocorrect_on_punctuation`) | on | A period, comma or other mark corrects the word before it, as space does. See [Punctuation](#punctuation) |
 | **Backspace Undo Autocorrect** (`backspace_undo_autocorrect`) | on | Backspace right after an autocorrection restores the word you typed |
 | **Minimum Word Length** (`autocorrect_min_word_length`) | 2 | Skip autocorrect on words shorter than this (2–5) |
 | **Starting Letter Accuracy** (`autocorrect_prefix_length`) | 0 | Letters at the start of a word that autocorrect keeps (0–4). `0` also fixes a wrong first letter (`wuestion → question`); `1` or more never does. |

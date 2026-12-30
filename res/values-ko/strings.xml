@@ -484,6 +484,8 @@
     <string name="appearance_border_line_width_desc">키 테두리의 너비（dp）</string>
     <string name="autocorrect_enable_title">자동 수정 활성화</string>
     <string name="autocorrect_enable_desc">철자가 틀린 단어를 자동으로 수정합니다</string>
+    <string name="autocorrect_on_punctuation_title">문장 부호 앞에서 수정</string>
+    <string name="autocorrect_on_punctuation_desc">마침표, 쉼표 등 문장 부호를 입력하면 스페이스와 마찬가지로 바로 앞 단어를 수정합니다</string>
     <string name="autocorrect_backspace_undo_title">백스페이스로 자동 수정 취소</string>
     <string name="autocorrect_backspace_undo_desc">자동 수정 직후 백스페이스를 누르면 원래 단어로 되돌아갑니다</string>
     <string name="autocorrect_min_word_length_title">최소 단어 길이</string>

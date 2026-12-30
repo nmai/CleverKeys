@@ -505,6 +505,8 @@
     <string name="appearance_border_line_width_desc">Breite der Tastenrahmen (dp)</string>
     <string name="autocorrect_enable_title">Autokorrektur aktivieren</string>
     <string name="autocorrect_enable_desc">Falsch geschriebene Wörter automatisch korrigieren</string>
+    <string name="autocorrect_on_punctuation_title">Vor Satzzeichen korrigieren</string>
+    <string name="autocorrect_on_punctuation_desc">Ein Punkt, Komma oder anderes Satzzeichen korrigiert das Wort davor, wie die Leertaste</string>
     <string name="autocorrect_backspace_undo_title">Rücktaste macht Autokorrektur rückgängig</string>
     <string name="autocorrect_backspace_undo_desc">Durch Drücken der Rücktaste unmittelbar nach einer Autokorrektur wird das ursprüngliche Wort wiederhergestellt</string>
     <string name="autocorrect_min_word_length_title">Minimale Wortlänge</string>

@@ -510,6 +510,8 @@
     <string name="appearance_border_line_width_desc">Lățimea chenarelor tastelor (dp)</string>
     <string name="autocorrect_enable_title">Activează corectarea automată</string>
     <string name="autocorrect_enable_desc">Corectează automat cuvintele greșite</string>
+    <string name="autocorrect_on_punctuation_title">Corectează înainte de punctuație</string>
+    <string name="autocorrect_on_punctuation_desc">Un punct, o virgulă sau alt semn de punctuație corectează cuvântul dinainte, la fel ca spațiul</string>
     <string name="autocorrect_backspace_undo_title">Anulează autocorectarea cu Backspace</string>
     <string name="autocorrect_backspace_undo_desc">Apăsarea Backspace imediat după autocorectare revine la cuvântul original</string>
     <string name="autocorrect_min_word_length_title">Lungime minimă cuvânt</string>

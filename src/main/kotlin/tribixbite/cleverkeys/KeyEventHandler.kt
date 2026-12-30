@@ -15,6 +15,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedText
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import tribixbite.cleverkeys.autocorrect.CorrectionMarks
 import tribixbite.cleverkeys.clipboard.PrivateCopyDispatch
 
 class KeyEventHandler(
@@ -1059,31 +1060,30 @@ class KeyEventHandler(
 
         // Verify the corrected word is still at cursor position (handles cursor-move edge case)
         val beforeCursor = conn.getTextBeforeCursor(correctedWord.length + 1, 0)?.toString() ?: ""
-        val charsToDelete = when {
-            // Word + trailing auto-space: "the " → delete 4 chars
-            beforeCursor.length > correctedWord.length &&
-                beforeCursor.endsWith(" ") &&
-                beforeCursor.dropLast(1).endsWith(correctedWord) -> correctedWord.length + 1
-            // Word without trailing space: "the" → delete 3 chars
-            beforeCursor.endsWith(correctedWord) -> correctedWord.length
+        // What completed the word: the space, or the mark of a correction made at punctuation
+        // ("the," → "teh,"). Empty when the cursor stands right after the word.
+        val separator = when {
+            beforeCursor.length > correctedWord.length && beforeCursor.dropLast(1).endsWith(correctedWord) &&
+                (beforeCursor.last() == ' ' || CorrectionMarks.completesWord(beforeCursor.last())) ->
+                beforeCursor.takeLast(1)
+            beforeCursor.endsWith(correctedWord) -> ""
             // Text changed since autocorrect (cursor moved, user typed more) — don't undo
             else -> return false
         }
 
-        // Replace corrected word with original, preserving trailing space if present
-        deleteBeforeCursor(conn, charsToDelete)
-        val replacement = if (charsToDelete > correctedWord.length) "$originalWord " else originalWord
-        conn.commitText(replacement, 1)
+        // Replace corrected word with original, preserving the separator if present
+        deleteBeforeCursor(conn, correctedWord.length + separator.length)
+        conn.commitText(originalWord + separator, 1)
 
         // Clear all undo state to prevent double-undo
         // SAS-1: text was rewritten by the undo — invalidate the pending auto-space
         recv.setLastSpaceAutoInserted(false)
         recv.clearAutocorrectUndoState()
         // W2: the correction was rejected. Roll it back and — when the restored word is complete
-        // (trailing space kept) — learn the original instead, as the bar-tap undo does.
+        // (its separator kept) — learn the original instead, as the bar-tap undo does.
         // The editor rides along: the restored word's learn records where it sits (Note10+ F4).
         learningHooks?.onAutocorrectUndone(
-            correctedWord, originalWord, originalCompleted = charsToDelete > correctedWord.length, ic = conn,
+            correctedWord, originalWord, originalCompleted = separator.isNotEmpty(), ic = conn,
             editorInfo = recv.getCurrentEditorInfo()
         )
         recv.handle_backspace()
@@ -2127,7 +2127,7 @@ class KeyEventHandler(
 
         /**
          * Backspace reverted [correctedWord] to [originalWord] (#110 autocorrect undo).
-         * [originalCompleted] is true when the restored word kept its trailing space. [ic] is the
+         * [originalCompleted] is true when the restored word kept its space or mark. [ic] is the
          * editor AFTER the restore (null when there is none): the restored word's learn records
          * where it sits, so deleting it by hand later takes that learning back too. [editorInfo]
          * is the field's: the "Add “x” to dictionary?" offer that follows every autocorrect undo

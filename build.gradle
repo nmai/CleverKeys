@@ -1060,6 +1060,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.MorphologyTest',
     'tribixbite.cleverkeys.autocorrect.FrequencyFloorTest',
     'tribixbite.cleverkeys.autocorrect.AutocorrectContextGuardTest',
+    'tribixbite.cleverkeys.autocorrect.CorrectionMarksTest',
     'tribixbite.cleverkeys.LanguagePreferenceKeysReverseLookupTest',
     'tribixbite.cleverkeys.BucketBSourceContractTest',
     // #134 residual (2026-09-05): the customization screen's IME entry path must use
@@ -2184,6 +2185,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BlindFieldPolicyTest',
     // 2026-10-11: the typed-word bar highlights what space commits (handler end to end).
     'tribixbite.cleverkeys.TypedBarHighlightHandlerTest',
+    // "Correct Before Punctuation": a mark corrects the word before it, with both undos.
+    'tribixbite.cleverkeys.PunctuationCorrectionTest',
     // r37 (2026-11-30): a contraction / elision of an active language typed in full is kept at
     // the space (en+fr `c'est` became the English `cest`), with no add chip.
     'tribixbite.cleverkeys.TypedContractionKeptTest',

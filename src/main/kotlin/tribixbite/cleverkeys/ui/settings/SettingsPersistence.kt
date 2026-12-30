@@ -235,6 +235,9 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             "autocorrect_enabled" -> {
                 autoCorrectEnabled = prefs.getSafeBoolean(key, Defaults.AUTOCORRECT_ENABLED)
             }
+            "autocorrect_on_punctuation" -> {
+                autocorrectOnPunctuation = prefs.getSafeBoolean(key, Defaults.AUTOCORRECT_ON_PUNCTUATION)
+            }
             "custom_terminal_packages" -> {
                 customTerminalPackages = prefs.getSafeString(key, Defaults.CUSTOM_TERMINAL_PACKAGES)
             }
@@ -460,6 +463,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         deleteWordUrlPairs = prefs.getSafeBoolean("delete_word_url_pairs", Defaults.DELETE_WORD_URL_PAIRS)
         suggestionBarOpacity = Config.safeGetInt(prefs, "suggestion_bar_opacity", Defaults.SUGGESTION_BAR_OPACITY)
         autoCorrectEnabled = prefs.getSafeBoolean("autocorrect_enabled", Defaults.AUTOCORRECT_ENABLED)
+        autocorrectOnPunctuation = prefs.getSafeBoolean("autocorrect_on_punctuation", Defaults.AUTOCORRECT_ON_PUNCTUATION)
         customTerminalPackages = prefs.getSafeString("custom_terminal_packages", Defaults.CUSTOM_TERMINAL_PACKAGES)
         imeDefaultPromptEnabled = prefs.getSafeBoolean("ime_default_prompt_enabled", Defaults.IME_DEFAULT_PROMPT_ENABLED)
         vibrationDuration = prefs.getSafeInt("vibrate_duration", Defaults.VIBRATE_DURATION)

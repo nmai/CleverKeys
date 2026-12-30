@@ -20,23 +20,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   folding phone, with G and V on both halves. It splits only on a large screen: closed, the same
   layout is the ordinary QWERTY (Gboard-style), so you add it once and never switch. A tap in the
   gap goes to the nearer half, and swipe typing works across it.
-
-### Fixed
-
-- A layout's `width` attribute (a keyboard wider than its rows, for a margin on the right) was
-  ignored on the keyboard.
-### Changed
-
-- **Key-press preview** (iOS-, Gboard-, SwiftKey-, Samsung-style and the CleverKeys look). On the
-  top row it rises over the suggestion bar; it used to cover its own key, under your finger.
-  Two thumbs each get their own. Gboard-style's bubble and hold popup are a shade lighter than the
-  keys in dark mode; they were the same colour.
 - **Autocorrect knows where you tapped.** It used to know only which key you hit. Now a tap at the
   edge of a key, right beside another, is easily read as the other letter, and a clear press is
   trusted more. On recorded typing by 16 people, tested on the eight not used for tuning, it fixes
   94 of 100 typos instead of 83 and picks a wrong word 5 times instead of 14. Positions are kept in
   memory for the word being typed, never saved. Settings → Auto-Correction → Ranking & Tuning → Use
   Tap Position (on).
+- **Autocorrect works at punctuation too.** A period, comma or other mark now corrects the word
+  before it, as space does: `teh,` becomes `the,`. If a period or colon turns out to be part of a web
+  address or an abbreviation (`github.com`, `i.e.`), your own letters come back as you type on. Undo
+  works the same way: tap your word in the bar, or press backspace right after the mark. Settings →
+  Auto-Correction → Correct Before Punctuation (on).
+
+### Changed
+
+- **Key-press preview** (iOS-, Gboard-, SwiftKey-, Samsung-style and the CleverKeys look). On the
+  top row it rises over the suggestion bar; it used to cover its own key, under your finger.
+  Two thumbs each get their own. Gboard-style's bubble and hold popup are a shade lighter than the
+  keys in dark mode; they were the same colour.
+
+### Fixed
+
+- A layout's `width` attribute (a keyboard wider than its rows, for a margin on the right) was
+  ignored on the keyboard.
 
 ### Planned for v2.1
 
@@ -44,8 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dictionaries stop at 40,000 words or below)
 - Performance optimization (model quantization)
 - Spanish next-word model (`es.cklm`) and a better Auto-Detect Language score
-- Autocorrect at punctuation: first at `,` `;` `!` `?` `)`, then at `.` and `:` decided when the
-  next character is a space
 
 (The emoji picker with categories and search, the hold-for-subkeys popover and the DIY theme
 editor that used to be listed here already ship in 2.0.)

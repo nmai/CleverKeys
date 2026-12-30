@@ -505,6 +505,8 @@
     <string name="appearance_border_line_width_desc">Ancho de los bordes de teclas (dp)</string>
     <string name="autocorrect_enable_title">Activar corrección automática</string>
     <string name="autocorrect_enable_desc">Corregir automáticamente las palabras mal escritas</string>
+    <string name="autocorrect_on_punctuation_title">Corregir antes de la puntuación</string>
+    <string name="autocorrect_on_punctuation_desc">Un punto, una coma u otro signo de puntuación corrige la palabra anterior, igual que el espacio</string>
     <string name="autocorrect_backspace_undo_title">Retroceso deshace la corrección automática</string>
     <string name="autocorrect_backspace_undo_desc">Pulsar retroceso inmediatamente después de la corrección automática revierte a la palabra original</string>
     <string name="autocorrect_min_word_length_title">Longitud mínima de palabra</string>

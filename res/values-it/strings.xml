@@ -526,6 +526,8 @@
     <string name="appearance_border_line_width_desc">Spessore dei bordi dei tasti (dp)</string>
     <string name="autocorrect_enable_title">Abilita correzione automatica</string>
     <string name="autocorrect_enable_desc">Correggi automaticamente le parole errate</string>
+    <string name="autocorrect_on_punctuation_title">Correggi prima della punteggiatura</string>
+    <string name="autocorrect_on_punctuation_desc">Un punto, una virgola o un altro segno di punteggiatura corregge la parola precedente, come lo spazio</string>
     <string name="autocorrect_backspace_undo_title">Annulla autocorrezione con Backspace</string>
     <string name="autocorrect_backspace_undo_desc">Premere Backspace subito dopo un\'autocorrezione ripristina la parola originale</string>
     <string name="autocorrect_min_word_length_title">Lunghezza minima parola</string>

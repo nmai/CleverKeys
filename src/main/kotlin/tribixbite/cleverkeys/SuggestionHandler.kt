@@ -18,6 +18,7 @@ import tribixbite.cleverkeys.autocorrect.AutocorrectSentenceContext
 import tribixbite.cleverkeys.autocorrect.IWordCapital
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
+import tribixbite.cleverkeys.autocorrect.CorrectionMarks
 import tribixbite.cleverkeys.autocorrect.SpaceCommit
 import tribixbite.cleverkeys.autocorrect.SpaceCommitResolver
 import tribixbite.cleverkeys.autocorrect.WordTaps
@@ -854,6 +855,28 @@ class SuggestionHandler(
     private var latestPrefixRequest: PrefixPredictionKey? = null
     /** The newest request whose outcome reached the bar, with the bar generation after it. */
     private var settledPrefixPrediction: Pair<PrefixPredictionKey, Int>? = null
+
+    /**
+     * The newest typed word replaced at a punctuation mark ([CorrectionMarks]: `teh,` → `the,`),
+     * until the next key. That key decides three things ([settleMarkCorrection]): a space keeps
+     * the bar's undo pair, which a tap may then use across `, ` ([spaced]); a character that
+     * continues the token after a `.` or `:` puts [typed] back (`githb.com`); anything else ends
+     * the undo. A correction made at a space has no record here. It lives as long as the tracker's
+     * undo record, which a restart of the same field keeps ([dropUndoTargetsOfAnotherField]).
+     */
+    private data class MarkCorrection(
+        val typed: String,
+        val committed: String,
+        val mark: Char,
+        /** Autocorrect's, with an undo pair in the bar; an I-word's capital has none. */
+        val undoable: Boolean,
+        val spaced: Boolean = false,
+    ) {
+        /** What stands between [committed] and the caret. */
+        val tail: String get() = if (spaced) "$mark " else mark.toString()
+    }
+
+    private var markCorrection: MarkCorrection? = null
 
     // W7: the start of a word the user is typing across an intra-word joiner — "don'" while
     // "t" is still to come. The joiner used to END the word, learning "don" and later "t"
@@ -2889,6 +2912,7 @@ class SuggestionHandler(
      * this field filled (inline autofill chips) is left alone.
      */
     private fun dropUndoTargetsOfAnotherField() {
+        markCorrection = null
         val swiped = !contextTracker.getLastAutoInsertedWord().isNullOrEmpty()
         val corrected = contextTracker.getLastAutocorrectOriginalWord() != null
         if (!swiped && !corrected) return
@@ -3912,14 +3936,18 @@ class SuggestionHandler(
      * stands before the caret, with nothing selected? The undo used to delete that many characters
      * unseen: `One hello the `, `hello` selected, a tap on `teh` also took `One ` (both Pixels,
      * 2026-12-26). Terminals and blind fields, and a read that fails, prove nothing: true, as before.
+     * A correction made at a mark has that mark for a separator, and the space typed after it
+     * ([MarkCorrection.tail]).
      */
     private fun correctionStandsBeforeCaret(ic: InputConnection?, editorInfo: EditorInfo?): Boolean {
         val corrected = contextTracker.getLastAutoInsertedWord()
         if (ic == null || corrected.isNullOrEmpty() || isTerminalEditor(editorInfo)) return true
         if (!runCatching { ic.getSelectedText(0) }.getOrNull().isNullOrEmpty()) return false
-        val before = editorTextBeforeCursor(ic, corrected.length + 1) ?: return true
-        return before.length == corrected.length + 1 && before.startsWith(corrected, ignoreCase = true) &&
-            !before.last().isLetterOrDigit()
+        val tail = markCorrection?.tail
+        val length = corrected.length + (tail?.length ?: 1)
+        val before = editorTextBeforeCursor(ic, length) ?: return true
+        return before.length == length && before.startsWith(corrected, ignoreCase = true) &&
+            if (tail != null) before.endsWith(tail) else !before.last().isLetterOrDigit()
     }
 
     /**
@@ -3963,14 +3991,19 @@ class SuggestionHandler(
             return
         }
 
+        // The space, or the mark (and the space after it) of a correction made at punctuation.
+        val atMark = markCorrection
+        markCorrection = null
+        val tail = atMark?.tail ?: " "
+
         vlog { "AUTOCORRECT UNDO: Replacing '$correctedWord' with '$tappedWord'" }
 
         ic?.let { inputConnection ->
             // Detect Termux
             val inTermuxApp = isTerminalEditor(editorInfo)
 
-            // Delete the autocorrected word + trailing space
-            val deleteCount = correctedWord.length + 1 // Word + space
+            // Delete the autocorrected word and what completed it
+            val deleteCount = correctedWord.length + tail.length
 
             if (inTermuxApp) {
                 // Termux: Use backspace key events
@@ -3981,8 +4014,8 @@ class SuggestionHandler(
                 inputConnection.deleteSurroundingText(deleteCount, 0)
             }
 
-            // Insert the original word with trailing space
-            inputConnection.commitText("$tappedWord ", 1)
+            // Insert the original word with the same ending
+            inputConnection.commitText(tappedWord + tail, 1)
 
             // Learning rollback (2026-08-06): the REJECTED correction was already
             // fed through the learn funnel when it was committed. Remove it from
@@ -3994,6 +4027,7 @@ class SuggestionHandler(
 
             // Update context with the original word
             updateContext(tappedWord, inputConnection)
+            if (atMark != null) endLearnedSentenceAt(atMark.mark)
 
             // Clear autocorrect tracking
             contextTracker.clearAutocorrectTracking()
@@ -4841,7 +4875,9 @@ class SuggestionHandler(
             // 2026-11-26: "tem" restored, deleted, "them" typed — tem kept its count and its
             // context entry).
             updateContext(originalWord, ic)
+            markCorrection?.let { endLearnedSentenceAt(it.mark) }
         }
+        markCorrection = null
         // The restored word is the user's typed word again, as the typed-word prompt records it.
         contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
         offerAddAfterAutocorrectUndo(originalWord, editorInfo, ic)
@@ -4884,6 +4920,8 @@ class SuggestionHandler(
         if (!config.word_prediction_enabled || predictionCoordinator.getWordPredictor() == null || suggestionBar == null) {
             return
         }
+
+        if (settleMarkCorrection(text, ic)) return
 
         // Track current word being typed
         when {
@@ -5026,22 +5064,34 @@ class SuggestionHandler(
                     // Lazy: read only when a correction would fire or the add-to-dictionary
                     // check below needs it.
                     val inNonProseToken by lazy {
-                        AutocorrectContextGuard.isNonProseContext(ic?.getTextBeforeCursor(72, 0))
+                        AutocorrectContextGuard.isNonProseContext(ic?.getTextBeforeCursor(72, 0), separator = text[0])
                     }
 
-                    // What space commits — the SAME decision the bar highlighted for this word
+                    // A punctuation mark completes the word like space does ([CorrectionMarks]), when
+                    // the setting is on. Not in a URI or e-mail address field: `.` there is part of
+                    // the address, not the end of a sentence.
+                    val mark = text[0].takeIf {
+                        config.autocorrect_on_punctuation && CorrectionMarks.completesWord(it) &&
+                            fieldOffersDictionaryAdds(editorInfo)
+                    }
+
+                    // What space or a mark commits — the SAME decision the bar highlighted for this word
                     // (2026-10-11), reusing the bar's memoized correction when it is still valid.
                     // Issue #72 I-word capitalization comes first (works even with autocorrect
                     // off); autocorrect is skipped in terminals, non-prose tokens and joiner
-                    // fragments. Only a space triggers either.
-                    val spaceCommit = if (text == " ") {
+                    // fragments. At a mark only an I-word standing by itself gets its capital:
+                    // `so do i.`, not the `i` of `(i)` or `a.i.`.
+                    val spaceCommit = if (text == " " || mark != null) {
                         // r36: a resumed word (pasted, or picked up at the caret) is the user's
                         // only once they typed or deleted a letter in it; until then it stays.
                         resolveSpaceCommit(
                             completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession,
                             previousWord = previousWordForAutocorrect(completedWord, ic, editorInfo),
                             taps = contextTracker.getCurrentWordTaps(),
-                        ) { inNonProseToken }
+                        ) { inNonProseToken }.takeUnless {
+                            mark != null && it.kind == SpaceCommit.Kind.CAPITALIZE_I &&
+                                !standsAlone(ic, completedWord + mark)
+                        } ?: SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
                     } else {
                         SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
                     }
@@ -5049,13 +5099,18 @@ class SuggestionHandler(
                     if (spaceCommit.kind == SpaceCommit.Kind.CAPITALIZE_I) {
                         val capitalizedWord = spaceCommit.commit
                         ic?.let { inputConnection ->
-                            // Delete the typed word + space (already committed)
+                            // Delete the typed word + space or mark (already committed)
                             inputConnection.deleteSurroundingText(completedWord.length + 1, 0)
-                            // Insert the capitalized word with trailing space
-                            inputConnection.commitText("$capitalizedWord ", 1)
+                            // Insert the capitalized word with the same ending
+                            inputConnection.commitText(capitalizedWord + text, 1)
                             if (typedThisSession) updateContext(capitalizedWord, inputConnection)
                             noteTypedWordCommitted(capitalizedWord, inputConnection, editorInfo)
                                 ?.let { deferSwipeOffer(it) }
+                            if (mark != null) {
+                                endLearnedSentenceAt(mark)
+                                noteSwipeCorrectionBoundaryAt(mark, editorInfo)
+                                markCorrection = MarkCorrection(completedWord, capitalizedWord, mark, undoable = false)
+                            }
                             contextTracker.clearCurrentWord()
                             contextTracker.setLastCommitSource(PredictionSource.USER_TYPED_TAP)
                             vlog { "I-WORD CAPITALIZE: '$completedWord' → '$capitalizedWord'" }
@@ -5071,18 +5126,18 @@ class SuggestionHandler(
                         ic?.let { inputConnection ->
                             // At this point:
                             // - The typed word "thid" has been committed via KeyEventHandler.send_text()
-                            // - The space " " has ALSO been committed via handle_text_typed(" ")
+                            // - The space " " (or the mark, "thid,") has ALSO been committed via handle_text_typed
                             // - Editor contains "thid "
                             // - We need to delete both the word AND the space, then insert corrected word + space
 
-                            // Delete the typed word + space (already committed)
+                            // Delete the typed word + space or mark (already committed)
                             inputConnection.deleteSurroundingText(completedWord.length + 1, 0)
 
-                            // Insert the corrected word WITH trailing space (normal apps only), the
+                            // Insert the corrected word WITH the same ending (normal apps only), the
                             // typed word offered back through the editor's Replace popup.
                             inputConnection.commitText(
                                 withSuggestionSpan(
-                                    "$correctedWord ", correctedWord, listOf(completedWord), editorInfo,
+                                    correctedWord + text, correctedWord, listOf(completedWord), editorInfo,
                                     excluded = isPasswordMode || SuggestionBar.isPasswordField(editorInfo),
                                 ),
                                 1,
@@ -5094,6 +5149,10 @@ class SuggestionHandler(
                             // user's — it cannot answer a swipe undo. (A kept re-swipe settles;
                             // the bar is about to show the autocorrect undo, so its offer waits.)
                             noteSwipeCorrectionBoundary(editorInfo)?.let { deferSwipeOffer(it) }
+                            if (mark != null) {
+                                endLearnedSentenceAt(mark)
+                                markCorrection = MarkCorrection(completedWord, correctedWord, mark, undoable = true)
+                            }
 
                             // Clear current word
                             contextTracker.clearCurrentWord()
@@ -5269,6 +5328,76 @@ class SuggestionHandler(
     }
 
     /**
+     * [text] is the first thing typed after a correction made at a punctuation mark
+     * ([markCorrection]); the editor already shows it.
+     *
+     *  - A space right after the mark is how a sentence goes on: the undo pair stays in the bar,
+     *    as it does after a correction made at a space, and a tap restores `teh, `.
+     *  - After `.` or `:`, a character that continues the token ([CorrectionMarks.continuesToken])
+     *    shows an address, a file name or an abbreviation: the typed word comes back
+     *    (`hello.c` → `helo.c`) and the correction's learning is taken back. Nothing is learned
+     *    for the typed word: it was a piece of a token.
+     *  - Anything else ends the undo.
+     *
+     * @return true when nothing is left to do for [text]
+     */
+    private fun settleMarkCorrection(text: String, ic: InputConnection?): Boolean {
+        val made = markCorrection ?: return false
+        markCorrection = null
+        // The undo it came with is gone (another field, a tap or a swipe since): so is the record.
+        if (made.undoable && contextTracker.getLastCommitSource() != PredictionSource.AUTOCORRECT) return false
+        val next = text.singleOrNull()
+        if (next != null && !made.spaced && editorShowsBeforeCaret(ic, made.committed + made.mark + next)) {
+            if (next == ' ' && made.undoable) {
+                markCorrection = made.copy(spaced = true)
+                return true
+            }
+            if (CorrectionMarks.isTentative(made.mark) && CorrectionMarks.continuesToken(next)) {
+                ic?.deleteSurroundingText(made.committed.length + 2, 0)
+                ic?.commitText("${made.typed}${made.mark}$next", 1)
+                rollbackRejectedWord(made.committed)
+                vlog { "MARK CORRECTION: the token goes on, '${made.typed}' restored" }
+            }
+        }
+        if (made.undoable) endPromptForCaretMove()
+        return false
+    }
+
+    /**
+     * A deletion follows a correction made at a mark without undoing it (the Backspace undo is off,
+     * a space came after the mark, or Delete word): the bar's undo pair goes, so that the next
+     * Backspace deletes the mark instead of restoring the typo.
+     */
+    private fun endMarkCorrection() {
+        if (markCorrection == null) return
+        markCorrection = null
+        // After an undo the bar holds its "Add to dictionary?" offer instead, which stays.
+        if (contextTracker.getLastCommitSource() != PredictionSource.AUTOCORRECT) return
+        endPromptForCaretMove()
+        suggestionBar?.clearSuggestions()
+    }
+
+    /** A replaced word was completed by [mark]: a sentence end closes the learn window, as for a kept word. */
+    private fun endLearnedSentenceAt(mark: Char) {
+        if (WordChars.isSentenceEnd(mark)) predictionCoordinator.getWordPredictor()?.onSentenceBoundary()
+    }
+
+    /** No word can answer a swipe undo across a sentence end; a kept re-swipe settles. */
+    private fun noteSwipeCorrectionBoundaryAt(mark: Char, editorInfo: EditorInfo?) {
+        if (WordChars.isSentenceEnd(mark)) noteSwipeCorrectionBoundary(editorInfo)?.let { deferSwipeOffer(it) }
+    }
+
+    /** The editor's text before the caret ends with [text]. False when it cannot be read. */
+    private fun editorShowsBeforeCaret(ic: InputConnection?, text: String): Boolean =
+        editorTextBeforeCursor(ic, text.length)?.endsWith(text) == true
+
+    /** [token] before the caret follows a space, a line start or nothing. True when it cannot be read. */
+    private fun standsAlone(ic: InputConnection?, token: String): Boolean {
+        val before = editorTextBeforeCursor(ic, token.length + 1) ?: return true
+        return before.length <= token.length || before[0].isWhitespace()
+    }
+
+    /**
      * Handle backspace for prediction tracking.
      * Updates predictions as user deletes characters.
      */
@@ -5277,6 +5406,7 @@ class SuggestionHandler(
         // Backspace raised through its #110 autocorrect undo ([onAutocorrectUndone] runs first).
         val anchor = promptAnchor
         if (anchor?.raisedByThisBackspace == true) anchor.raisedByThisBackspace = false else dismissBarPrompt()
+        endMarkCorrection()
         wordEditReceipt = null
         pastedTextAtCaret = false
         // The keyboard's own deletion: its selection update may prove a first word gone (A3).
@@ -5973,6 +6103,7 @@ class SuggestionHandler(
      */
     fun handleDeleteLastWord(ic: InputConnection?, editorInfo: EditorInfo?) {
         dismissBarPrompt()
+        endMarkCorrection()
         suggestionBar?.dismissMessageOnInput()
         if (ic == null) return
 

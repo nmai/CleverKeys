@@ -501,6 +501,8 @@
     <string name="appearance_border_line_width_desc">Ширина рамки клавіш (dp)</string>
     <string name="autocorrect_enable_title">Увімкнути автовиправлення</string>
     <string name="autocorrect_enable_desc">Автоматично виправляти слова з помилками</string>
+    <string name="autocorrect_on_punctuation_title">Виправляти перед розділовими знаками</string>
+    <string name="autocorrect_on_punctuation_desc">Крапка, кома чи інший розділовий знак виправляє слово перед ним, як і пробіл</string>
     <string name="autocorrect_backspace_undo_title">Скасування автовиправлення клавішею Backspace</string>
     <string name="autocorrect_backspace_undo_desc">Натискання Backspace одразу після автовиправлення повертає вихідне слово</string>
     <string name="autocorrect_min_word_length_title">Мінімальна довжина слова</string>

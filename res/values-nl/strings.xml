@@ -486,6 +486,8 @@
     <string name="appearance_border_line_width_desc">Breedte van toetsranden (dp)</string>
     <string name="autocorrect_enable_title">Autocorrectie inschakelen</string>
     <string name="autocorrect_enable_desc">Verkeerd gespelde woorden automatisch corrigeren</string>
+    <string name="autocorrect_on_punctuation_title">Corrigeren vóór leestekens</string>
+    <string name="autocorrect_on_punctuation_desc">Een punt, komma of ander leesteken corrigeert het woord ervoor, net als de spatie</string>
     <string name="autocorrect_backspace_undo_title">Backspace maakt autocorrectie ongedaan</string>
     <string name="autocorrect_backspace_undo_desc">Backspace direct na autocorrectie herstelt het originele woord</string>
     <string name="autocorrect_min_word_length_title">Minimale woordlengte</string>
