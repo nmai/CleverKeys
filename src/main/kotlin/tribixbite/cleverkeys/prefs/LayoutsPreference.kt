@@ -478,15 +478,11 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
             // An unreadable or empty list falls back too: the layout switch divides by its size.
             val stored = loadFromPreferences(KEY, prefs, DEFAULT, SERIALIZER)?.takeIf { it.isNotEmpty() }
             for (l in stored ?: DEFAULT) {
-                val declared = when (l) {
+                val data = when (l) {
                     is NamedLayout -> layoutOfString(res, l.name)
                     is CustomLayout -> l.parsed
                     else -> null
                 }
-                // A split layout on a small (outer) screen: its unsplit form, same list entry.
-                val data = if (declared?.narrow_layout == null) declared
-                else declared.narrowLayoutFor(res.configuration.smallestScreenWidthDp)
-                    ?.let { layoutOfString(res, it) } ?: declared
                 layouts.add(data)
                 languages.add(LayoutLanguageBinding.effective(l.language, data?.declared_language))
                 themes.add(LayoutThemeBinding.effective(l.theme, data?.declared_theme))

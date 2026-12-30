@@ -75,17 +75,6 @@ class KeyboardData private constructor(
      * number pane. A symbol page names the page its own `switch_symbols` key turns to.
      */
     val symbols_pane: String? = null,
-    /**
-     * The layout's own number pad (`<keyboard numbers="symbols_gboard_split_numbers">`: a pane file
-     * name, as in [symbols_pane]), opened by `switch_numeric`; null = CleverKeys' number pane.
-     */
-    val numbers_pane: String? = null,
-    /**
-     * The built-in layout shown INSTEAD of this one while the screen's smallest width is under
-     * [Config.WIDE_DEVICE_THRESHOLD] (`<keyboard narrow="latn_qwerty_us_gboard_style">`): a split
-     * layout for a folding phone's inner screen names its unsplit form. See [narrowLayoutFor].
-     */
-    val narrow_layout: String? = null,
 ) {
     /** Position of every keys on the layout, see [getKeys()]. */
     private var _key_pos: Map<KeyValue, KeyPos>? = null
@@ -104,14 +93,6 @@ class KeyboardData private constructor(
     fun carriesStyling(): Boolean =
         embedded_theme != null || declared_key_geometry.isNotEmpty() ||
             rows.any { row -> row.keys.any { it.style != null } }
-
-    /**
-     * The name of the layout to show instead of this one on a screen [smallestWidthDp] dp wide at
-     * its narrowest, or null to show this one. The SMALLEST width, not the current one: a folding
-     * phone's outer screen turned sideways is wide but still too small for a split keyboard.
-     */
-    fun narrowLayoutFor(smallestWidthDp: Int): String? =
-        narrow_layout?.takeIf { smallestWidthDp < Config.WIDE_DEVICE_THRESHOLD }
 
     /** Add keys from the given iterator into the keyboard. Preferred position is
         specified via [PreferredPos]. */
@@ -243,9 +224,7 @@ class KeyboardData private constructor(
     /** Copies the fields of a keyboard, with rows changed. */
     private constructor(src: KeyboardData, rows: List<Row>) : this(
         rows,
-        // A `width` wider than the rows is a right margin (the split layouts); it used to be lost
-        // here, on the first modification, which every layout goes through.
-        positiveOrOne(maxOf(src.keysWidth, compute_max_width(rows))),
+        positiveOrOne(compute_max_width(rows)),
         positiveOrOne(compute_total_height(rows)),  // FIXED: compute keysHeight properly
         src.modmap,
         src.script,
@@ -261,8 +240,6 @@ class KeyboardData private constructor(
         src.embedded_theme,
         src.style_problems,
         src.symbols_pane,
-        src.numbers_pane,
-        src.narrow_layout,
     )
 
     data class Row(
@@ -571,7 +548,7 @@ class KeyboardData private constructor(
         fun cachedResourceIdOf(kw: KeyboardData): Int? =
             _layoutCache.entries.firstOrNull { it.value === kw }?.key
 
-        /** A `symbols`, `numbers` or `narrow` layout name: a raw-resource-safe file name. */
+        /** A `symbols` pane name: a raw-resource-safe layout file name. */
         val SYMBOLS_PANE_NAME = Regex("[a-z][a-z0-9_]{0,63}")
 
         @JvmStatic
@@ -664,9 +641,6 @@ class KeyboardData private constructor(
             val declared_theme = parser.getAttributeValue(null, LayoutThemeBinding.XML_ATTRIBUTE)?.trim()
             // Optional own symbol pane (switch_symbols); a resource-safe file name or nothing.
             val symbols_pane = parser.getAttributeValue(null, "symbols")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
-            // Optional own number pad (switch_numeric) and small-screen form; same name rule.
-            val numbers_pane = parser.getAttributeValue(null, "numbers")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
-            val narrow_layout = parser.getAttributeValue(null, "narrow")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
             // Optional per-layout key-geometry defaults (see LayoutKeyGeometry); kept raw.
             val declared_key_geometry = KeyGeometryField.entries.mapNotNull { f ->
                 parser.getAttributeValue(null, f.xmlAttribute)?.let { f.xmlAttribute to it.trim() }
@@ -705,8 +679,7 @@ class KeyboardData private constructor(
             }
             return KeyboardData(rows, maxOf(kw, 1f), positiveOrOne(kh), modmap, script, numpad_script, name,
                 bottom_row, embedded_number_row, locale_extra_keys, numpad_height, declared_language,
-                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane,
-                numbers_pane, narrow_layout)
+                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane)
         }
 
         /** Attribute name → value of the current start tag. */

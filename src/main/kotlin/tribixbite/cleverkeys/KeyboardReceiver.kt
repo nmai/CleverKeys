@@ -472,8 +472,11 @@ class KeyboardReceiver(
             KeyValue.Event.SWITCH_TEXT -> showTextLayout(layoutManager.clearSpecialLayout())
 
             KeyValue.Event.SWITCH_NUMERIC -> {
-                // The layout's own number pad (Gboard-style, split), else CleverKeys' number pane.
-                layoutManager.loadNumbers(keyboardView.getKeyboard())?.let { keyboardView.setKeyboard(it) }
+                // Static resource name → direct R reference (no reflection needed).
+                val numpad = layoutManager.loadNumpad(R.raw.numeric)
+                if (numpad != null) {
+                    keyboardView.setKeyboard(numpad)
+                }
             }
 
             KeyValue.Event.SWITCH_SYMBOLS -> {
