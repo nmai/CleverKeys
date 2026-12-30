@@ -34,7 +34,7 @@ Look: theme="look_gboard" binds the matching keyboard look (colours, key shapes,
 and dark follow the system; theme/KeyboardLooks.kt), so switching to this layout switches
 the whole appearance. Layout Manager's Theme chip can override it ("Follow global theme").
 -->
-<keyboard name="QWERTY (Gboard-style)" theme="look_gboard" script="latin" bottom_row="false" symbols="symbols_gboard_1">
+<keyboard name="QWERTY (Gboard-style)" theme="look_gboard" script="latin" bottom_row="false" symbols="symbols_gboard_1" split_numbers="symbols_gboard_numbers">
   <row>
     <key c="q" ne="1"/>
     <key c="w" ne="2"/>

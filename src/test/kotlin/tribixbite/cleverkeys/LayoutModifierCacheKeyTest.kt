@@ -59,7 +59,7 @@ class LayoutModifierCacheKeyTest {
     private fun layoutOf(name: String?, key: KeyboardData.Key): KeyboardData {
         val row = KeyboardData.Row(listOf(key), 1f, 0f)
         val ctor = KeyboardData::class.java.declaredConstructors
-            .first { it.parameterCount == 19 } // primary constructor, incl. symbols_pane / split_at / split
+            .first { it.parameterCount == 20 } // primary constructor, incl. symbols_pane / split_at / split
         ctor.isAccessible = true
         return ctor.newInstance(
             listOf(row),
@@ -80,6 +80,7 @@ class LayoutModifierCacheKeyTest {
             /* style_problems */ emptyList<String>(),
             /* symbols_pane */ null,
             /* split_at */ null,
+            /* split_numbers_pane */ null,
             /* split */ null,
         ) as KeyboardData
     }

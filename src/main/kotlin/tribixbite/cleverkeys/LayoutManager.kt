@@ -225,11 +225,21 @@ class LayoutManager(
      * does not resolve. Like the number pane it is not a "special layout": ABC returns to text.
      */
     fun loadSymbols(shown: KeyboardData?): KeyboardData? {
-        val text = current_layout_unmodified()
-        val name = (shown ?: text).symbols_pane
+        return loadOwnPane((shown ?: current_layout_unmodified()).symbols_pane)
+    }
+
+    /**
+     * The number pad `switch_numeric` opens from [shown], the layout on screen: on a split keyboard
+     * its own `split_numbers` pane, handled like [loadSymbols] (its digits keep the order the layout
+     * gives them); CleverKeys' number pane otherwise.
+     */
+    fun loadNumbers(shown: KeyboardData?): KeyboardData? =
+        loadOwnPane(if (config.split_active) (shown ?: current_layout_unmodified()).split_numbers_pane else null)
+
+    private fun loadOwnPane(name: String?): KeyboardData? {
         val id = if (name == null) 0 else context.resources.getIdentifier(name, "raw", context.packageName)
         val pane = if (id == 0) null else loadLayout(id)
-        return if (pane == null) loadNumpad(R.raw.numeric) else LayoutModifier.modify_symbols(pane, text)
+        return if (pane == null) loadNumpad(R.raw.numeric) else LayoutModifier.modify_symbols(pane, current_layout_unmodified())
     }
 
     /**

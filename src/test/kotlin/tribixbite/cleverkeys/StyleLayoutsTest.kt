@@ -78,6 +78,9 @@ class StyleLayoutsTest {
         /** Gboard-style's two symbol pages (unnamed layouts: not in the picker). */
         const val GBOARD_SYMBOLS_1 = "symbols_gboard_1"
         const val GBOARD_SYMBOLS_2 = "symbols_gboard_2"
+
+        /** Gboard-style's number pad on a split keyboard (unnamed too). */
+        const val GBOARD_NUMBERS = "symbols_gboard_numbers"
     }
 
     @Before
@@ -541,8 +544,32 @@ class StyleLayoutsTest {
     }
 
     @Test
+    fun onASplitKeyboardGboardStyleOpensGboardsNumberPad() {
+        val letters = parse(GBOARD)
+        val pad = parse(GBOARD_NUMBERS)
+        for (kw in listOf(letters, parse(GBOARD_SYMBOLS_1), parse(GBOARD_SYMBOLS_2))) assertThat(kw.split_numbers_pane).isEqualTo(GBOARD_NUMBERS)
+        assertWithMessage("!?# opens page 1").that(pad.symbols_pane).isEqualTo(GBOARD_SYMBOLS_1)
+        assertThat(pad.rows.map { it.height }).isEqualTo(letters.rows.map { it.height })
+        // Cut in the middle, as measured on a user's Gboard (2026-12-23): operators left, digits right.
+        val split = KeyboardSplitter.split(pad, repeatMiddleKeys = true)
+        val cut = split.split!!
+        val halves = split.rows.map { row ->
+            var x = 0f
+            row.keys.map { k -> val mid = x + k.shift + k.width / 2f; x += k.shift + k.width; k.getKeyValue(0)!!.getString() to (mid < cut.middle) }
+                .partition { it.second }.let { (l, r) -> l.map { it.first } to r.map { it.first } }
+        }
+        assertThat(halves[0]).isEqualTo(listOf("-", "+", "*", "/") to listOf("1", "2", "3", "%"))
+        assertThat(halves[1]).isEqualTo(listOf("(", ")", "{", "}") to listOf("4", "5", "6", "="))
+        assertThat(halves[2].first).isEqualTo(listOf("√", "π", "×", "÷"))
+        assertThat(halves[2].second.take(3)).isEqualTo(listOf("7", "8", "9"))
+        assertThat(centres(split, 3)).containsExactly(
+            key("switch_text"), key(","), key("!?#:switch_symbols"), key("space"), key("0"), key("."), key("enter"),
+        ).inOrder()
+    }
+
+    @Test
     fun symbolPagesUseRealKeysOnceEach() {
-        for (id in listOf(SAMSUNG_SYMBOLS_1, SAMSUNG_SYMBOLS_2, GBOARD_SYMBOLS_1, GBOARD_SYMBOLS_2)) {
+        for (id in listOf(SAMSUNG_SYMBOLS_1, SAMSUNG_SYMBOLS_2, GBOARD_SYMBOLS_1, GBOARD_SYMBOLS_2, GBOARD_NUMBERS)) {
             val kw = parse(id)
             val all = kw.rows.flatMap { row -> row.keys.flatMap { it.keys.filterNotNull() } }
             // One UI's page 1 has a comma in its third row AND on the bottom row (2.jpg): the one
@@ -556,13 +583,15 @@ class StyleLayoutsTest {
             assertWithMessage("$id unresolved names").that(unresolved).isEmpty()
             assertWithMessage("$id is not in the layout picker").that(stringArray("pref_layout_values")).doesNotContain(id)
         }
-        // Drift: every `symbols` pane a layout names exists and is a `symbols_*` file, which the
+        // Drift: every `symbols` and `split_numbers` pane a layout names exists and is a `symbols_*` file, which the
         // release resource shrinker keeps (res/raw/keep_symbol_panes.xml) although only
         // Resources.getIdentifier reaches it.
         for (f in LAYOUT_DIR.listFiles()!!.filter { it.name.endsWith(".xml") }) {
-            val pane = KeyboardData.load_string_exn(f.readText()).symbols_pane ?: continue
-            assertWithMessage("${f.name} symbols=$pane").that(pane).startsWith("symbols_")
-            assertWithMessage("${f.name} symbols=$pane exists").that(File(LAYOUT_DIR, "$pane.xml").exists()).isTrue()
+            val kw = KeyboardData.load_string_exn(f.readText())
+            for (pane in listOfNotNull(kw.symbols_pane, kw.split_numbers_pane)) {
+                assertWithMessage("${f.name} names $pane").that(pane).startsWith("symbols_")
+                assertWithMessage("${f.name} names $pane, which exists").that(File(LAYOUT_DIR, "$pane.xml").exists()).isTrue()
+            }
         }
         assertThat(File("res/raw/keep_symbol_panes.xml").readText()).contains("@raw/symbols_*")
     }

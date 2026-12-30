@@ -45,6 +45,10 @@ A key that lies across the cut:
 A number pad cannot be cut in the middle, through its digits: `numeric.xml` and `pin.xml` declare
 `split_at="1.5"`, the column edge left of 7 4 1, which puts the digits on the right half.
 
+A layout may name another number pad for the split keyboard, `<keyboard split_numbers="…">` (a pane
+file, like `symbols`): QWERTY (Gboard-style) opens Gboard's, operators on the left half and digits on
+the right (`LayoutManager.loadNumbers`). It is written in one piece and cut like any other page.
+
 A layout stays whole when it is less than six keys wide and names no cut, or when every row already
 leaves a key or more of empty space at the cut (a custom layout that is split by hand).
 

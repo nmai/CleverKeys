@@ -80,6 +80,12 @@ class KeyboardData private constructor(
      * left edge; null = the middle, 0 = never. For a number pad, whose digits must stay together.
      */
     val split_at: Float? = null,
+    /**
+     * The number pad `switch_numeric` opens while the keyboard is split (`<keyboard
+     * split_numbers="symbols_gboard_numbers">`: a pane file name, as in [symbols_pane]); null =
+     * CleverKeys' number pane, as always in one piece.
+     */
+    val split_numbers_pane: String? = null,
     /** Set on a keyboard that [KeyboardSplitter] has cut in two; null = in one piece. */
     val split: KeyboardSplit? = null,
 ) {
@@ -257,6 +263,7 @@ class KeyboardData private constructor(
         src.style_problems,
         src.symbols_pane,
         src.split_at,
+        src.split_numbers_pane,
         split,
     )
 
@@ -659,6 +666,7 @@ class KeyboardData private constructor(
             val declared_theme = parser.getAttributeValue(null, LayoutThemeBinding.XML_ATTRIBUTE)?.trim()
             // Optional own symbol pane (switch_symbols); a resource-safe file name or nothing.
             val symbols_pane = parser.getAttributeValue(null, "symbols")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
+            val split_numbers = parser.getAttributeValue(null, "split_numbers")?.trim()?.takeIf { SYMBOLS_PANE_NAME.matches(it) }
             // Optional cut of the split keyboard (KeyboardSplitter); absent = the middle.
             val split_at = parser.getAttributeValue(null, "split_at")?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() }
             // Optional per-layout key-geometry defaults (see LayoutKeyGeometry); kept raw.
@@ -700,7 +708,7 @@ class KeyboardData private constructor(
             return KeyboardData(rows, maxOf(kw, 1f), positiveOrOne(kh), modmap, script, numpad_script, name,
                 bottom_row, embedded_number_row, locale_extra_keys, numpad_height, declared_language,
                 declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane,
-                split_at)
+                split_at, split_numbers)
         }
 
         /** Attribute name → value of the current start tag. */
