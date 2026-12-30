@@ -331,7 +331,7 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
                 if (obj == "system") {
                     SystemLayout()
                 } else {
-                    NamedLayout(obj)
+                    NamedLayout(currentName(obj))
                 }
             } else {
                 // A JSONException, which the list loader reports as an unreadable list; a cast
@@ -348,12 +348,19 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
                         jsonObj.getString("xml"), language, theme, geometry,
                         optionalString(jsonObj, ORIGIN_FIELD)
                     )
-                    "named" -> NamedLayout(jsonObj.getString("name"), language, theme, geometry)
+                    "named" -> NamedLayout(currentName(jsonObj.getString("name")), language, theme, geometry)
                     "system" -> SystemLayout(language, theme, geometry)
                     else -> SystemLayout()
                 }
             }
         }
+
+        /**
+         * Fork only: QWERTY (Gboard-style, split) was a layout of its own until the split keyboard
+         * became a setting. A saved entry is now the layout it was split from.
+         */
+        private fun currentName(name: String): String =
+            if (name == "latn_qwerty_us_gboard_split") "latn_qwerty_us_gboard_style" else name
 
         /** [field] of [obj] as a string, or null when it is absent or JSON null. */
         private fun optionalString(obj: JSONObject, field: String): String? =
