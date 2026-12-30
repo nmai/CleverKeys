@@ -84,7 +84,7 @@ review counts are not a current full-tree audit.
 | `secondary-language-integration.md` | Multi-language typing, language detection | ✅ Implemented |
 | `language-specific-dictionary-manager.md` | Per-language dictionary management | ✅ Implemented |
 | `english-dictionary-pipeline.md` | Dictionary generation and quality pipeline | ✅ Complete |
-| `autocorrect-ranking.md` | Tap autocorrect ranking: noisy-channel rule and weights, gates, κ/δ, prefix length, Persian half-space rule | ✅ Implemented (2026-10-23) |
+| `autocorrect-ranking.md` | Tap autocorrect ranking: noisy-channel rule and weights, gates, κ/δ, tap positions, prefix length, Persian half-space rule | ✅ Implemented (2026-12-24) |
 | `typo-drop-rescue-pipeline.md` | Typo-drop rescue triage — superseded 2026-07-02 by `scripts/build_wordlist.py` | 🗄️ Superseded |
 | `short-swipe-customization.md` | Short swipes, explicit templates and verified apostrophe suffixes | ✅ Implemented |
 | `subkey-popover.md` | Hold-then-select subkey popover, assign/edit screens | ✅ Implemented |
@@ -177,6 +177,7 @@ autocorrect / swipe-ranking measurements. "Not shipped" means the measured rule 
 | `2026-12-22-swipe-context-and-tolerance.md` | Sentence context, sloppy endpoints and modern words for swipes (2026-12-22) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 | `2026-12-23-accentless-typing.md` | Accented words typed without their accents (2026-12-23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
 | `2026-12-23-german-swipe-context.md` | German swipes: sentence context (2026-12-23) | 📖 Reference (row added 2026-12-27 from the document's title; outcome not re-read) |
+| `2026-12-24-tap-positions.md` | Autocorrect that knows where each tap landed, on 43,735 real taps by 16 people: typos fixed 83 → 94.5 %, wrong words 14 → 4.8 % (held-out people) | ✅ Shipped |
 
 ### `/docs/research/` Research notes
 

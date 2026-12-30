@@ -3,6 +3,8 @@ package tribixbite.cleverkeys
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import tribixbite.cleverkeys.autocorrect.LetterTap
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import java.text.Normalizer
 
 /**
@@ -123,6 +125,15 @@ class PredictionContextTracker {
      * deleting a letter of it forgets it.
      */
     private var wordBeforeTyped: String? = null
+
+    /**
+     * Where each character of [currentWord] was tapped, one entry per character; null when that is
+     * not known. Kept in memory only, and only for the word being typed.
+     */
+    private val currentWordTaps = ArrayList<LetterTap?>()
+
+    /** The key press being handled right now, until the letter it types arrives ([offerTap]). */
+    private var offeredTap: LetterTap? = null
 
     // v1.2.6: Word suffix (chars after cursor when editing mid-word)
     // Example: User moves cursor to "hel|lo" → suffix = "lo"
@@ -413,6 +424,36 @@ class PredictionContextTracker {
     fun appendToCurrentWord(text: String) {
         if (currentWord.isEmpty()) forgetWordBeforeTyped()
         currentWord.append(text)
+        val tap = offeredTap?.takeIf { text.length == 1 && text[0].lowercaseChar() == it.letter }
+        offeredTap = null
+        repeat(text.length) { currentWordTaps.add(tap) }
+    }
+
+    /**
+     * The key press about to type its letter, or null once it has been handled. The next
+     * [appendToCurrentWord] takes it if it types that letter; anything else the press led to (a
+     * popup accent, a composed character, a command) leaves the position unknown.
+     */
+    fun offerTap(tap: LetterTap?) {
+        offeredTap = tap
+    }
+
+    /** Where the current word's letters were tapped, or null when none of them is known. */
+    fun getCurrentWordTaps(): WordTaps? =
+        if (currentWordTaps.any { it != null }) WordTaps(currentWordTaps) else null
+
+    /**
+     * [currentWord] was re-read from the editor as [word]. The echo of the typed word keeps its
+     * taps, also when it now shows text the word was typed onto (`abc` + `d`); any other word was
+     * not typed here.
+     */
+    private fun realignTaps(typed: String, word: String) {
+        if (typed.isNotEmpty() && word.endsWith(typed)) {
+            repeat(word.length - typed.length) { currentWordTaps.add(0, null) }
+        } else {
+            currentWordTaps.clear()
+            repeat(word.length) { currentWordTaps.add(null) }
+        }
     }
 
     /**
@@ -455,6 +496,7 @@ class PredictionContextTracker {
     fun clearCurrentWord() {
         currentWord.setLength(0)
         forgetWordBeforeTyped()
+        currentWordTaps.clear()
     }
 
     /**
@@ -668,6 +710,7 @@ class PredictionContextTracker {
         if (currentWord.isNotEmpty()) {
             currentWord.deleteCharAt(currentWord.length - 1)
             if (currentWord.isEmpty()) forgetWordBeforeTyped()
+            currentWordTaps.removeAt(currentWordTaps.size - 1)
         }
     }
 
@@ -819,6 +862,7 @@ class PredictionContextTracker {
         // Normalization (lowercasing) is done at the point of prediction lookup, not storage
         // The echo of a typed letter reads back the same word; anything else is another word.
         if (!currentWord.contentEquals(rawPrefix)) forgetWordBeforeTyped()
+        realignTaps(currentWord.toString(), rawPrefix)
         currentWord.clear()
         currentWord.append(rawPrefix)
         currentWordSuffix.clear()

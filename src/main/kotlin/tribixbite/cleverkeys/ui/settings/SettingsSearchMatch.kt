@@ -196,6 +196,7 @@ private val AUTOCORRECT_RANKING_BRANCH_IDS = listOf(
     "autocorrect_transposition_penalty_title",
     "autocorrect_dropped_double_title",
     "autocorrect_dropped_double_margin_title",
+    "autocorrect_tap_positions_title",
     "autocorrect_channel_distance_cost_title",
     "autocorrect_channel_indel_cost_title",
     "autocorrect_channel_double_cost_title",

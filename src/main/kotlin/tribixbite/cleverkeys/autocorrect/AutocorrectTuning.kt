@@ -119,6 +119,14 @@ enum class UnfinishedWordMode(val prefValue: String) {
  * @property completeWhenUncorrected flag B — also finish a word the channel path keeps for want of
  *   a correction (no candidate, κ, or the frequency floor).
  * @property completeOverCompletion flag W — also replace a winner that is itself a rarer completion.
+ * @property tapBaseCost a wrong letter whose tap was on the border with the right key
+ *   ([ChannelEditCost]; used only when the tap's position is known).
+ * @property tapDistanceCost added per unit of [LetterTap.excess], the squared distance by which the
+ *   tap missed the right key.
+ * @property tapSpellingCost added to the letter cost when a tap reads as deliberate, so a clear
+ *   press is harder to overrule than one whose position is unknown.
+ * @property tapNearMiss the [LetterTap.excess] up to which a wrong letter is a near miss. The
+ *   candidate gates count one as a match, so a word is not ruled out for letters barely missed.
  */
 data class ChannelWeights(
     val distanceCost: Float = Defaults.AUTOCORRECT_CHANNEL_DISTANCE_COST,
@@ -139,6 +147,10 @@ data class ChannelWeights(
     val completeMargin: Float = Defaults.AUTOCORRECT_COMPLETE_MARGIN,
     val completeWhenUncorrected: Boolean = Defaults.AUTOCORRECT_COMPLETE_WHEN_UNCORRECTED,
     val completeOverCompletion: Boolean = Defaults.AUTOCORRECT_COMPLETE_OVER_COMPLETION,
+    val tapBaseCost: Float = Defaults.AUTOCORRECT_TAP_BASE_COST,
+    val tapDistanceCost: Float = Defaults.AUTOCORRECT_TAP_DISTANCE_COST,
+    val tapSpellingCost: Float = Defaults.AUTOCORRECT_TAP_SPELLING_COST,
+    val tapNearMiss: Float = Defaults.AUTOCORRECT_TAP_NEAR_MISS,
 ) {
     companion object {
         /**
@@ -193,6 +205,8 @@ data class ChannelWeights(
  * @property elongationCollapseEnabled step 1.4 (`gamees` → `games`), both rankings.
  * @property inflectionGuardEnabled step 1.5; off lets words like `immunizations` be corrected.
  * @property inflectionGuardMinStem shortest stem that makes the guard apply.
+ * @property tapPositionsEnabled channel ranking: price a wrong letter by where the finger landed
+ *   ([WordTaps]) instead of only by which key it hit.
  */
 data class AutocorrectTuning(
     val ranking: AutocorrectRanking = AutocorrectRanking.fromPref(Defaults.AUTOCORRECT_RANKING),
@@ -206,6 +220,7 @@ data class AutocorrectTuning(
     val elongationCollapseEnabled: Boolean = Defaults.AUTOCORRECT_ELONGATION_COLLAPSE_ENABLED,
     val inflectionGuardEnabled: Boolean = Defaults.AUTOCORRECT_INFLECTION_GUARD_ENABLED,
     val inflectionGuardMinStem: Int = Defaults.AUTOCORRECT_INFLECTION_GUARD_MIN_STEM,
+    val tapPositionsEnabled: Boolean = Defaults.AUTOCORRECT_TAP_POSITIONS_ENABLED,
     val channel: ChannelWeights = ChannelWeights(),
 ) {
     /** A float preference with its accepted range (shared by the reader, validation and UI). */
@@ -246,6 +261,8 @@ data class AutocorrectTuning(
             Defaults.AUTOCORRECT_INFLECTION_GUARD_ENABLED)
         val INFLECTION_GUARD_MIN_STEM = IntKey("autocorrect_inflection_guard_min_stem",
             Defaults.AUTOCORRECT_INFLECTION_GUARD_MIN_STEM, 3..8)
+        val TAP_POSITIONS_ENABLED = BoolKey("autocorrect_tap_positions_enabled",
+            Defaults.AUTOCORRECT_TAP_POSITIONS_ENABLED)
         val CHANNEL_DISTANCE_COST = FloatKey("autocorrect_channel_distance_cost",
             Defaults.AUTOCORRECT_CHANNEL_DISTANCE_COST, 0f..4f)
         val CHANNEL_INDEL_COST = FloatKey("autocorrect_channel_indel_cost",
@@ -274,7 +291,8 @@ data class AutocorrectTuning(
             CHANNEL_FREQUENCY_WEIGHT, CHANNEL_ALIAS_BONUS, CHANNEL_SHORT_DELETION_COST, CHANNEL_MAX_CORRECTION_COST,
             CHANNEL_INFLECTION_COST, CHANNEL_COMPLETION_COST)
         val INTS = listOf(MAX_SUBSTITUTIONS, DROPPED_DOUBLE_MARGIN, INFLECTION_GUARD_MIN_STEM)
-        val BOOLS = listOf(DROPPED_DOUBLE_ENABLED, ELONGATION_COLLAPSE_ENABLED, INFLECTION_GUARD_ENABLED)
+        val BOOLS = listOf(DROPPED_DOUBLE_ENABLED, ELONGATION_COLLAPSE_ENABLED, INFLECTION_GUARD_ENABLED,
+            TAP_POSITIONS_ENABLED)
         val STRINGS = listOf(RANKING, CHANNEL_SHORT_DELETION_SCOPE, UNFINISHED_WORD_MODE)
 
         /** Every key above, for "reset to defaults" and backup classification. */
@@ -313,6 +331,7 @@ data class AutocorrectTuning(
                 elongationCollapseEnabled = b(Keys.ELONGATION_COLLAPSE_ENABLED),
                 inflectionGuardEnabled = b(Keys.INFLECTION_GUARD_ENABLED),
                 inflectionGuardMinStem = i(Keys.INFLECTION_GUARD_MIN_STEM),
+                tapPositionsEnabled = b(Keys.TAP_POSITIONS_ENABLED),
                 channel = ChannelWeights(
                     distanceCost = f(Keys.CHANNEL_DISTANCE_COST),
                     indelCost = f(Keys.CHANNEL_INDEL_COST),

@@ -7,7 +7,8 @@ package tribixbite.cleverkeys.autocorrect
  *
  * - substitution `a → b`: `1 + distanceCost · KeyAdjacency.keyDistance(a, b)`, so a neighbour
  *   slip is cheaper than a wrong key across the board (layout-aware: the active layout's grid
- *   for non-Latin scripts);
+ *   for non-Latin scripts); when the tap's position is known it sets the price instead
+ *   ([substitutionCost]);
  * - an extra letter in `t` or a missing letter of `c`: `indelCost`, or `doubleCost` when that
  *   letter repeats an adjacent identical letter (`helo` → `hello`, `gamees` → `games`);
  * - two adjacent letters swapped: `transpositionCost`;
@@ -35,12 +36,32 @@ object ChannelEditCost {
     /** Every letter is a Hebrew letter (U+05D0–U+05EA, final forms included). */
     fun isHebrewScript(word: String): Boolean = word.isNotEmpty() && word.all { it in '\u05D0'..'\u05EA' }
 
-    fun cost(typed: String, candidate: String, w: ChannelWeights): Float =
-        alignmentCost(typed, candidate, w) +
+    /**
+     * [taps], when given, are the presses that typed [typed], one entry per character; they price
+     * the substitutions ([substitutionCost]). Taps that do not line up with [typed] are ignored.
+     */
+    fun cost(typed: String, candidate: String, w: ChannelWeights, taps: WordTaps? = null): Float =
+        alignmentCost(typed, candidate, w, taps?.takeIf { it.size == typed.length }) +
             w.shortWordDeletionCost * shortDeletion(typed, candidate, w.shortDeletionScope)
 
+    /**
+     * The cost of reading typed letter [a] as [b]. Without a [tap] it knows only which keys the two
+     * letters are on: `1 + s₁ · keyDistance`. With one it is the cheaper of two explanations:
+     *
+     * - the finger meant [b] and landed on [a]: `tapBaseCost + tapDistanceCost · excess`, from
+     *   almost nothing on the border between the keys to about the letter cost at the middle of [a];
+     * - [a] was pressed on purpose and is a spelling mistake: the letter cost, plus `tapSpellingCost`.
+     */
+    private fun substitutionCost(a: Char, b: Char, w: ChannelWeights, tap: LetterTap?): Float {
+        if (a == b) return 0f
+        val letters = 1f + w.distanceCost * KeyAdjacency.keyDistance(a, b)
+        val excess = if (tap != null && tap.letter == a) tap.excess(b) else Float.NaN
+        if (excess.isNaN()) return letters
+        return minOf(w.tapBaseCost + w.tapDistanceCost * excess, letters + w.tapSpellingCost)
+    }
+
     /** The optimal-string-alignment part of [cost]. */
-    private fun alignmentCost(typed: String, candidate: String, w: ChannelWeights): Float {
+    private fun alignmentCost(typed: String, candidate: String, w: ChannelWeights, taps: WordTaps?): Float {
         val n = typed.length
         val m = candidate.length
         // Three rolling rows: transposition reads two rows back.
@@ -52,12 +73,13 @@ object ChannelEditCost {
             val del = letterCost(typed, i - 1, w)
             cur[0] = prev[0] + del
             val a = typed[i - 1]
+            val tap = taps?.get(i - 1)
             for (j in 1..m) {
                 val b = candidate[j - 1]
                 var best = prev[j] + del                                   // extra letter in typed
                 val ins = cur[j - 1] + letterCost(candidate, j - 1, w)     // letter missing from typed
                 if (ins < best) best = ins
-                val sub = prev[j - 1] + if (a == b) 0f else 1f + w.distanceCost * KeyAdjacency.keyDistance(a, b)
+                val sub = prev[j - 1] + substitutionCost(a, b, w, tap)
                 if (sub < best) best = sub
                 if (i > 1 && j > 1 && a == candidate[j - 2] && typed[i - 2] == b && a != b) {
                     val swap = prev2[j - 2] + w.transpositionCost

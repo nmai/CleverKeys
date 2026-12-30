@@ -284,10 +284,16 @@ eval `docs/eval/2026-10-18-channel-autocorrect-ranking.md`):
 total(c) = E(t, c) + λ · rank(c) − (alias ? β : 0)          lowest total wins
 E        = optimal-string-alignment edit cost:
            substitution a→b   1 + s₁ · keyDistance(a, b)     (layout-aware)
+                              tap known: min(0.2 + 1.1 · excess, the line above + 0.3)
            missing/extra      g,  or g₂ when the letter repeats its neighbour
            swapped pair       τ
 rank(c)  = (F_max − f(c)) · 255 / F_max                      (rank steps, 0 = most common)
 ```
+
+`excess` is how much farther the finger landed from `b`'s key than from `a`'s (squared, in key
+widths; 0 on the border between them). It is used while "Use Tap Position"
+(`autocorrect_tap_positions_enabled`, on) is on and the letter came from a plain tap:
+`docs/specs/autocorrect-ranking.md` §4.3.
 
 Ties go to an alias key, then the higher frequency, then the lexicographically smaller word.
 That is a total order, so the result never depends on dictionary iteration order.

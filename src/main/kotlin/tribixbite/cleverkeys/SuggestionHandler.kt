@@ -20,6 +20,7 @@ import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
 import tribixbite.cleverkeys.autocorrect.SpaceCommit
 import tribixbite.cleverkeys.autocorrect.SpaceCommitResolver
+import tribixbite.cleverkeys.autocorrect.WordTaps
 import tribixbite.cleverkeys.swipe.ContractionContextChooser
 import tribixbite.cleverkeys.swipe.SwipeContextRescorer
 import tribixbite.cleverkeys.swipe.SwipeSentenceContext
@@ -941,13 +942,15 @@ class SuggestionHandler(
          * pre-tag audit P5: a set compared equal) are memo misses.
          */
         val languages: List<String>,
+        /** Where the word's letters were tapped: the same word typed again is another reading. */
+        val taps: WordTaps?,
         /** [Predictor.correctionStateToken]: any dictionary load or secondary publish is a miss. */
         val correctionState: Any?,
         /** The previous word the correction was chosen after ([previousWordForAutocorrect]), or null. */
         val previousWord: String?,
     )
 
-    private fun autocorrectSettings(predictor: Predictor, previousWord: String?) = AutocorrectSettings(
+    private fun autocorrectSettings(predictor: Predictor, previousWord: String?, taps: WordTaps?) = AutocorrectSettings(
         config.autocorrect_enabled,
         config.autocorrect_min_word_length,
         config.autocorrect_char_match_threshold,
@@ -956,6 +959,7 @@ class SuggestionHandler(
         config.autocorrect_prefix_length,
         AutocorrectTuning.of(config),
         predictor.correctionLanguages().toList(),
+        taps,
         predictor.correctionStateToken(),
         previousWord,
     )
@@ -1000,6 +1004,7 @@ class SuggestionHandler(
         stemUnmerged: Boolean,
         resumed: Boolean,
         previousWord: String?,
+        taps: WordTaps?,
         isNonProse: () -> Boolean,
     ): SpaceCommit {
         val predictor = predictionCoordinator.getWordPredictor()
@@ -1012,7 +1017,7 @@ class SuggestionHandler(
             capitalizeI = ::capitalizeIWord,
             isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
-            autoCorrect = { w -> memoizedAutoCorrect(predictor, w, previousWord) },
+            autoCorrect = { w -> memoizedAutoCorrect(predictor, w, previousWord, taps) },
             // English `'s`: the same gate as the possessive suggestions. In any other typing
             // language a typed `she's` / `geht's` is not a possessive whose base may be corrected.
             possessiveLanguage = shouldAugmentPossessives(
@@ -1039,10 +1044,14 @@ class SuggestionHandler(
         typedFormIsKnownContraction(word, contractionManager, predictionCoordinator.getWordPredictor())
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
-    private fun memoizedAutoCorrect(predictor: Predictor?, word: String, previousWord: String?): String =
+    private fun memoizedAutoCorrect(predictor: Predictor?, word: String, previousWord: String?, taps: WordTaps?): String =
         if (predictor == null) word
-        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor, previousWord)) {
-            if (previousWord == null) predictor.autoCorrect(it) else predictor.autoCorrectAfter(it, previousWord)
+        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor, previousWord, taps)) {
+            when {
+                taps != null -> predictor.autoCorrect(it, taps, previousWord)
+                previousWord != null -> predictor.autoCorrectAfter(it, previousWord)
+                else -> predictor.autoCorrect(it)
+            }
         }
 
     /** W7: [word] is only the tail after a held joiner stem ("don'" + "t"), not a whole word. */
@@ -5031,6 +5040,7 @@ class SuggestionHandler(
                         resolveSpaceCommit(
                             completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession,
                             previousWord = previousWordForAutocorrect(completedWord, ic, editorInfo),
+                            taps = contextTracker.getCurrentWordTaps(),
                         ) { inNonProseToken }
                     } else {
                         SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
@@ -5672,6 +5682,7 @@ class SuggestionHandler(
     private fun updatePredictionsForCurrentWord(ic: InputConnection?, editorInfo: EditorInfo?) {
         if (contextTracker.getCurrentWordLength() > 0) {
             val partial = contextTracker.getCurrentWord()
+            val taps = contextTracker.getCurrentWordTaps()
             // Bar highlight == space commit (2026-10-11): read on the main thread, which owns them.
             val inTerminal = isTerminalEditor(editorInfo)
             // The `+word` chip is a dictionary offer too: never in a URI / e-mail field (D3).
@@ -5893,7 +5904,7 @@ class SuggestionHandler(
                 // correction HERE, on the worker, so the main-thread resolve in the post below
                 // (and the space press) hits the memo. Its guards are evaluated there.
                 val wouldCorrect = config.autocorrect_enabled && !inTerminal &&
-                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial, previousWord) != partial
+                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial, previousWord, taps) != partial
                 if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
 
                 // Post result to UI thread
@@ -5924,7 +5935,7 @@ class SuggestionHandler(
                         // so nothing is highlighted as its replacement either (r36).
                         val spaceCommit = resolveSpaceCommit(
                             partial, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
-                            previousWord = previousWord,
+                            previousWord = previousWord, taps = taps,
                         ) {
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }

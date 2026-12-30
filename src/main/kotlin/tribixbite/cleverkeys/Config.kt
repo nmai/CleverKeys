@@ -351,6 +351,14 @@ object Defaults {
     const val AUTOCORRECT_COMPLETE_WHEN_UNCORRECTED = false
     /** Flag W: also replace a winner that is itself a rarer completion. */
     const val AUTOCORRECT_COMPLETE_OVER_COMPLETION = false
+    /** Use where each tap landed, not only which key it hit (`autocorrect/TapPositions.kt`). */
+    const val AUTOCORRECT_TAP_POSITIONS_ENABLED = true
+    // Chosen on real taps (docs/eval/2026-12-24-tap-positions.md §4): the most typos fixed without
+    // more spelling mistakes going wrong than before. Not settings: they only make sense together.
+    const val AUTOCORRECT_TAP_BASE_COST = 0.2f
+    const val AUTOCORRECT_TAP_DISTANCE_COST = 1.1f
+    const val AUTOCORRECT_TAP_SPELLING_COST = 0.3f
+    const val AUTOCORRECT_TAP_NEAR_MISS = 0.5f
 
     // Issue #72: Auto-capitalize "I" and its contractions
     // When enabled, automatically capitalizes "i", "i'm", "i'll", "i'd", "i've"
