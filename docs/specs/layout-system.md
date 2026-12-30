@@ -484,6 +484,10 @@ four rows on the letter pane's grid, so the keyboard keeps its height; the key w
 Tests: `StyleLayoutsTest` (pages, drift: every `symbols` names an existing `symbols_*` file),
 `theme/SpaceLanguageLabelTest`, `theme/KeyboardLooksTest`.
 
+**Split keyboard** (2026-12-30). On an unfolded phone or a tablet `LayoutModifier` cuts the finished
+layout, and every page, in two halves; `<keyboard split_at="…">` moves the cut (the number pages) or
+turns it off. See [split-keyboard.md](./split-keyboard.md).
+
 **Built-ins** (`theme/KeyboardLooks.kt`; values, sources and confidence in
 `docs/research/2026-10-27-familiar-keyboard-looks.md`): `look_ios` (iOS 26: one key colour,
 8 dp corners, no shadow, blue editor-action key), `look_gboard` (Material You on the default
