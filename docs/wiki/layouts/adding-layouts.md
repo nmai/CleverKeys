@@ -58,6 +58,8 @@ What they cannot copy:
   other keyboard's symbol pages. Gboard-style (?123, then `=\<`) and Samsung-style (!#1, then
   1/2) do have their keyboard's two pages; ABC returns to the letters, and the number pane is a
   right swipe on ?123 or !#1 (on Gboard-style's pages also the 0-9 key, where Gboard has 1234).
+  With the [split keyboard](../settings/appearance.md#split-keyboard), Gboard-style's 0-9 opens
+  Gboard's own number pad: operators on the left half, digits on the right.
 - **Press-and-hold menus.** Hints are swipe corners here: swipe toward the hint or, with
   the subkey popover on, hold the key. iOS-style accents come from your language's extra
   keys.

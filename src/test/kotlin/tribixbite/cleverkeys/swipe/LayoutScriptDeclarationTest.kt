@@ -47,6 +47,7 @@ class LayoutScriptDeclarationTest {
      */
     private val nonLetterLayouts = setOf(
         "numeric", "pin", "symbols_samsung_1", "symbols_samsung_2", "symbols_gboard_1", "symbols_gboard_2",
+        "symbols_gboard_numbers",
     )
 
     private val scriptAttr = Regex("""<keyboard\b[^>]*\bscript="([^"]*)"""")

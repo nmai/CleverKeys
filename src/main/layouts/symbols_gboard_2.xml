@@ -3,7 +3,7 @@
 2026-12-23). Unnamed, so it is not in the layout picker; "?123" turns back to page 1, ABC returns
 to the letters. As in Gboard, the comma and period keys are < and > here. Layout only; not
 affiliated with Google. -->
-<keyboard bottom_row="false" symbols="symbols_gboard_1">
+<keyboard bottom_row="false" symbols="symbols_gboard_1" split_numbers="symbols_gboard_numbers">
   <row>
     <key c="~"/><key c="`"/><key c="|"/><key c="•"/><key c="√"/><key c="π"/><key c="÷"/><key c="×"/><key c="§"/><key c="∆"/>
   </row>
