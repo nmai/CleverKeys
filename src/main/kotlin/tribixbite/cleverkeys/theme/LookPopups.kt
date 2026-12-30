@@ -7,8 +7,8 @@ import kotlin.math.sqrt
 /**
  * Pop-ups and hint styling of a [KeyboardLook]: the key-press preview each product shows, the
  * colours of that preview and of the long-press popover, and how corner labels are drawn when
- * the user shows them on a look. Pure JVM (`LookPopupsTest`); `Keyboard2View` and
- * `SubkeyPopoverRenderer` draw what these resolve.
+ * the user shows them on a look. Pure JVM (`LookPopupsTest`); `Keyboard2View`,
+ * `KeyPreviewOverlay` and `SubkeyPopoverRenderer` draw what these resolve.
  *
  * References (Pixel 8 Pro captures 2026-10-28, `build/oct28-looks2/`, and research §1–§4):
  *  - Gboard: a stadium-shaped bubble about 1.3 keys wide and 1.25 keys tall in the letter-key
@@ -87,13 +87,14 @@ object LookPreviewPolicy {
     /**
      * The preview frame for a key at ([keyLeft], [keyTop]) of size [keyW] × [keyH] whose corner
      * radius is [keyRadius], in a view [viewWidth] px wide. [mainLabelSize] is the key's label
-     * size. The keyboard window cannot draw above its own top edge, so a preview that would
-     * rise above y = 0 (top row) is moved down until it fits, and one that would cross a side
-     * edge is moved inside.
+     * size. [topLimit] is the highest y a preview may reach: 0 at the view's own top edge,
+     * negative where it may rise over the suggestion strip (`KeyPreviewOverlay.roomAbove`). A
+     * preview that would rise above it is moved down until it fits, and one that would cross a
+     * side edge is moved inside.
      */
     fun frame(
         preview: LookPreview, keyLeft: Float, keyTop: Float, keyW: Float, keyH: Float,
-        keyRadius: Float, viewWidth: Float, mainLabelSize: Float,
+        keyRadius: Float, viewWidth: Float, mainLabelSize: Float, topLimit: Float = 0f,
     ): LookPreviewFrame {
         val cx = keyLeft + keyW / 2f
         val w = keyW * preview.widthScale
@@ -139,7 +140,7 @@ object LookPreviewPolicy {
             }
         }
         // Clamp inside the view: down for the top row, sideways for the edge keys.
-        val dy = max(0f, -headTop)
+        val dy = max(0f, topLimit - headTop)
         headTop += dy; headBottom += dy; labelCy += dy
         if (neckBottom > neckTop) neckTop += dy
         var left = cx - w / 2f

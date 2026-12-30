@@ -70,7 +70,7 @@ object LookDynamicColors {
             barHighlight = r.onSurface,
             barSeparator = r.outlineVariant,
             swipeTrail = r.primary,
-            popup = key,
+            popup = if (light) key else raised(key, r.onSurface),
             popupLabel = r.onSurface,
             popupSelected = r.primary,
             popupSelectedLabel = r.onPrimary,
@@ -80,6 +80,21 @@ object LookDynamicColors {
         )
         return if (LookContrast.meetsFloors(mapped)) mapped else fixed
     }
+
+    /**
+     * A dark pop-up's fill: the letter key's colour lifted [RAISED_OVERLAY] towards its label.
+     * In light mode the shadow sets a pop-up apart from the keys it covers. On dark keys a shadow
+     * does not show, and a pop-up in the letter-key colour melted into the row behind it, so there
+     * a raised surface is a lighter one, as in Material's dark theme. The letter-key colour stays
+     * where the lift would cost the pop-up's label its contrast floor.
+     */
+    fun raised(key: Int, label: Int): Int {
+        val lifted = blend(label, key, RAISED_OVERLAY)
+        return if (SuggestionBarPalette.contrastRatio(label, lifted) >= LookContrast.TEXT) lifted else key
+    }
+
+    /** Alpha of the label overlay that lifts a pop-up off the letter keys in dark mode. */
+    const val RAISED_OVERLAY = 0.15f
 
     /** Alpha of the label overlay that marks a pressed key in dark mode. */
     const val PRESSED_OVERLAY = 0.10f

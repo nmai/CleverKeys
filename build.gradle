@@ -2374,6 +2374,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.PinLayoutActionKeyTest',
     // 2026-11-24: a bottom-row key's subkey popover stays above the navigation bar.
     'tribixbite.cleverkeys.Keyboard2ViewPopoverMetricsTest',
+    // When a look's key-press preview shows, where (over the strip for the top row) and what ends it.
+    'tribixbite.cleverkeys.Keyboard2ViewKeyPreviewTest',
     // GH #186/#61: layout switch -> active language through the real Config, the layouts
     // serializer (backup round trip, invalid-code sanitising) and the XML `language` attribute.
     'tribixbite.cleverkeys.LayoutLanguageBindingConfigTest',

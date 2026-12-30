@@ -105,8 +105,7 @@ When you press a letter, a look shows the pressed character the way its keyboard
 balloon above the key on iOS-style, a rounded bubble on Gboard-style, a key-wide column on
 SwiftKey-style and a plate on Samsung-style. Turn it off with **Appearance > Key-press
 preview**. The long-press popup of alternative characters also takes the look's
-colours. On the top row the preview is drawn lower, because a keyboard cannot draw above its
-own window. The four familiar-style layouts (see
+colours. On the top row the preview rises over the suggestion bar. The four familiar-style layouts (see
 [Adding Layouts](../layouts/adding-layouts.md#familiar-style-layouts)) use their look
 automatically.
 

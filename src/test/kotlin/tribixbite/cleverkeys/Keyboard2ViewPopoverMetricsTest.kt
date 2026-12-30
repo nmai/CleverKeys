@@ -137,7 +137,7 @@ class Keyboard2ViewPopoverMetricsTest {
     @Test
     fun previewLabelsAreFittedAndTheDwellBorderFollowsThePanel() {
         val preview = SourceScan.functionBody(
-            SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt"), "private fun drawKeyPreview(")
+            SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/KeyPreviewOverlay.kt"), "private fun drawPreview(")
         assertTrue("the bubble's label is measured and shrunk", preview.contains("SubLabelSizing.fitToWidth("))
         val renderer = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/popover/SubkeyPopoverRenderer.kt")
         assertTrue("the dwell border takes the panel's radius",
