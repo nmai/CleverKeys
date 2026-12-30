@@ -61,7 +61,7 @@ class PredictionTaskRunner(
     @Volatile
     private var backgroundTask: Future<*>? = null
 
-    /** What [backgroundTask] was submitted for ([submitBackgroundUnlessRunning]); null for an unkeyed one. */
+    /** What [backgroundTask] was submitted for ([submitBackground]); null for an unkeyed one. */
     @Volatile
     private var backgroundKey: Any? = null
 
@@ -96,9 +96,13 @@ class PredictionTaskRunner(
      * as [cancelAndSubmit] does, so the user's work gets the thread next. For work where every
      * submission must be answered (swipe decodes, robustness audit 2026-12-10 F11: a newer swipe
      * used to cancel the older one's decode and the first word was lost). A no-op after shutdown.
+     *
+     * [keepBackgroundFor] is the key of a background task that prepares exactly what [task] needs:
+     * that one is left to finish, since a cancelled build starts again from nothing inside [task]
+     * (audit M-20). It runs first either way; there is one thread.
      */
-    fun submitQueued(task: Runnable) {
-        cancelBackground()
+    fun submitQueued(keepBackgroundFor: Any? = null, task: Runnable) {
+        if (keepBackgroundFor == null || backgroundKey != keepBackgroundFor) cancelBackground()
         if (executor.isShutdown) return
         currentTask = submitGuarded(task)
     }
@@ -107,10 +111,13 @@ class PredictionTaskRunner(
      * Submits [task] in the background slot, superseding (cancelling) only a previous
      * background task. Foreground work in flight is left running — see the class KDoc.
      * A no-op if the executor is already shut down.
+     *
+     * [key] names what [task] prepares, for [submitBackgroundUnlessRunning] and [submitQueued];
+     * null when nothing may keep it.
      */
-    fun submitBackground(task: Runnable) {
+    fun submitBackground(key: Any? = null, task: Runnable) {
         cancelBackground()
-        backgroundKey = null
+        backgroundKey = key
         if (executor.isShutdown) return
         backgroundTask = submitGuarded(task)
     }
@@ -133,8 +140,7 @@ class PredictionTaskRunner(
     fun submitBackgroundUnlessRunning(key: Any, task: Runnable): Boolean {
         val running = backgroundTask
         if (running != null && !running.isDone && backgroundKey == key) return false
-        submitBackground(task)
-        backgroundKey = key
+        submitBackground(key, task)
         return true
     }
 
@@ -234,6 +240,25 @@ class InputCoordinator(
         // v1.2.6: Debounce delay for cursor sync (ms)
         // Prevents excessive IPC calls during drag selection
         private const val CURSOR_SYNC_DEBOUNCE_MS = 100L
+
+        /**
+         * Does a selection update leave a caret whose word must be read again? Yes for a caret at
+         * another place and for a selection that ended, wherever it did: deleting one collapses it
+         * to its START, so (0,5)→(0,0) moves only the end. That case was missed, and after Select
+         * all + Backspace the next word was joined to the deleted one (rc.4, Note10+, 2026-12-26).
+         */
+        @JvmStatic
+        fun leavesCaretToSync(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int): Boolean =
+            newSelStart == newSelEnd && (oldSelStart != newSelStart || oldSelEnd != newSelEnd)
+
+        /**
+         * Did a selection end at its own start, as deleting one does? The word tracked before it is
+         * gone, so the sync does not wait: a letter typed within the debounce was joined to the
+         * deleted word (Select all, Backspace, `teh ` gave `Helter `; both Pixels, 2026-12-26).
+         */
+        @JvmStatic
+        fun endsSelectionAtItsStart(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int): Boolean =
+            oldSelStart != oldSelEnd && newSelStart == newSelEnd && newSelStart == minOf(oldSelStart, oldSelEnd)
 
         /**
          * Pure identity check for the cold-start swipe replay guard (F4), extracted so it is
@@ -369,12 +394,15 @@ class InputCoordinator(
      * @param ic InputConnection to read text from
      * @param language Primary language code (for CJK detection)
      * @param editorInfo Editor info for input type checks
+     * @param selectionDeleted the move ended a selection at its start ([endsSelectionAtItsStart]):
+     *   sync in the next main-thread message, before a following key press is handled
      */
     fun onCursorMoved(
         newPosition: Int,
         ic: InputConnection?,
         language: String = "en",
-        editorInfo: EditorInfo? = null
+        editorInfo: EditorInfo? = null,
+        selectionDeleted: Boolean = false,
     ) {
         if (closed) return
         // SAS-1: cursor movement invalidates the pending auto-space swallow unless
@@ -388,6 +416,9 @@ class InputCoordinator(
         // Schedule new sync with debounce delay
         pendingSyncRunnable = Runnable {
             if (closed) return@Runnable
+            // The field may have changed within the debounce: the captured connection then reads
+            // the OLD field's word into the new field's typed word.
+            if (!isReplayInputStillCurrent(ic, editorInfo)) return@Runnable
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
 
             // Trigger predictions for the synced word
@@ -410,7 +441,9 @@ class InputCoordinator(
             } else {
                 // v1.2.6 FIX: Don't clear suggestions if showing special prompts or swipe corrections
                 // After autocorrect/swipe, cursor moves to after space (prefix empty), but we want
-                // to keep showing suggestions for undo/correction/add-to-dictionary
+                // to keep showing suggestions for undo/correction/add-to-dictionary. Only there: at
+                // any other caret the undo pair goes (2026-12-26: a tap on it hit other text).
+                cursorSyncDelegate?.dropUndoPairTheCaretLeft(ic, editorInfo)
                 val hasAutocorrectUndo = contextTracker.getLastAutocorrectOriginalWord() != null
                 val hasSwipeCorrections = contextTracker.getLastCommitSource() == PredictionSource.SWIPE
 
@@ -431,6 +464,26 @@ class InputCoordinator(
             }
 
             debugLogger?.invoke("🎯 Cursor sync: pos=$newPosition, prefix='$prefix', suffix='$suffix'")
+        }
+        syncHandler.postDelayed(pendingSyncRunnable!!, if (selectionDeleted) 0L else CURSOR_SYNC_DEBOUNCE_MS)
+    }
+
+    /**
+     * Text was selected (or the selection changed): what is typed next replaces it, so it goes on
+     * from the word part BEFORE the selection, not from the word tracked at the old caret. That
+     * word used to stay until 100 ms after the first letter over the selection, and typing faster
+     * joined the two and corrected the result over the user's text: `One hello two`, `hello`
+     * selected, `teh ` gave `Otwitch  two` (Saga, 2026-12-26). Debounced like a caret move (a
+     * dragged handle); only the tracked word is read and an autocorrect undo pair dropped, the
+     * rest of the bar is left as it is.
+     */
+    fun onSelectionMade(ic: InputConnection?, language: String = "en", editorInfo: EditorInfo? = null) {
+        if (closed) return
+        pendingSyncRunnable?.let { syncHandler.removeCallbacks(it) }
+        pendingSyncRunnable = Runnable {
+            if (closed || !isReplayInputStillCurrent(ic, editorInfo)) return@Runnable
+            contextTracker.synchronizeWithCursor(ic, language, editorInfo)
+            if (cursorSyncDelegate?.dropUndoPairTheCaretLeft(ic, editorInfo) == true) suggestionBar?.clearSuggestions()
         }
         syncHandler.postDelayed(pendingSyncRunnable!!, CURSOR_SYNC_DEBOUNCE_MS)
     }
@@ -456,6 +509,8 @@ class InputCoordinator(
         closed = true
         cancelPendingCursorSync()
         currentSwipeData = null
+        // The framework can keep a retired service, and so this object, reachable.
+        suggestionBar = null
         detachSwipeEngines()
         // No swipe of a closed coordinator commits; none may hold a later one back.
         _commitOrder?.clear()
@@ -654,11 +709,12 @@ class InputCoordinator(
         // the same result pipeline, whose password guard types exactly that letter.
         if (SuggestionBar.isPasswordField(editorInfo) && !config.swipe_on_password_fields) {
             val first = swipedKeys.firstOrNull()?.keys?.get(0)?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
-            if (first == null) { commitOrder().abandon(sequence); control?.complete(null); return }
-            commitOrder().deliver(sequence) {
+            if (first == null) { abandonSwipe(sequence, control); return }
+            // Checked against the live field in its turn like every decoded slate (audit M-17):
+            // held behind a slow decode, the letter could land in whatever field came next.
+            deliverSlate(sequence, control, ic, editorInfo, "password letter", capture = null, reportCommittedWord = false) {
                 handlePredictionResults(listOf(first.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked,
                     commitGuard = control?.commitGuard)
-                control?.complete(null)
             }
             return
         }
@@ -669,14 +725,15 @@ class InputCoordinator(
         // "short swipes only" does that) with nothing typed.
         // A one-key letter segment is an observed explicit choice, not a failed-decode guess.
         // English I/a are valid words even though their path cannot satisfy model length gates.
-        if (control != null && config.primary_language == "en" && swipedKeys.distinct().size == 1) {
+        // The language is the one the engines below decode, which a layout may bind.
+        val swipeLanguage = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
+            ?: config.primary_language
+        if (control != null && swipeLanguage == "en" && swipedKeys.distinct().size == 1) {
             val char = swipedKeys.first().keys[0]?.takeIf { it.getKind() == KeyValue.Kind.Char }?.getChar()
             if (char == 'i' || char == 'a') {
-                commitOrder().deliver(sequence) {
+                deliverSlate(sequence, control, ic, editorInfo, "one-key", capture = null) {
                     contextTracker.setWasLastInputSwipe(true)
-                    control.prepareCommit()
                     handlePredictionResults(listOf(char.toString()), listOf(100), ic, editorInfo, resources, wasShiftActive, wasShiftLocked, commitGuard = control.commitGuard)
-                    control.complete(contextTracker.getLastAutoInsertedWord())
                 }
                 return
             }
@@ -719,7 +776,10 @@ class InputCoordinator(
      * [capture] is THIS swipe's ML trace ([beginSwipeCapture]). It becomes [currentSwipeData]
      * only when the swipe commits (change audit 2026-12-18, finding 7): with two swipes queued
      * (F11), the field written at dispatch held the second swipe's trace when the first word
-     * was stored, pairing word 1 with trace 2.
+     * was stored, pairing word 1 with trace 2. Null for a slate no engine decoded.
+     *
+     * [reportCommittedWord] false tells [control] nothing was committed as a word (the first
+     * letter of a swipe in a password field).
      */
     private fun deliverSlate(
         sequence: Long,
@@ -728,6 +788,7 @@ class InputCoordinator(
         editorInfo: EditorInfo?,
         engineName: String,
         capture: SwipeMLData?,
+        reportCommittedWord: Boolean = true,
         commit: () -> Unit,
     ) {
         // A swipe SwipeCommitOrder already gave up on (its stale limit, or a clear) drops this
@@ -740,7 +801,7 @@ class InputCoordinator(
                 currentSwipeData = capture
                 control?.prepareCommit()
                 commit()
-                control?.complete(contextTracker.getLastAutoInsertedWord())
+                control?.complete(if (reportCommittedWord) contextTracker.getLastAutoInsertedWord() else null)
             } else {
                 // A continuous phrase waits for this acknowledgement; never leave it pending.
                 control?.complete(null)
@@ -847,6 +908,22 @@ class InputCoordinator(
 
     // ── WP9 R-1 steps 7-8: geometric engine path (non-QWERTY layouts) ──────────────────
 
+    /** Test override for where [recordDecodeTime] writes; null means [SwipePerformanceStats]. */
+    internal var performanceStatsRecorder: ((Long) -> Unit)? = null
+
+    /**
+     * Counts a decode that began at [startedNanos] and just answered (audit M-14: nothing had
+     * written these figures since the neural engine went). Not for a password field or one that
+     * asks for no personalized learning; the user's consent is checked by the store.
+     */
+    private fun recordDecodeTime(startedNanos: Long, editorInfo: EditorInfo?) {
+        if (SuggestionBar.isPasswordField(editorInfo)) return
+        if (editorInfo != null && !LearningGate.fieldAllowsPersonalizedLearning(editorInfo.imeOptions)) return
+        val elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L
+        val record = performanceStatsRecorder ?: { ms -> SwipePerformanceStats.getInstance(context).recordPrediction(ms) }
+        runCatching { record(elapsedMs) }.onFailure { android.util.Log.w(TAG, "Decode time not recorded", it) }
+    }
+
     private var geometricAdapter: GeometricEngineAdapter? = null
 
     private fun geometricAdapterOrCreate(): GeometricEngineAdapter =
@@ -889,9 +966,11 @@ class InputCoordinator(
 
         val language = predictionCoordinator.getDictionaryManager()?.getCurrentLanguage()
             ?: config.primary_language
+        val decodeStarted = System.nanoTime()
         geometricAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH, swipePath, timestamps, language
         ) { result ->
+            recordDecodeTime(decodeStarted, editorInfo)
             if (control?.isCurrent() == false) { abandonSwipe(sequence, control); return@decodeAsync }
             // F11: committed in swipe order, after every earlier swipe (a CTC failure re-decoded
             // here may finish after a newer swipe; its word still goes first). The replayed
@@ -1026,6 +1105,7 @@ class InputCoordinator(
 
         // The CTC encoder featurizes the unsmoothed trace (+ lift sample) when the gesture layer
         // supplied one; every geometric hand-off in this function keeps the smoothed swipePath.
+        val decodeStarted = System.nanoTime()
         ctcAdapterOrCreate().decodeAsync(
             keyboard, params, frameW, frameH,
             ctcTrace?.points ?: swipePath, ctcTrace?.timestamps ?: timestamps,
@@ -1062,6 +1142,7 @@ class InputCoordinator(
                 }
             },
         ) { result ->
+            recordDecodeTime(decodeStarted, editorInfo)
             if (control?.isCurrent() == false) { abandonSwipe(sequence, control); return@decodeAsync }
             // F11: committed in swipe order (an earlier swipe on the other engine, or a slow cold
             // decode, goes first). The replayed InputConnection/EditorInfo are checked at commit
@@ -1083,15 +1164,17 @@ class InputCoordinator(
 
     /**
      * Proactive background warm-up of the geometric/CTC engine (WP9 step 8 duty 4): called on
-     * layout switches (CleverKeysService.onStartInputView) so the first swipe avoids the
-     * synchronous cold build (geometric: 150-400 ms Tier-A index; ctc: ONNX session +
+     * keyboard shows (CleverKeysService.onStartInputView, a rotation's included), on a switch of the
+     * text layout (PreferenceUIUpdateHandler) and after a language or lexicon change, so the
+     * first swipe avoids the synchronous cold build (geometric: 150-400 ms Tier-A index; ctc: ONNX session +
      * 98k-word trie). Posted to the view so the frame dimensions are the post-layout ones;
      * a no-op unless the router would pick GEOMETRIC or CTC.
      *
      * [rewarm] true (a lexicon or settings change, [CleverKeysService.requestGeometricRewarm])
-     * replaces a CTC warm-up already in flight, which may be building the previous lexicon; false
-     * (a keyboard show) keeps one for the same languages running instead of restarting it, so a
-     * show/hide faster than the build no longer restarts it on every show
+     * replaces a warm-up already in flight, which may be building the previous lexicon; false
+     * (a keyboard show) keeps one for the same languages (CTC) or the same layout and language
+     * (geometric, audit M-20) running instead of restarting it, so a show/hide faster than the
+     * build no longer restarts it on every show
      * ([PredictionTaskRunner.submitBackgroundUnlessRunning], 2026-12-11).
      */
     fun prewarmGeometricEngine(rewarm: Boolean = false) {
@@ -1108,7 +1191,7 @@ class InputCoordinator(
                 ?: config.primary_language
             when (SwipeEngineRouter.route(keyboard, mode)) {
                 SwipeEngineRouter.Engine.GEOMETRIC ->
-                    geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
+                    geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language, supersedeSameKey = rewarm)
                 // G5: front-load the ONNX session + 98k-word trie build (~100-300 ms
                 // background) so the first ctc swipe decodes in warm-path time.
                 // Warm the engine that will ACTUALLY serve this (layout, language) pair —
@@ -1128,6 +1211,8 @@ class InputCoordinator(
                         ctc.supportsLayout(keyboard, params, frameW, frameH, language)
                     when {
                         ctcServes -> {
+                            // One left over from the previous layout: nobody waits for it (M-20).
+                            geometricAdapter?.cancelWarmUp()
                             // Same ACTIVE secondary the dispatcher merges (GH #186/#61).
                             val secondary = config.active_secondary_language
                             ctc.warmUpAsync(
@@ -1137,7 +1222,7 @@ class InputCoordinator(
                         }
                         // Keep this call on ONE line: CoreImeHygieneDriftTest source-scans
                         // for the literal `geometricAdapterOrCreate().warmUpAsync`.
-                        else -> geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language)
+                        else -> geometricAdapterOrCreate().warmUpAsync(keyboard, params, frameW, frameH, language, supersedeSameKey = rewarm)
                     }
                 }
             }

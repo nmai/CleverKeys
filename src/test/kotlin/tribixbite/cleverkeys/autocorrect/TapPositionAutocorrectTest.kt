@@ -1,17 +1,22 @@
 package tribixbite.cleverkeys.autocorrect
 
+import android.content.Context
 import android.util.Log
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.AfterClass
 import org.junit.BeforeClass
 import org.junit.Test
+import tribixbite.cleverkeys.BigramModel
 import tribixbite.cleverkeys.Config
 import tribixbite.cleverkeys.ShippedTapDictionary
+import tribixbite.cleverkeys.StaticContextLm
 import tribixbite.cleverkeys.WordPredictor
+import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -67,6 +72,15 @@ class TapPositionAutocorrectTest {
         assertThat(predictor.autoCorrect("for", taps("for", 2 to 't'))).isEqualTo("for")
     }
 
+    /** The previous word ([AutocorrectSentenceContext]) and the taps price the same candidates. */
+    @Test
+    fun thePreviousWordStillChoosesWhenTheTapsAreKnown() {
+        assertThat(predictor.autoCorrect("ony", taps("ony"))).isNotEqualTo("only")
+        assertThat(predictor.autoCorrect("ony", taps("ony"), "we")).isEqualTo("only")
+        // A finger beside the right key outweighs a likely phrase.
+        assertThat(predictor.autoCorrect("weat", taps("weat", 3 to 'r'), "the")).isEqualTo("wear")
+    }
+
     @Test
     fun switchedOffTheTapsChangeNothing() {
         for ((typed, tapped) in listOf(
@@ -119,6 +133,12 @@ class TapPositionAutocorrectTest {
             setField("disabledWords", mutableSetOf<String>())
             setField("config", config)
             setField("cachedMaxFreqForSize", -1)
+            setField("context", mockk<Context>(relaxed = true))
+            setField("secondaryLanguageCode", "none")
+            setField("currentLanguage", "en")
+            setField("dictionaryLanguageOrNull", "en")
+            val lm = StaticContextLm.parse(File("src/main/assets/lm_swipe/en.cklm").readBytes()).withReplaceAliases(loaded.aliases)
+            setField("bigramModel", mockk<BigramModel>(relaxed = true) { every { swipeLmFor(any(), "en") } returns lm })
         }
 
         @JvmStatic

@@ -92,7 +92,7 @@ class SuggestionBar : LinearLayout {
      */
     private val lookBar: LookBar?
         get() = theme?.lookBar
-    private var showDebugScores = false
+    private var showScores = false
     private var opacity = 90 // default opacity
     private var alwaysVisible = true // Keep bar visible even when empty (default enabled)
 
@@ -114,6 +114,28 @@ class SuggestionBar : LinearLayout {
     private var savedHighlightIndex: Int? = 0
     private var savedTypedWord: String? = null
     private var isShowingTemporaryMessage = false
+
+    /**
+     * Told when the bar starts or stops showing something the user must see or act on even while a
+     * content pane covers the bar or, with predictions off, the strip has no height
+     * ([isShowingOverlayContent]); the keyboard then makes room for it
+     * ([KeyboardReceiver.setBarOverlayActive]).
+     */
+    var onOverlayActiveChanged: ((Boolean) -> Unit)? = null
+    private var overlayReported = false
+
+    /** [showPasswordModeNotice]'s text is up. */
+    private var isShowingPasswordNotice = false
+
+    /** True while a message, the voice indicator or a password-field notice is on the bar. */
+    fun isShowingOverlayContent(): Boolean = isInVoiceMode || isShowingTemporaryMessage || isShowingPasswordNotice
+
+    private fun notifyOverlay() {
+        val active = isShowingOverlayContent()
+        if (active == overlayReported) return
+        overlayReported = active
+        onOverlayActiveChanged?.invoke(active)
+    }
 
     /**
      * True while the bar's children are something other than the pooled suggestion views: a
@@ -140,6 +162,7 @@ class SuggestionBar : LinearLayout {
         activeUndoable?.finish()
         activeUndoable = null
         isShowingTemporaryMessage = false
+        notifyOverlay()
         setSuggestionsWithScores(savedSuggestions, savedScores, savedMetas, savedHighlightIndex, savedTypedWord)
     }
 
@@ -285,7 +308,19 @@ class SuggestionBar : LinearLayout {
             ViewGroup.LayoutParams.MATCH_PARENT
         ).apply {
             setMargins(0, 0, dpToPx(context, 4), 0)
+            useFullBarHeight()
         }
+
+    /**
+     * Lets a suggestion reach over the bar's vertical padding, as the temporary message does: the
+     * padding leaves 24 dp of the 40 dp strip, less than one line of [SUGGESTION_TEXT_SP] text from
+     * font size 1.5 on, and the descenders were cut off (Tab S6 Lite, 2026-12-27). The text stays
+     * centred, so nothing moves at the sizes that already fitted.
+     */
+    private fun LayoutParams.useFullBarHeight() {
+        topMargin = -this@SuggestionBar.paddingTop
+        bottomMargin = -this@SuggestionBar.paddingBottom
+    }
 
     /**
      * R3: Reconcile the child views to the current [currentSuggestions] by
@@ -389,7 +424,7 @@ class SuggestionBar : LinearLayout {
 
     /** Equal-width slot of a look's bar (the bar is stretched to the viewport, see [onMeasure]). */
     private fun slotLayoutParams(): LayoutParams =
-        LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { useFullBarHeight() }
 
     /**
      * A look's slots share the bar's width. The parent HorizontalScrollView measures its child
@@ -454,8 +489,8 @@ class SuggestionBar : LinearLayout {
             is Suggestion.DeclineSwipePreference ->
                 context.getString(R.string.suggestion_prefer_when_swiping_decline)
             is Suggestion.Word ->
-                if (showDebugScores && index < currentScores.size && currentScores.isNotEmpty()) {
-                    "${suggestion.text}\n${currentScores[index]}"
+                if (showScores && index < currentScores.size && currentScores.isNotEmpty()) {
+                    withScoreLine(suggestion.text, currentScores[index])
                 } else {
                     suggestion.text
                 }
@@ -493,7 +528,7 @@ class SuggestionBar : LinearLayout {
         }
 
         // A look's slot: one line, ellipsized, any width; the scrolling chip: up to two lines
-        // (debug scores) with a minimum touch width. Pooled views move between the two.
+        // (opt-in scores) with a minimum touch width. Pooled views move between the two.
         // A look's slot shrinks a long word to fit and then elides its MIDDLE, keeping the ending
         // that tells candidates apart, as the real products do (Pixel 2026-10-27: Gboard
         // "unchar…stically", SwiftKey shrinks the side slots); END-ellipsis drew three identical
@@ -524,7 +559,7 @@ class SuggestionBar : LinearLayout {
                 view.layoutParams = LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
-                )
+                ).apply { useFullBarHeight() }
                 view.gravity = Gravity.CENTER
                 view.typeface = Typeface.DEFAULT_BOLD
                 // Audit H-4: highlight prompt with the high-confidence colour.
@@ -624,10 +659,23 @@ class SuggestionBar : LinearLayout {
     }
 
     /**
-     * Set whether to show debug scores
+     * [word] with its ranking [score] on a second, smaller line, so that both fit the 40 dp strip
+     * (at full size the score's lower edge was cut off).
      */
-    fun setShowDebugScores(show: Boolean) {
-        showDebugScores = show
+    private fun withScoreLine(word: String, score: Int): CharSequence =
+        android.text.SpannableStringBuilder(word).append('\n').apply {
+            val start = length
+            append(score.toString())
+            setSpan(
+                android.text.style.RelativeSizeSpan(SCORE_LINE_SCALE),
+                start, length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+
+    /** Whether each word carries its ranking score on a second line (opt-in pref `suggestion_bar_scores`). */
+    fun setShowScores(show: Boolean) {
+        showScores = show
     }
 
     /** Task B Tier 2: toggle per-suggestion origin markers (opt-in pref). */
@@ -853,6 +901,9 @@ class SuggestionBar : LinearLayout {
         // rebound in place; only the child-count delta is added/removed. Click
         // listeners are bound once at pool-creation with an index-stable closure
         // (pool slot i always renders suggestion i), preserving click semantics.
+        // The rebind takes autofill chips off the bar: say so, or the keyboard keeps the strip
+        // open for them and the bar keeps their padding.
+        removeInlineAutofillChips()
         try {
             rebindSuggestionViews()
             // The rebind reconciled the children to the pooled views: a message view is gone.
@@ -963,8 +1014,10 @@ class SuggestionBar : LinearLayout {
 
     /**
      * The user typed or deleted: drop ANY temporary message (an undoable confirmation without
-     * undoing it, or a plain [showTemporaryMessage]) and put back what the bar saved, so the
-     * prediction update that follows is not refused by [setSuggestionsWithScores]. Change audit
+     * undoing it, or a plain [showTemporaryMessage]) and empty the bar, so the prediction update
+     * that follows is not refused by [setSuggestionsWithScores]. What the bar saved is dropped, not
+     * put back as the timeout does: it was computed before this edit, and stayed tappable until
+     * (or, with no new prediction, after) the update (audit 2026-12-24, M-10). Change audit
      * 2026-12-18, finding 5: "No word found for that swipe" asks the user to tap the word
      * instead, and while it showed the taps got no predictions for 2 s, then the bar emptied
      * mid-word when it expired.
@@ -973,8 +1026,9 @@ class SuggestionBar : LinearLayout {
      */
     fun dismissMessageOnInput(): Boolean {
         if (!isShowingTemporaryMessage) return false
-        mainHandler.removeCallbacks(restoreRunnable)
-        endMessageAndRestore()
+        dismissTemporaryMessage()
+        clearSavedSuggestions()
+        setSuggestionsWithScores(emptyList(), emptyList())
         return true
     }
 
@@ -993,6 +1047,7 @@ class SuggestionBar : LinearLayout {
         activeUndoable?.finish()
         activeUndoable = null
         isShowingTemporaryMessage = false
+        notifyOverlay()
         return true
     }
 
@@ -1011,6 +1066,7 @@ class SuggestionBar : LinearLayout {
                 mainHandler.removeCallbacks(restoreRunnable)
                 activeUndoable = null
                 isShowingTemporaryMessage = false
+                notifyOverlay()
                 setSuggestionsWithScores(emptyList(), emptyList())
                 undoable.undo()
             }
@@ -1027,6 +1083,7 @@ class SuggestionBar : LinearLayout {
         if (isPasswordMode) return  // Don't interrupt password mode
         // A message replaces the voice indicator (the controller shows one only once it stopped).
         isInVoiceMode = false
+        chipsWaitingForVoice = null
 
         // A newer message replaces a live undoable confirmation — its undo is no longer offered.
         activeUndoable?.finish()
@@ -1050,11 +1107,14 @@ class SuggestionBar : LinearLayout {
             savedTypedWord = currentTypedWord
         } else if (clearAfter) {
             // Clear saved suggestions so nothing gets restored
-            savedSuggestions = emptyList()
-            savedScores = emptyList()
-            savedMetas = emptyList()
+            clearSavedSuggestions()
         }
         isShowingTemporaryMessage = true
+        notifyOverlay()
+        // It replaces autofill chips for good: say so, or the strip opened for them stays open.
+        clearInlineAutofillView()
+        // The message replaces an emoji-search status; clearEmojiSearchStatus must not wipe it.
+        isInEmojiSearchMode = false
         barShowsNonSuggestionContent = true
 
         // Clear and show single message
@@ -1109,14 +1169,16 @@ class SuggestionBar : LinearLayout {
     }
 
     /**
-     * Clear saved suggestions so they won't be restored after temporary message.
-     * Call this before showTemporaryMessage when you want to clear the bar after the message.
+     * Forget everything a message saved ([showMessage]), so the bar is empty when it ends.
      *
      * @since v1.2.2
      */
     fun clearSavedSuggestions() {
         savedSuggestions = emptyList()
         savedScores = emptyList()
+        savedMetas = emptyList()
+        savedHighlightIndex = 0
+        savedTypedWord = null
     }
 
     // ==================== Voice input (docs/specs/voice-input.md) ====================
@@ -1146,6 +1208,8 @@ class SuggestionBar : LinearLayout {
         dismissProvenancePopup()
         contentGeneration++
         isInVoiceMode = true
+        notifyOverlay()
+        clearInlineAutofillView() // as in showMessage
         barShowsNonSuggestionContent = true
 
         removeAllViews()
@@ -1198,6 +1262,12 @@ class SuggestionBar : LinearLayout {
     fun clearVoiceStatus() {
         if (!isInVoiceMode) return
         isInVoiceMode = false
+        chipsWaitingForVoice?.let { chips ->
+            chipsWaitingForVoice = null
+            setInlineAutofillView(chips)
+            return
+        }
+        notifyOverlay()
         removeAllViews()
         barShowsNonSuggestionContent = false
         suggestionViews.clear()
@@ -1229,6 +1299,9 @@ class SuggestionBar : LinearLayout {
         isShowingTemporaryMessage = false
         activeUndoable?.finish()
         activeUndoable = null
+
+        notifyOverlay()
+        clearInlineAutofillView() // as in showMessage
 
         // Enter emoji search display mode
         isInEmojiSearchMode = true
@@ -1299,16 +1372,48 @@ class SuggestionBar : LinearLayout {
     private var isInlineAutofillMode = false
 
     /**
+     * Chips that arrived while the voice indicator owned the bar; [clearVoiceStatus] shows them.
+     * Dictating into a login field changes it, and the password manager answers with new chips:
+     * they must not cover the only control that stops the microphone.
+     */
+    private var chipsWaitingForVoice: View? = null
+
+    /**
+     * Told when autofill chips appear on the bar (true) or leave it (false). With predictions and
+     * swipe typing off the strip has no height of its own, so the keyboard gives it one while
+     * chips show ([KeyboardReceiver.setInlineChipsShowing]).
+     */
+    var onInlineAutofillVisibilityChanged: ((Boolean) -> Unit)? = null
+
+    /** Whether autofill chips are on the bar. */
+    fun isInInlineAutofillMode(): Boolean = isInlineAutofillMode
+
+    /**
      * Set an inline autofill view to display password manager suggestions.
-     * This replaces the normal suggestions with the autofill content.
+     * This replaces the normal suggestions with the autofill content, and ends a message or a
+     * password-field notice for good: left pending, its timeout would take the chips off the bar.
+     * The voice indicator is not replaced ([chipsWaitingForVoice]).
      *
      * @param view The inline autofill view from InlineAutofillUtils
      */
     fun setInlineAutofillView(view: View?) {
         if (view == null) {
+            chipsWaitingForVoice = null
             clearInlineAutofillView()
             return
         }
+        if (isInVoiceMode) {
+            chipsWaitingForVoice = view
+            return
+        }
+
+        mainHandler.removeCallbacks(restoreRunnable)
+        activeUndoable?.finish()
+        activeUndoable = null
+        isShowingTemporaryMessage = false
+        clearSavedSuggestions()
+        endPasswordNotice()
+        isInEmojiSearchMode = false // as in showMessage
 
         // #48: Allow autofill in password mode — password managers NEED to show
         // inline suggestions on password fields. Previous code blocked this silently,
@@ -1336,6 +1441,9 @@ class SuggestionBar : LinearLayout {
         // Add the inline autofill view
         inlineAutofillView = view
         isInlineAutofillMode = true
+        // Chips first, so a strip open for the message does not close and open again under them.
+        onInlineAutofillVisibilityChanged?.invoke(true)
+        notifyOverlay()
 
         addView(view, LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1350,20 +1458,51 @@ class SuggestionBar : LinearLayout {
     }
 
     /**
-     * Clear the inline autofill view and return to normal suggestion mode.
+     * Clear the inline autofill view and return to what the bar shows without it: suggestions, or
+     * in a password field the password text and its eye toggle, which the chips replaced.
      */
     private fun clearInlineAutofillView() {
-        if (isInlineAutofillMode && inlineAutofillView != null) {
-            removeView(inlineAutofillView)
-            inlineAutofillView = null
-            isInlineAutofillMode = false
+        if (!isInlineAutofillMode) return
+        removeInlineAutofillChips()
+        if (isPasswordMode) restorePasswordModeViews()
+        Log.d(TAG, "clearInlineAutofillView: Cleared inline autofill view (password=$isPasswordMode)")
+    }
 
+    /** Takes the chips off the bar for whatever comes next, with the padding that needs. */
+    private fun removeInlineAutofillChips() {
+        if (!isInlineAutofillMode) return
+        removeView(inlineAutofillView)
+        endInlineAutofillMode()
+        if (!isPasswordMode) {
             // #109: Restore normal padding after autofill is cleared
             val padding = dpToPx(context, 8)
             setPadding(padding, padding, padding, padding)
-
-            Log.d(TAG, "clearInlineAutofillView: Cleared inline autofill view, padding restored")
         }
+    }
+
+    /** The chips left the bar, whoever removed their view. */
+    private fun endInlineAutofillMode() {
+        if (!isInlineAutofillMode) return
+        inlineAutofillView = null
+        isInlineAutofillMode = false
+        onInlineAutofillVisibilityChanged?.invoke(false)
+    }
+
+    /** Puts the password UI back on the bar after autofill chips replaced it; padding stays 0 (#109). */
+    private fun restorePasswordModeViews() {
+        val container = passwordContainer ?: return setupPasswordModeViews()
+        removeAllViews()
+        barShowsNonSuggestionContent = false
+        suggestionViews.clear()
+        dividerViews.clear()
+        spacerViews.clear()
+        slotMode = false
+        currentSuggestions.clear()
+        currentScores.clear()
+        currentMetas.clear()
+        setPadding(0, 0, 0, 0)
+        addView(container)
+        updatePasswordDisplay()
     }
 
     /**
@@ -1435,6 +1574,8 @@ class SuggestionBar : LinearLayout {
 
         /** Suggestion text size (sp); a look's slot auto-sizes down from it. */
         private const val SUGGESTION_TEXT_SP = 16
+        /** Size of the opt-in score line relative to the word above it. */
+        private const val SCORE_LINE_SCALE = 0.6f
 
         /**
          * Check if the given EditorInfo indicates a password or PIN field.
@@ -1488,7 +1629,11 @@ class SuggestionBar : LinearLayout {
             // The service calls this for every field it starts. A password field straight after
             // another (a login page reloaded after a failed attempt) is a new field: nothing of
             // the previous one may show in it, and it starts masked (maintainer report 2026-11-19).
-            if (enabled) clearPasswordText()
+            // Its chips too: the platform sends the new field's own after the input view starts.
+            if (enabled) {
+                clearInlineAutofillView()
+                clearPasswordText()
+            }
             return
         }
 
@@ -1514,11 +1659,16 @@ class SuggestionBar : LinearLayout {
      * A short notice in password mode, where [showTemporaryMessage] is ignored (the bar keeps
      * its password UI). Shown in the password text's place for [durationMs], then the dots come
      * back. Voice input's refusal is said exactly there; a toast is no substitute — Android
-     * drops them when the app's notifications are off (Saga 2026-10-29).
+     * drops them when the app's notifications are off (Saga 2026-10-29). It takes the place of
+     * autofill chips for good, as a message does: they had the password UI off the bar.
      */
     fun showPasswordModeNotice(message: String, durationMs: Long) {
-        val view = passwordTextView ?: return
+        if (passwordTextView == null) return
         mainHandler.removeCallbacks(passwordNoticeRestore)
+        isShowingPasswordNotice = true
+        notifyOverlay()
+        clearInlineAutofillView() // after it, so the strip does not close and open again
+        val view = passwordTextView ?: return
         view.typeface = Typeface.DEFAULT
         view.letterSpacing = 0f
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, PASSWORD_NOTICE_TEXT_SP)
@@ -1527,6 +1677,15 @@ class SuggestionBar : LinearLayout {
     }
 
     private val passwordNoticeRestore = Runnable {
+        endPasswordNotice()
+        notifyOverlay()
+    }
+
+    /** Puts the masked text back in the notice's place; the caller reports the overlay ([notifyOverlay]). */
+    private fun endPasswordNotice() {
+        if (!isShowingPasswordNotice) return
+        mainHandler.removeCallbacks(passwordNoticeRestore)
+        isShowingPasswordNotice = false
         passwordTextView?.apply {
             typeface = Typeface.MONOSPACE
             letterSpacing = PASSWORD_LETTER_SPACING
@@ -1608,6 +1767,7 @@ class SuggestionBar : LinearLayout {
     private fun setupPasswordModeViews() {
         // Clear any existing suggestion views (and any message: the password UI replaces it)
         removeAllViews()
+        endInlineAutofillMode()
         barShowsNonSuggestionContent = false
         suggestionViews.clear()
         dividerViews.clear()
@@ -1836,6 +1996,7 @@ class SuggestionBar : LinearLayout {
 
         // Clear all views - suggestions will be recreated as needed
         removeAllViews()
+        endInlineAutofillMode()
         barShowsNonSuggestionContent = false
         suggestionViews.clear()
         dividerViews.clear()

@@ -131,12 +131,13 @@ class KeyboardGeometryTest {
     }
 
     @Test
-    fun slopLeftOfRowReturnsNullWhenNoAKey() {
+    fun slopLeftOfRowReturnsTheFirstKeyWhenNoAKey() {
         val p = params(marginLeft = 50f)
-        // Top row (qwerty) has no 'a' → left-of-margin slop yields null.
+        // Top row (qwerty) has no 'a': the left margin is its first key's (it was nobody's, so a
+        // touch that began at the left screen edge was dropped; tablets, 2026-12-27).
         val topY = 20f + 0.5f * p.rowHeight
         val hit = KeyboardGeometry.keyAt(rows, p, /*tx*/ 5f, topY)
-        assertThat(hit).isNull()
+        assertThat(hit!!.keys[0]!!.getChar()).isEqualTo('q')
     }
 
     @Test
@@ -172,10 +173,10 @@ class KeyboardGeometryTest {
         for ((x, key) in listOf(249f to t, 251f to t, 379f to t, 381f to y, 509f to y, 511f to y)) {
             assertWithMessage("x=$x").that(KeyboardGeometry.keyAt(split, p, x, 60f)).isSameInstanceAs(key)
         }
-        // TalkBack's boxes divide it at the same place.
+        // TalkBack's boxes divide it at the same place; the left margin is the first key's, as in keyAt.
         val rects = KeyboardGeometry.computeAccessibilityKeyRects(split, p, hostWidth = 660f)
         assertThat(rects.map { it.bounds.left to it.bounds.right })
-            .containsExactly(50f to 150f, 150f to 380f, 380f to 660f).inOrder()
+            .containsExactly(0f to 150f, 150f to 380f, 380f to 660f).inOrder()
         // The gap before the FIRST key is a margin: all of it stays that key's.
         val indented = listOf(row(charKey('q', shift = 2f)))
         assertThat(KeyboardGeometry.keyAt(indented, p, 60f, 60f)).isSameInstanceAs(indented[0].keys[0])
@@ -204,6 +205,7 @@ class KeyboardGeometryTest {
         val placeholderRows = listOf(row(charKey('q'), placeholder(), charKey('w')))
         val rects = KeyboardGeometry.computeAccessibilityKeyRects(placeholderRows, p, 500f)
         assertThat(rects.map { it.kv.getChar() }).containsExactly('q', 'w').inOrder()
+        assertThat(rects[0].bounds.left).isEqualTo(0f) // the left margin, as in keyAt
         assertThat(rects[0].bounds.right).isEqualTo(150f)
         assertThat(rects[1].bounds.left).isEqualTo(250f)
     }

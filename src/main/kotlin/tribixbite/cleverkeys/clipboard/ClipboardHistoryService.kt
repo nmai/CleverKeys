@@ -135,49 +135,71 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
     private var _sanitizationReceiverRegistered = false
 
-    init {
-        // Listen for sanitization toggle/file changes so the cached ruleset stays fresh.
-        // Mirrors the dictionary-import receiver pattern used by DictionaryManagerActivity.
-        // Defensive: a receiver-registration failure (e.g. LocalBroadcastManager unavailable in an
-        // edge/headless context) must NOT abort service construction — the core clipboard store
-        // still works; only the live sanitization-rules refresh is lost until next process start.
+    /**
+     * Listen for sanitization toggle/file changes so the cached ruleset stays fresh (the pattern
+     * DictionaryManagerActivity uses for its import receiver). Called by the constructor and by
+     * every [registerClipboardListener]: [unregisterClipboardListener] ends the receiver when the
+     * keyboard service goes, while this instance stays for the next one, which until the v2.0
+     * audit (M-33) never got it back. The rules are read again too, since a change made in
+     * between was not heard.
+     *
+     * Defensive: a failure (LocalBroadcastManager unavailable in an edge/headless context) must
+     * not abort the caller. The clipboard store works without the live refresh, and the next
+     * registration tries again.
+     */
+    private fun ensureSanitizationReceiverRegistered() {
+        if (_sanitizationReceiverRegistered) return
         try {
             LocalBroadcastManager.getInstance(_context).registerReceiver(
                 _sanitizationRulesReceiver,
                 IntentFilter(SettingsActivity.ACTION_SANITIZATION_RULES_CHANGED)
             )
             _sanitizationReceiverRegistered = true
+            _sanitizationConfig.rebuild()
         } catch (e: Throwable) {
-            android.util.Log.w("ClipboardHistory", "Sanitization-rules receiver not registered: ${e.message}")
+            android.util.Log.w("ClipboardHistory", "Sanitization-rules receiver: ${e.message}")
         }
     }
 
     init {
-        // Handle expired entries based on current user setting
-        val ttlMs = storedTtlMs()
-        if (ttlMs == Long.MAX_VALUE) {
-            // User has "never expire" — rescue entries with stale expiry timestamps
-            // from when the default was 7 days. Don't delete anything by time.
-            _database.rescueExpiredEntries()
-        } else {
-            // User has a finite duration — clean up expired entries and orphaned media
-            val (expired, expiredMediaPaths) = _database.cleanupExpiredEntries()
-            for (path in expiredMediaPaths) {
-                if (!_database.isMediaPathReferenced(path)) {
-                    _mediaManager.deleteMedia(path)
-                }
-            }
-            if (expired > 0) endHistoryEditDraftIfRowGone()
-        }
+        ensureSanitizationReceiverRegistered()
+    }
 
-        // Reconcile media files with DB on startup — delete orphan files not in any table
+    init {
+        // Database and disk work, so on IO: this constructor runs in the keyboard's onCreate.
         serviceScope.launch(Dispatchers.IO) {
+            settleExpiredRows()
+            // Reconcile media files with DB on startup — delete orphan files not in any table
             sweepOrphanMedia()
             repairMissingThumbnails()
         }
 
         // Note: Listener registration is deferred to attemptToRegisterListener()
         // which will be called from on_startup() and can be retried when keyboard gains focus
+    }
+
+    /** At startup: rescue or delete the History rows past their expiry, by the stored duration. */
+    private fun settleExpiredRows() {
+        if (storedTtlMs() == Long.MAX_VALUE) {
+            rescueExpiredRows()
+            return
+        }
+        // User has a finite duration — clean up expired entries and orphaned media
+        val (expired, expiredMediaPaths) = _database.cleanupExpiredEntries()
+        for (path in expiredMediaPaths) {
+            if (!_database.isMediaPathReferenced(path)) {
+                _mediaManager.deleteMedia(path)
+            }
+        }
+        if (expired > 0) endHistoryEditDraftIfRowGone()
+    }
+
+    /**
+     * "Never expire": give rows with a stale expiry (the default was once 7 days) none, and tell
+     * an open pane, which left them out. Deletes nothing.
+     */
+    private fun rescueExpiredRows() {
+        if (_database.rescueExpiredEntries() > 0) notifyHistoryChanged()
     }
 
     /**
@@ -202,6 +224,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      * Should be called ONCE from InputMethodService.onCreate().
      */
     fun registerClipboardListener() {
+        ensureSanitizationReceiverRegistered()
         if (_isListenerRegistered) return
 
         // On Android 10+ (API 29+), being default IME grants system-wide clipboard access
@@ -439,9 +462,28 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      * Own gate (Decision #4): unlike [addClip], this works even when `clipboard_history_enabled`
      * is false — that pref governs OS-clipboard *monitoring*, and a privacy-focused user may want
      * monitoring off with private copy as the only capture route.
+     *
+     * @return what became of the text; only [StoreOutcome.STORED] may be reported as copied.
      */
-    fun addPrivateClip(text: String?, sourcePackage: String?) {
+    fun addPrivateClip(text: String?, sourcePackage: String?): StoreOutcome =
         storeClip(text, rewriteOsClipboard = false, isPrivate = true, sourcePackage = sourcePackage)
+
+    /** What [storeClip] did with a text. */
+    enum class StoreOutcome {
+        /** In the History now (a new row, or the existing row with this text moved to the top). */
+        STORED,
+
+        /** Over the per-item limit; the user has been told ([showTooLargeMessage]). */
+        TOO_LARGE,
+
+        /** Nothing but whitespace. */
+        BLANK,
+
+        /** The capture of the service's own write after an edit, whose row already holds the text. */
+        OWN_EDIT,
+
+        /** The database refused it, or there is no service. */
+        FAILED,
     }
 
     /**
@@ -456,8 +498,8 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         rewriteOsClipboard: Boolean,
         isPrivate: Boolean,
         sourcePackage: String?
-    ) {
-        if (clip == null || clip.trim().isEmpty()) return
+    ): StoreOutcome {
+        if (clip == null || clip.trim().isEmpty()) return StoreOutcome.BLANK
 
         // Our own write after an edit ([followEditOnSystemClipboard]): the edited row already holds
         // exactly this text, and storing it again could only add a trimmed copy beside it.
@@ -465,7 +507,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         if (rewriteOsClipboard && ownEdit != null) {
             if (clip == ownEdit) {
                 ownEditOnSystemClip = null
-                return
+                return StoreOutcome.OWN_EDIT
             }
             // The listener runs later and re-reads the clip: a write made before it ran (the
             // editor's own cut right after Save) is what the callback answering OUR write reads.
@@ -491,7 +533,7 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             if (sizeBytes > maxSizeBytes) {
                 android.util.Log.w("ClipboardHistory", "Clipboard item too large: $sizeBytes bytes (limit: $maxSizeBytes bytes)")
                 showTooLargeMessage((sizeBytes / 1024).toInt(), maxSizeKb)
-                return // Don't add to clipboard history
+                return StoreOutcome.TOO_LARGE // Don't add to clipboard history
             }
         }
 
@@ -523,10 +565,10 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         // Add to database (handles duplicate detection + sticky-privacy merge automatically)
         val added = _database.addClipboardEntry(processed, expiryTime, isPrivate, sourcePackage)
 
-        if (added) {
-            applyHistoryLimits(limits)
-            notifyHistoryChanged()
-        }
+        if (!added) return StoreOutcome.FAILED
+        applyHistoryLimits(limits)
+        notifyHistoryChanged()
+        return StoreOutcome.STORED
     }
 
     /**
@@ -594,19 +636,38 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      */
     private fun applyHistoryLimits(limits: ClipboardHistoryLimits = storedLimits()) {
         if (limits.bySize) {
-            // Apply size-based limit (total MB — includes text + thumbnails + media files)
+            // Apply size-based limit (total MB — includes text + thumbnails + media files). It asks
+            // the disk for the size of every stored media file, so a capture on the main thread
+            // hands it to IO; the pane is told again when it removed rows.
             val maxSizeMB = limits.totalSizeMb
-            if (maxSizeMB > 0) {
-                val (_, mediaPaths) = _database.applySizeLimitBytes(maxSizeMB, _context.filesDir, editDraftHistoryRowId())
-                // Delete media files of pruned entries (only if no other table references them)
-                for (path in mediaPaths) {
-                    if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
+            if (maxSizeMB <= 0) return
+            if (isOnMainThread()) {
+                serviceScope.launch(Dispatchers.IO) {
+                    if (pruneBySizeAndCleanMedia(maxSizeMB) > 0) notifyHistoryChanged()
                 }
+            } else {
+                pruneBySizeAndCleanMedia(maxSizeMB)
             }
         } else {
             // Apply count-based limit (default)
             pruneByCountAndCleanMedia(limits.maxEntries)
         }
+    }
+
+    /** The By Size limit, and the files of the rows it removed that no table references. */
+    private fun pruneBySizeAndCleanMedia(maxSizeMB: Int): Int {
+        val (deleted, mediaPaths) = _database.applySizeLimitBytes(maxSizeMB, _context.filesDir, editDraftHistoryRowId())
+        for (path in mediaPaths) {
+            if (!_database.isMediaPathReferenced(path)) _mediaManager.deleteMedia(path)
+        }
+        return deleted
+    }
+
+    /** Whether this is the main thread; false where there is none (host tests), so work runs inline. */
+    private fun isOnMainThread(): Boolean = try {
+        !Dispatchers.Main.immediate.isDispatchNeeded(EmptyCoroutineContext)
+    } catch (e: IllegalStateException) {
+        false
     }
 
     // ─── Selection bulk actions (2026-10-07) ───
@@ -628,8 +689,8 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             var present = 0
             var failed = 0
             for (entry in entries) {
-                val exists = if (target == ClipboardTab.PINNED) _database.isPinned(entry.content)
-                    else _database.isTodo(entry.content)
+                val exists = if (target == ClipboardTab.PINNED) _database.isPinned(entry.content, entry.mediaPath)
+                    else _database.isTodo(entry.content, entry.mediaPath)
                 if (exists) { present++; continue }
                 val inserted = if (target == ClipboardTab.PINNED) {
                     _database.pinEntry(entry.content, entry.timestamp, entry.mimeType, entry.thumbnailBlob,
@@ -788,7 +849,11 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      */
     private fun endHistoryEditDraft() {
         if (editDraftRow()?.tab != ClipboardTab.HISTORY) return
-        editDraftStore()?.clear()
+        editDraftStore()?.let { store ->
+            store.clear()
+            // Again behind any write the keeper has queued, which would put the text back.
+            tribixbite.cleverkeys.clipboard.ClipboardEditDraftStore.ioExecutor.execute { store.clear() }
+        }
         setEditDraftRow(null, 0)
     }
 
@@ -858,12 +923,15 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         }
     }
 
-    /** Pin a clipboard entry (copies to independent pinned_entries table). Returns true if new, false if duplicate. */
+    /**
+     * Pin a clipboard entry (copies to independent pinned_entries table). Returns true if new,
+     * false if duplicate. [isPrivate] / [sourcePackage] are the copied row's own (#156); the
+     * database also looks the text up and keeps the copy private when either says so.
+     */
     fun pinEntry(clip: String, createdTimestamp: Long = System.currentTimeMillis(),
                  mimeType: String = ClipboardEntry.MIME_TEXT_PLAIN,
-                 thumbnailBlob: ByteArray? = null, mediaPath: String? = null): Boolean {
-        // #156 COPY semantics: preserve the private marker + provenance on the pinned copy.
-        val (isPrivate, sourcePackage) = _database.getPrivateMarker(clip)
+                 thumbnailBlob: ByteArray? = null, mediaPath: String? = null,
+                 isPrivate: Boolean = false, sourcePackage: String? = null): Boolean {
         val added = _database.pinEntry(clip, createdTimestamp, mimeType, thumbnailBlob, mediaPath, isPrivate, sourcePackage)
         if (added) notifyHistoryChanged()
         return added
@@ -882,12 +950,12 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     fun isPinned(clip: String): Boolean = _database.isPinned(clip)
 
     /** Add content to todo list (copies to independent todo_entries table).
+     * [isPrivate] / [sourcePackage]: the copied row's own, as for [pinEntry].
      * @return true if added, false if already a todo (duplicate) */
     fun addToTodo(clip: String, createdTimestamp: Long = System.currentTimeMillis(),
                   mimeType: String = ClipboardEntry.MIME_TEXT_PLAIN,
-                  thumbnailBlob: ByteArray? = null, mediaPath: String? = null): Boolean {
-        // #156 COPY semantics: preserve the private marker + provenance on the todo copy.
-        val (isPrivate, sourcePackage) = _database.getPrivateMarker(clip)
+                  thumbnailBlob: ByteArray? = null, mediaPath: String? = null,
+                  isPrivate: Boolean = false, sourcePackage: String? = null): Boolean {
         val added = _database.addTodoEntry(clip, createdTimestamp, mimeType, thumbnailBlob, mediaPath, isPrivate, sourcePackage)
         if (added) notifyHistoryChanged()
         return added
@@ -902,9 +970,9 @@ class ClipboardHistoryService private constructor(ctx: Context) {
         notifyHistoryChanged()
     }
 
-    /** Update todo entry status (active/planned/completed) */
-    fun setTodoStatus(clip: String, status: String) {
-        val updated = _database.setTodoEntryStatus(clip, status)
+    /** Update the status (active/planned/completed) of the to-do [rowId]; 0 = the ones holding [clip]. */
+    fun setTodoStatus(clip: String, status: String, rowId: Long = 0) {
+        val updated = _database.setTodoEntryStatus(clip, status, rowId)
         if (updated) notifyHistoryChanged()
     }
 
@@ -1056,30 +1124,31 @@ class ClipboardHistoryService private constructor(ctx: Context) {
     }
 
     /**
-     * The Pinned or To-dos row holding [content] as it is stored now (its tags included), or null
+     * The Pinned or To-dos row [rowId] (0 = the first one holding [content]) as it is
+     * stored now (its tags included), or null
      * when [tab] has no tags or the row is gone. For the tag panel a rotation carries
      * (`ClipboardManager`, Pixel r40): it reopens on the entry's current tags, never a stale copy,
      * or the next add/remove would write the old list back. A synchronous read of one small table,
      * like the panel's own tag lists.
      */
-    fun findTaggableEntry(tab: ClipboardTab, content: String): ClipboardEntry? = when (tab) {
+    fun findTaggableEntry(tab: ClipboardTab, content: String, rowId: Long = 0): ClipboardEntry? = when (tab) {
         ClipboardTab.PINNED -> _database.getPinnedEntries()
         ClipboardTab.TODOS -> _database.getTodoEntries()
         ClipboardTab.HISTORY -> emptyList()
-    }.firstOrNull { it.content == content }
+    }.firstOrNull { if (rowId > 0) it.rowId == rowId else it.content == content }
 
     // ─── Tag management wrappers (database methods exist, service exposes + notifies) ───
 
-    /** Set tags for a pinned entry. Returns true if updated. */
-    fun setPinnedTags(clip: String, tags: List<String>): Boolean {
-        val updated = _database.setPinnedEntryTags(clip, tags)
+    /** Set tags for the pinned entry [rowId] (0 = the ones holding [clip]). Returns true if updated. */
+    fun setPinnedTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean {
+        val updated = _database.setPinnedEntryTags(clip, tags, rowId)
         if (updated) notifyHistoryChanged()
         return updated
     }
 
-    /** Set tags for a todo entry. Returns true if updated. */
-    fun setTodoTags(clip: String, tags: List<String>): Boolean {
-        val updated = _database.setTodoEntryTags(clip, tags)
+    /** Set tags for the todo entry [rowId] (0 = the ones holding [clip]). Returns true if updated. */
+    fun setTodoTags(clip: String, tags: List<String>, rowId: Long = 0): Boolean {
+        val updated = _database.setTodoEntryTags(clip, tags, rowId)
         if (updated) notifyHistoryChanged()
         return updated
     }
@@ -1194,6 +1263,15 @@ class ClipboardHistoryService private constructor(ctx: Context) {
      */
     private fun addCurrentClip() = captureClip(catchUp = false)
 
+    /** Whether a clip carries the platform's IS_SENSITIVE extra (`ClipDescription.EXTRA_IS_SENSITIVE`). */
+    private fun isSensitive(description: android.content.ClipDescription?): Boolean {
+        val sensitive = description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+        if (sensitive && BuildConfig.ENABLE_VERBOSE_LOGGING) {
+            android.util.Log.d("ClipboardHistory", "Skipping sensitive clipboard content (IS_SENSITIVE flag)")
+        }
+        return sensitive
+    }
+
     /**
      * Shared body of [addCurrentClip] (listener / registration) and the [onKeyboardShown]
      * catch-up. With History off nothing is read or marked (see the first check). Otherwise
@@ -1236,13 +1314,28 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             // to the LISTENER too (Pixel r31, 2026-11-29): a copy made as the keyboard came up
             // was recorded by the keyboard-shown catch-up and then again by the listener's
             // callback for the same set event, so an over-limit clip was refused twice.
-            val describedSetAt = clipSetTime(runCatching { _cm.primaryClipDescription }.getOrNull())
+            val described = runCatching { _cm.primaryClipDescription }.getOrNull()
+            val describedSetAt = clipSetTime(described)
             if (describedSetAt > 0 && !ClipboardCatchUp.shouldRecord(
                     historyEnabled = true,
                     current = ClipboardCatchUp.fingerprint(describedSetAt, emptyList()),
                     lastSeen = lastSeenClip,
                 )
             ) {
+                return
+            }
+
+            // #86: Android 13+ (API 33): respect the IS_SENSITIVE flag password managers set, a
+            // more robust detection than the package list. The flag is in the DESCRIPTION, so a
+            // sensitive clip is refused before its content is read into this process; the set
+            // event is marked observed like any other.
+            val respectSensitive = capture.respectSensitiveFlag &&
+                platformSdk() >= Build.VERSION_CODES.TIRAMISU
+            if (respectSensitive && isSensitive(described)) {
+                if (describedSetAt > 0) {
+                    lastSeenClip = ClipboardCatchUp.fingerprint(describedSetAt, emptyList())
+                    _lastCapturedSet = ClipboardCatchUp.CapturedSet(describedSetAt, contentHash = null)
+                }
                 return
             }
 
@@ -1265,21 +1358,9 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             _lastCapturedSet = current
             if (ClipboardCatchUp.isRepeatedSet(previous, current)) return
 
-            // #86: Android 13+ (API 33): Respect IS_SENSITIVE flag set by password managers
-            // This is a more robust detection than package blocklisting
-            if (capture.respectSensitiveFlag &&
-                platformSdk() >= Build.VERSION_CODES.TIRAMISU) {
-                val extras = clip.description?.extras
-                if (extras != null) {
-                    val isSensitive = extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
-                    if (isSensitive) {
-                        if (BuildConfig.ENABLE_VERBOSE_LOGGING) {
-                            android.util.Log.d("ClipboardHistory", "Skipping sensitive clipboard content (IS_SENSITIVE flag)")
-                        }
-                        return // Don't store sensitive content
-                    }
-                }
-            }
+            // Checked again on what was read: the clip may have been replaced since its
+            // description was, and a failed description read tells nothing.
+            if (respectSensitive && isSensitive(clip.description)) return
 
             val count = clip.itemCount
             for (i in 0 until count) {
@@ -1684,6 +1765,11 @@ class ClipboardHistoryService private constructor(ctx: Context) {
             _service?.unregisterClipboardListener()
         }
 
+        /** The edit draft was dropped with its keyboard service: its row may be pruned again. */
+        internal fun forgetEditDraftRow() {
+            _service?.setEditDraftRow(null, 0)
+        }
+
         /** Start the service if it hasn't been started before. Returns [null] if the
             feature is unsupported. Thread-safe via double-checked locking. */
         @JvmStatic
@@ -1698,34 +1784,51 @@ class ClipboardHistoryService private constructor(ctx: Context) {
          * #156 entry point for both the in-IME "Private copy" action and the PROCESS_TEXT activity.
          * Resolves (or lazily constructs) the singleton service and stores [text] privately.
          * Safe from a bare activity context — the constructor does NOT register the OS-clipboard
-         * listener, so this never accidentally starts clipboard monitoring. Returns true on success.
+         * listener, so this never accidentally starts clipboard monitoring. Returns true only when
+         * the text was stored; [privateCopyOutcome] says why not.
          *
          * NEVER touches the OS clipboard (delegates to [addPrivateClip], the no-setPrimaryClip path).
          */
         @JvmStatic
-        fun privateCopy(ctx: Context, text: String?, sourcePackage: String?): Boolean {
-            if (text.isNullOrEmpty()) return false
+        fun privateCopy(ctx: Context, text: String?, sourcePackage: String?): Boolean =
+            privateCopyOutcome(ctx, text, sourcePackage) == StoreOutcome.STORED
+
+        /** [privateCopy] with the reason a text was not stored. */
+        @JvmStatic
+        fun privateCopyOutcome(ctx: Context, text: String?, sourcePackage: String?): StoreOutcome {
+            if (text.isNullOrEmpty()) return StoreOutcome.BLANK
             val service = get_service(ctx) ?: run {
                 android.util.Log.w("ClipboardHistory", "privateCopy: service unavailable (unsupported SDK)")
-                return false
+                return StoreOutcome.FAILED
             }
-            service.addPrivateClip(text, sourcePackage)
-            return true
+            return service.addPrivateClip(text, sourcePackage)
         }
 
+        /**
+         * The History switch changed to [e]; Settings has stored it already. Turning it on takes
+         * effect at once: rows a "never expire" duration keeps are rescued, the listener is
+         * registered and the current clip recorded, but only while CleverKeys is the selected
+         * keyboard ([isDefaultIme], which knows the ROMs that hide it, GH #211). Settings also
+         * opens under another keyboard, and before Android 10 the platform would hand this
+         * process that keyboard's clips too.
+         */
         @JvmStatic
         fun set_history_enabled(e: Boolean) {
-            Config.globalConfig().set_clipboard_history_enabled(e)
+            // Null when Settings runs in a process where no keyboard has built the Config.
+            Config.globalConfigOrNull()?.set_clipboard_history_enabled(e)
             // Read the @Volatile singleton once: the check and every use see the same instance.
             val service = _service ?: return
 
             if (e) {
-                // Re-enable: rescue stale entries if "never expire" is set, then re-register
                 if (service.storedTtlMs() == Long.MAX_VALUE) {
-                    service._database.rescueExpiredEntries()
+                    service.serviceScope.launch(Dispatchers.IO) { service.rescueExpiredRows() }
                 }
-                service.addCurrentClip()
-                service.registerClipboardListener()
+                if (service.isDefaultIme()) {
+                    // Deliberately records the current clip (clipboard-system.md, "Deleted clips
+                    // across restarts"), whether or not a listener is still registered.
+                    service.addCurrentClip()
+                    service.registerClipboardListener()
+                }
             }
             // NOTE: When disabling, we DO NOT clear history data
             // This preserves user data and allows re-enabling without data loss

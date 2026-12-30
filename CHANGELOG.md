@@ -56,14 +56,9 @@ editor that used to be listed here already ship in 2.0.)
 
 ---
 
-## [2.0.0] - unreleased
+## [2.0.0] - 2026-12-27
 
-> Not tagged yet. The section was first drafted 2026-09-09; everything in the release
-> candidate v2.0.0-rc.1 (`00d738c41`, 2026-12-05) is folded in, including on-device voice input (moved here from the
-> proposed 2.1.0 by maintainer decision on 2026-10-29) and its pause-based endpointing
-> (2026-10-31). The work on `develop` after RC1, up to `bdddb65c9` (2026-12-14), is folded in as
-> well: 2.0.0 ships from that code (maintainer decision 2026-12-14), through a second release
-> candidate.
+> Includes everything from the release candidates v2.0.0-rc.1 to rc.4 and the fixes made after them.
 
 > Note: this file has gaps — v1.2.1, v1.2.2, v1.2.5 and v1.2.6 were tagged and shipped
 > but never given entries here. They are not backfilled by this release.
@@ -537,6 +532,13 @@ editor that used to be listed here already ship in 2.0.)
   at a time with Undo, Skip and Abandon, keeps what each press typed, and ends with counts per
   block and a session file to export (app version, device, the session's seed); nothing leaves
   the phone unless you share it.
+- **Swipes in English and German read the previous word**: when two words fit a swipe about equally,
+  the one that follows the word before the cursor better comes first ("my life", not "my live").
+  It uses word data shipped with the app and learns nothing. On held-out human swipes the first word
+  was right 93.1 % of the time instead of 92.1 % (English) and 85.6 % instead of 84.2 % (German).
+- **Autocorrect in English reads the previous word** when it chooses between corrections that are both
+  plausible: `ony` becomes `only` after "we". Only while English is the one active language.
+- 269 newer English words: slang, technology and product names (such as `chatgpt`).
 
 ### Changed
 
@@ -712,6 +714,18 @@ editor that used to be listed here already ship in 2.0.)
   Duration Threshold is now **Short Two-Letter Swipe Time**, the only case it still decides, and
   Space Bar Slider Sensitivity is now **Space Bar Slider Step** (a higher value is a larger step
   and a slower cursor).
+- Dictation pauses music and other sound while the microphone is open, and stops when Android
+  silences the microphone (a call, for example), keeping the words already spoken.
+- Removing a voice pack asks first.
+- Messages and the voice indicator show above an open emoji, GIF or clipboard pane; they were
+  hidden behind it. Messages about a clipboard entry show in the pane.
+- Files that are too large are refused with a message: layouts over 256 KB and URL rules over 1 MiB.
+  A GIF pack with an animation that cannot be copied is refused as a whole.
+- The clipboard size limit slider starts at 0, which means no limit.
+- Pasting a pinned entry with a gesture is refused while the phone is locked.
+- Adding an exact word from the bar follows "Auto-space after suggestion".
+- Leaving the Swipe Debug screen keeps a session that has gestures you have not saved.
+- The image loading library (Coil, with OkHttp and Okio) is gone; GIF thumbnails load without it.
 
 ### Removed
 
@@ -748,7 +762,78 @@ editor that used to be listed here already ship in 2.0.)
   changed nothing. A backup that carries it imports without it.
 
 ### Fixed
-
+- The emoji key no longer copies the end of a password into the emoji search box, where it could be
+  read on screen. In password fields the search starts empty. 1.5.0 did this too.
+- Upgrading from 1.x keeps the Greek/Math key on the ?123 pane, and the layout switches on the space
+  bar for people who had used "Reset to defaults" in Extra Keys. 1.x ignored the switches of these
+  keys; 2.0 follows them. The Greek/Math switch is now part of a settings backup.
+- Suggestion scores: the numbers under the suggestions no longer come with "Swipe Debug Log". They have
+  their own switch, Settings → Advanced → Suggestion Scores, off by default.
+- Clipboard history records again on phones that report another keyboard as the selected one
+  (seen on a POCO with HyperOS 3): History stayed empty, CleverKeys kept asking to be set as the
+  default, and the Quick Settings tile and the setup card showed it as not selected (#211).
+- Private clipboard entries stay private while you edit them: Share in the text toolbar asks first,
+  the toolbar no longer offers other apps' actions (Call, Open, Translate, text-processing apps)
+  for the selected text, and the selection cannot be dragged out of the field (#156).
+- The keyboard no longer blinks to a narrower size on every typed letter in landscape apps that
+  restart input all the time (seen in Minecraft on a phone with a camera cutout).
+- After "No word found for that swipe", typing brings predictions back at once; they were missing
+  for about two seconds.
+- Holding a key to repeat it survives a small roll of the finger; the repeat stopped for good.
+  Sliding the finger away on purpose still ends it, except on Backspace, which repeats until you
+  lift the finger.
+- A touch in the thin strip between the suggestion bar and the top row counts for the top row; it
+  was ignored, together with the swipe it started.
+- TalkBack says what a long press on the version card in Settings does (copy version info).
+- Swipe Debug sessions: a word that is decoded late no longer counts for the next prompt, a very
+  long press no longer makes the recording grow without limit, and a session without prompts ends
+  at once.
+- The keyboard no longer crashes in private fields when "Learned Next-Word in
+  Private Fields" is on.
+- Russian and Ukrainian: a slip onto `и` is corrected to the word you meant; it was taken for a `й`
+  without its mark (`неи` became `ней`, now `нет`).
+- Greek words from the language pack are spelled with a final `ς` in suggestions, swipes and the
+  Dictionary Manager; the pack stores them with `σ`.
+- Dictation stops the microphone the moment you stop or cancel, and only writes into the field it
+  started in. Typing or pasting while you dictate keeps the words already spoken.
+- The "microphone blocked" explanation stays on screen when you turn the phone.
+- The first emoji search after the keyboard starts finds emoji again; it said "No emoji found" until
+  the pane was opened a second time.
+- Recently Used GIFs fills again, and "No GIFs found" goes away when you pick a category.
+- Emoji and GIF tabs, GIF tiles and page arrows have names and work with TalkBack, Switch Access and
+  a hardware keyboard.
+- Pinning a private clipboard entry, or adding it to To-do, keeps it private after an edit that left
+  a space at its start or end. A private copy that could not be stored says so.
+- With "Respect Sensitive Flag" on, a clip marked sensitive is refused without reading its content.
+- Link cleaning also removes the tracking from the target of a wrapped link (YouTube, Facebook,
+  Reddit and others), and an unusable custom rule is skipped; it crashed the cleaning.
+- A pack file that another app opens with CleverKeys or shares to it is imported only after you
+  confirm it.
+- Keys that start another app: text in a layout can no longer be taken for one, they cannot target
+  CleverKeys itself, and the layout editor asks before saving new ones. On Android 11 and later they
+  find apps that CleverKeys cannot see (they said "not installed").
+- A damaged layout or extra-keys list in a backup is refused, and one already saved no longer keeps
+  the keyboard from starting.
+- A backup password that this phone can no longer read can be replaced or removed.
+- After a restart, no CleverKeys screen opens before the first unlock, when its settings cannot be
+  read yet.
+- Autofill suggestions show with predictions turned off (#148), and never carry over from a password
+  field to the next field.
+- With predictions and swipe typing both off, messages and the voice indicator are visible: the bar
+  opens while one shows and closes afterwards.
+- With predictions off, a message shown over autofill suggestions no longer leaves an empty bar open
+  until you leave the field.
+- Emoji, GIF and clipboard panes keep their height limit in landscape after the keyboard was
+  minimized.
+- The back gesture no longer starts from the keyboard's edge keys: the protected area was in the
+  wrong place.
+- Ctrl and Shift shortcuts work in apps that follow the modifier keys themselves, such as remote
+  desktops.
+- Sliding off a repeating key no longer types its corner symbol or a word.
+- The command palette keeps a command's icon when you leave its label alone.
+- The short-swipe calibration screen opens before the keyboard has run once; it crashed.
+- The app's translations were read again by AI reviewers and corrected in all 21 languages. They
+  are still not reviewed by native speakers; see [TRANSLATING.md](TRANSLATING.md).
 - A long press on an image, video or file in the clipboard pane copies the file itself; it
   copied its file name as text. A private entry still asks first.
 - Deleting one clipboard entry deletes only that entry. Deleting a text entry that held an image's
@@ -785,6 +870,10 @@ editor that used to be listed here already ship in 2.0.)
 - With English and French both active, a typo of a contraction typed with its apostrophe is
   corrected again whichever language it belongs to: `dom't` becomes `don't` and `c'esst` becomes
   `c'est` (both had been left as typed since the fix above).
+- An accented word typed without its accents gets them back even when it has a doubled letter: French
+  `annee`, `donnees` and `idee` become `année`, `données` and `idée`; autocorrect dropped a letter
+  instead (`ide`). Fewer accented words are mistaken for typos in German, Spanish, Italian,
+  Portuguese and Swedish too.
 - German no longer offers `ber`, a fragment of `über` from broken web text.
 - A custom short swipe set to Home, End, an arrow, Backspace, Delete, Enter or another key now acts
   on the clipboard entry you are editing, like the keyboard's own keys; it moved the cursor of the
@@ -928,9 +1017,10 @@ editor that used to be listed here already ship in 2.0.)
   now counts from the restore; how often you used each word is kept.
 - Word pairs learned on 1.5 are no longer lost when the keyboard is closed within seconds of its
   first start after the update.
-- Release builds no longer write words you typed or learned to the system log (the "Added to
-  dictionary" message, the emoji search, removed learned words, GIF search failures, a sample
-  of the dictionary's words at load, the values of saved settings).
+- Release builds no longer write words you typed or learned to the system log (corrected words,
+  tapped suggestions, text macros, the "Added to dictionary" message, the emoji search, removed
+  learned words, GIF search failures, a sample of the dictionary's words at load, the values of
+  saved settings). The published v1.5.0 APK did this too, not only local builds.
 - Editing a History clipping into the text of another History clipping now saves: the two become
   one clipping at the top, and if you had the edited one on Android's clipboard, a paste gives the
   saved text. It was refused as a duplicate, and because the message never reached the screen the
@@ -1806,14 +1896,86 @@ editor that used to be listed here already ship in 2.0.)
   closing the pane frees it. When Android asks the hidden keyboard to free memory, an idle voice
   engine (130–220 MB, by pack) is released at once instead of 60 s after the last dictation; the
   next voice key press loads it again.
+- The minimized keyboard's button keeps clear of a navigation bar or camera cutout at the side.
+- Vibration settings also apply to customised short swipes and to the minimized keyboard.
+- A customised swipe for Home, End or an arrow keeps Shift, Ctrl and Alt, so it can select text.
+- Tapping a locked Shift or Ctrl to release it, then tapping again, no longer locks it again.
+- A macro stops when another app comes to the front.
+- Alt and Meta shortcuts no longer act as Ctrl shortcuts in the keyboard's own search fields.
+- Swipe performance statistics count again; password and private fields are left out.
+- Swipe Debug no longer records password fields or fields that ask not to be learned from, and a
+  delete can no longer be followed by a late write of the same data.
+- Deleting or re-casing a word in the user dictionary takes effect without a restart.
+- Voice packs are checked for size and shape before they load, a replaced pack is used at once,
+  and removing a pack frees its memory.
+- Replacing a GIF pack either succeeds or leaves the old one as it was.
+- Emoji: the pane opens on the first category when nothing was used yet, and its tabs follow the theme.
+- Clipboard: pinning or adding to To-dos works for two images with the same name, and changing one
+  entry's status or tags no longer changes another entry with the same text.
+- Clipboard: turning History on in Settings works at once, and rules still apply after you switch
+  keyboards. One bad field in a rules file costs only that field.
+- Backspace removes a whole emoji in the keyboard's search, tag and clip editing fields.
+- The clipboard tag panel is readable with light themes, a new wallpaper reaches Material You
+  keyboards, and an imported layout keeps the theme it carries.
+- One damaged entry no longer discards all customised short swipes.
+- Date patterns with a time zone type the date; they typed the pattern itself.
+- Layouts with invalid or zero key sizes are refused or drawn at a usable size.
+- The colour picker and the key spacing editor keep your draft when you turn the phone.
+- Settings keeps the voice section and the "export unencrypted" choice when you turn the phone.
+- "Forget learned data" is available when only suggestion choices or swipe corrections are stored,
+  and says so.
+- Reset also resets the inner screen's margins on foldables, and an imported value outside a
+  setting's range is brought into it.
+- A few percentages could not be chosen with the sliders (53 %, 59 % and 105 % among them).
+- In landscape the emoji panel shows a whole row of emoji; the row was cut off at the bottom.
+- The first show of the keyboard after a turn of the phone could come up too low, with the bottom row
+  under the navigation bar; the height is no longer set before the bar is known.
+- Autocorrect no longer judges a word you go back to by the word before an older one, and forgets
+  the previous word when you enter a password field.
+- Password manager suggestions no longer vanish when an earlier message times out, and wait until you
+  stop dictating instead of covering the stop control.
+- With Shift locked, Undo no longer arrives as Redo in remote desktop apps.
+- Importing a backup that adds keys which start other apps lists them and asks first; cancelling
+  changes nothing. Imports started by a script wait for your answer on the phone.
+- A pack another app sends is copied once and checked, so what you confirm is what is imported.
+- The GIF grid reads no files on the main thread while you scroll, and very long thumbnails no longer
+  use excessive memory.
+- A GIF tab with nothing in it says "No GIFs found", in a colour that can be read in every theme, and
+  screen readers name the GIF categories in the app's language.
+- A layout entry without a type in a backup no longer resets the whole layout list.
+- Switching between layouts prepares swipe typing for the new one at once.
+- Timestamp keys, timestamp short swipes and the pattern dialog read a pattern the same way. On
+  Android 8 and later a saved short swipe may type something else than before: a few rare pattern
+  letters (`u`, `S`, `ZZZZ`) and square brackets have another meaning, and in Arabic, Persian, Bangla
+  and similar languages the digits are 0-9, as timestamp keys already typed them.
+- The two Termux presets for short swipes are gone: Termux refuses them without a permission
+  CleverKeys does not ask for. Saved ones stay, and say so when they fail.
+- Settings no longer sits lower after the keyboard has been open.
+- In the per-key dialog the direction letters stand around the key instead of covering its symbols.
+- The keyboard frees its sentence models when Android asks background apps for memory.
+- Backspace deletes at the first press while Shift is on for the next letter (after `. `, or tapped);
+  some apps' text fields ignored that press.
+- After Select all and Backspace the next word is capitalised, corrected and learned as a new word;
+  it was joined to the deleted one.
+- Another text field no longer shows, or lets you insert, the words suggested in the last one, nor its
+  autocorrect undo.
+- The documented automation commands that pass a backup as `json_base64` work on Android 13 and newer.
+- Typing quickly over a selected word no longer damages the text around it in some apps' fields.
+- Tapping the original word after an autocorrection no longer deletes other text when you selected something
+  or moved the cursor first.
+- The minimized bar takes taps after the screen was turned to landscape and back.
+- The minimized bar and the floating button stay in place when an Android 14 tablet is turned in split screen.
+- Words in the suggestion bar are no longer cut off at the bottom at large font sizes.
+- The emoji grid no longer shows an empty cell and a cut row after a search.
+- A tap or swipe that starts at the very left edge of the screen counts for the first key of its row.
+- On Android 9, windows over the keyboard, such as the clipboard filters, are shown whole.
+- The Extra Keys search list can be scrolled above the keyboard in landscape.
+- An automation export to `Android/data/tribixbite.cleverkeys/files/` works when that folder does not exist yet.
 
 ### Known issues
 
 - Removing the language pack of the primary language leaves that language selected with no
   dictionary. Choose another primary language in Settings, or import the pack again.
-- Sharing a pack ZIP to CleverKeys, or opening one with it, imports it straight away (a GIF,
-  language or voice pack each with its own import), without asking first. A confirmation is
-  planned for 2.1.
 
 ---
 

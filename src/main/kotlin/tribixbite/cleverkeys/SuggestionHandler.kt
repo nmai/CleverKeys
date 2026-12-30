@@ -14,6 +14,7 @@ import tribixbite.cleverkeys.ml.PlaygroundTraceRecorder
 import tribixbite.cleverkeys.ml.SwipeMLData
 import tribixbite.cleverkeys.autocorrect.AutocorrectContextGuard
 import tribixbite.cleverkeys.autocorrect.AutocorrectMemo
+import tribixbite.cleverkeys.autocorrect.AutocorrectSentenceContext
 import tribixbite.cleverkeys.autocorrect.IWordCapital
 import tribixbite.cleverkeys.autocorrect.AutocorrectTuning
 import tribixbite.cleverkeys.autocorrect.BarHighlightPlanner
@@ -378,7 +379,8 @@ class SuggestionHandler(
      * ([SwipeSentenceContext]; shipped data only, so the learning gates do not apply), or [slate]
      * itself when nothing moves. It leaves the slate alone unless:
      *  - the CTC decoder produced it (the weight was measured on that decoder's scores);
-     *  - it is an English single-language slate (a merged one is ranked by position, not score);
+     *  - it is a single-language slate (a merged one is ranked by position, not score) in a language
+     *    that has a model ([SwipeSentenceContext.CORPUS_TOKENS]: English, German);
      *  - the field is an ordinary text editor, whose text before the cursor can be trusted;
      *  - slot 0 is not a user word, which is the user's explicit choice.
      * The caller skips it for password fields.
@@ -391,15 +393,18 @@ class SuggestionHandler(
         activeLanguage: String?,
     ): RescoredSlate {
         if (origin != SuggestionOrigin.CTC || slate.languages != null || slate.words.size < 2) return slate
-        if (SwipeContractionPolicy.baseSubtag(activeLanguage) != SwipeContractionPolicy.ENGLISH) return slate
+        val language = SwipeContractionPolicy.baseSubtag(activeLanguage)
+        if (language !in SwipeSentenceContext.CORPUS_TOKENS) return slate
         if (TerminalUtils.editorKind(editorInfo, config.custom_terminal_packages) != TerminalUtils.EditorKind.TEXT) {
             return slate
         }
-        val lm = BigramModel.getInstance(context).swipeLmFor(context, SwipeContractionPolicy.ENGLISH) ?: return slate
+        val lm = BigramModel.getInstance(context).swipeLmFor(context, language) ?: return slate
+        // Before the editor read, which costs a round-trip to the app on the main thread.
+        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
         val previous = ContractionContextChooser.previousWord(editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS))
             ?.takeIf(lm::hasContext) ?: return slate
-        if (predictionCoordinator.getDictionaryManager()?.isUserWordIgnoringCase(slate.words[0]) == true) return slate
-        val order = SwipeSentenceContext.order(slate.words, slate.scores) { lm.contextRatio(previous, it) } ?: return slate
+        val order = SwipeSentenceContext.order(slate.words, slate.scores) { SwipeSentenceContext.ratio(lm, previous, it) }
+            ?: return slate
         vlog { "SWIPE sentence context reordered the slate: $order" }
         return RescoredSlate(
             order.map { slate.words[it] },
@@ -685,8 +690,9 @@ class SuggestionHandler(
     private var debugMode = false
     private var debugLogger: DebugLogger? = null
 
-    // Async prediction execution
-    private val predictionTasks = PredictionTaskRunner()
+    // Async prediction execution. Nothing reads the task's Future, so without the sink an
+    // exception in a prediction showed only as a bar that stopped updating.
+    private val predictionTasks = PredictionTaskRunner(onTaskError = { e -> Log.e(TAG, "Prediction task failed", e) })
 
     /**
      * Bar highlight == space commit (2026-10-11): `autoCorrect(word)` computed by the bar's
@@ -694,6 +700,7 @@ class SuggestionHandler(
      * [resolveSpaceCommit]). Cleared at every new typed word and every cursor-sync re-read.
      */
     private val autocorrectMemo = AutocorrectMemo()
+
     // Post to main thread explicitly — View.post() silently drops runnables for detached views
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -962,9 +969,11 @@ class SuggestionHandler(
         val taps: WordTaps?,
         /** [Predictor.correctionStateToken]: any dictionary load or secondary publish is a miss. */
         val correctionState: Any?,
+        /** The previous word the correction was chosen after ([previousWordForAutocorrect]), or null. */
+        val previousWord: String?,
     )
 
-    private fun autocorrectSettings(predictor: Predictor, taps: WordTaps?) = AutocorrectSettings(
+    private fun autocorrectSettings(predictor: Predictor, previousWord: String?, taps: WordTaps?) = AutocorrectSettings(
         config.autocorrect_enabled,
         config.autocorrect_min_word_length,
         config.autocorrect_char_match_threshold,
@@ -975,7 +984,35 @@ class SuggestionHandler(
         predictor.correctionLanguages().toList(),
         taps,
         predictor.correctionStateToken(),
+        previousWord,
     )
+
+    /**
+     * The previous word autocorrect may use for [word], or null for none: only where a correction
+     * is possible, in an ordinary text editor whose text can be trusted, never in a password
+     * field. Main thread (editor read, at most one per word: [PredictionContextTracker.wordBeforeTyped]).
+     */
+    private fun previousWordForAutocorrect(word: String, ic: InputConnection?, editorInfo: EditorInfo?): String? {
+        if (!config.autocorrect_enabled || word.length < config.autocorrect_min_word_length) return null
+        if (isPasswordMode || SuggestionBar.isPasswordField(editorInfo)) return null
+        if (TerminalUtils.editorKind(editorInfo, config.custom_terminal_packages) != TerminalUtils.EditorKind.TEXT) return null
+        val languages = predictionCoordinator.getWordPredictor()?.correctionLanguages() ?: return null
+        if (languages.singleOrNull() != AutocorrectSentenceContext.LANGUAGE) return null
+        return contextTracker.wordBeforeTyped {
+            AutocorrectSentenceContext.previousWord(
+                editorTextBeforeCursor(ic, CONTRACTION_CONTEXT_CHARS + word.length + 1), word
+            )
+        }.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Forgets the correction computed for the word being typed and the word before it. Both hold
+     * typed text, so neither may outlive its field, least of all into a password field.
+     */
+    private fun forgetAutocorrectContext() {
+        autocorrectMemo.clear()
+        contextTracker.forgetWordBeforeTyped()
+    }
 
     /**
      * What pressing space commits for [word] — THE decision both the space path and the tap-typing
@@ -986,10 +1023,11 @@ class SuggestionHandler(
      */
     private fun resolveSpaceCommit(
         word: String,
-        taps: WordTaps?,
         inTerminal: Boolean,
         stemUnmerged: Boolean,
         resumed: Boolean,
+        previousWord: String?,
+        taps: WordTaps?,
         isNonProse: () -> Boolean,
     ): SpaceCommit {
         val predictor = predictionCoordinator.getWordPredictor()
@@ -1002,7 +1040,7 @@ class SuggestionHandler(
             capitalizeI = ::capitalizeIWord,
             isKnownContraction = ::isTypedKnownContraction,
             isNonProse = isNonProse,
-            autoCorrect = { w -> memoizedAutoCorrect(predictor, w, taps) },
+            autoCorrect = { w -> memoizedAutoCorrect(predictor, w, previousWord, taps) },
             // English `'s`: the same gate as the possessive suggestions. In any other typing
             // language a typed `she's` / `geht's` is not a possessive whose base may be corrected.
             possessiveLanguage = shouldAugmentPossessives(
@@ -1029,10 +1067,14 @@ class SuggestionHandler(
         typedFormIsKnownContraction(word, contractionManager, predictionCoordinator.getWordPredictor())
 
     /** `autoCorrect(word)` through [autocorrectMemo]; the identity when no predictor is loaded. */
-    private fun memoizedAutoCorrect(predictor: Predictor?, word: String, taps: WordTaps?): String =
+    private fun memoizedAutoCorrect(predictor: Predictor?, word: String, previousWord: String?, taps: WordTaps?): String =
         if (predictor == null) word
-        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor, taps)) {
-            if (taps == null) predictor.autoCorrect(it) else predictor.autoCorrect(it, taps)
+        else autocorrectMemo.get(word, predictor, autocorrectSettings(predictor, previousWord, taps)) {
+            when {
+                taps != null -> predictor.autoCorrect(it, taps, previousWord)
+                previousWord != null -> predictor.autoCorrectAfter(it, previousWord)
+                else -> predictor.autoCorrect(it)
+            }
         }
 
     /** W7: [word] is only the tail after a held joiner stem ("don'" + "t"), not a whole word. */
@@ -1053,6 +1095,8 @@ class SuggestionHandler(
         // and this handler reachable; the memo must not keep the retired predictor, and a bar fill
         // still in flight on the worker must not store one again.
         autocorrectMemo.close()
+        // Nor the bar this handler, nor this handler the bar's view tree.
+        setSuggestionBar(null)
     }
 
     /** True once the prediction executor has been shut down (test/diagnostic hook). */
@@ -1066,6 +1110,8 @@ class SuggestionHandler(
      * @param suggestionBar Suggestion bar for displaying predictions
      */
     fun setSuggestionBar(suggestionBar: SuggestionBar?) {
+        val previous = this.suggestionBar
+        if (previous !== suggestionBar) previous?.setOnSuggestionInspectedListener(null)
         this.suggestionBar = suggestionBar
         suggestionBar?.setOnSuggestionInspectedListener { index, word, meta ->
             inspectSuggestion(index, word, meta)
@@ -1234,6 +1280,7 @@ class SuggestionHandler(
             // W5/W7: nothing typed before the password field may be flushed into it later.
             pendingTypedWord = null
             pendingJoinerStem = null
+            forgetAutocorrectContext()
             // Swipe corrections: nothing observed before the password field may resolve in it.
             swipeCorrectionTracker?.clear()
         }
@@ -1382,7 +1429,12 @@ class SuggestionHandler(
             val first = predictions?.firstOrNull()?.takeIf { it.isNotEmpty() }
             if (first != null && ic != null) {
                 val letter = first.substring(0, first.offsetByCodePoints(0, 1))
-                ic.commitText(if (shiftActive || shiftLocked) letter.uppercase() else letter, 1)
+                    .let { if (shiftActive || shiftLocked) it.uppercase() else it }
+                // A continuous phrase's guard refuses a field or caret that moved since the swipe,
+                // here as on the word path (audit M-17).
+                val typed = (commitGuard == null || commitGuard.prepare(ic)) && ic.commitText(letter, 1) &&
+                    (commitGuard == null || commitGuard.accepted(ic, letter))
+                if (!typed) clearRejectedCommitState()
             }
             return
         }
@@ -1395,6 +1447,8 @@ class SuggestionHandler(
             // would go straight to the other side; a message costs nothing and tells the user to
             // swipe again or tap.
             sendDebugLog("SWIPE: engine returned no candidates — bar message\n")
+            // A recorded session's press waits for its decode; this one has no word (audit L-12).
+            if (debugMode) tribixbite.cleverkeys.ml.PlaygroundTraceRecorder.announceEmptyDecode(context)
             suggestionBar?.clearSuggestions()
             suggestionBar?.showTemporaryMessage(
                 resources.getString(R.string.swipe_no_word_found), NO_WORD_FOUND_MESSAGE_MS, clearAfter = true
@@ -1490,7 +1544,7 @@ class SuggestionHandler(
         }
 
         suggestionBar?.let { bar ->
-            bar.setShowDebugScores(config.swipe_show_debug_scores)
+            bar.setShowScores(config.suggestion_bar_scores)
             bar.setShowOriginMarkers(config.suggestion_provenance_markers)
             bar.setSuggestionsWithScores(barWords, barScores, barMetas)
 
@@ -1731,13 +1785,15 @@ class SuggestionHandler(
         val swipeOrigin = origin ?: SuggestionOrigin.forSwipeEngineMode(config.swipe_engine_mode)
         val metas = List(words.size) { SuggestionMeta(swipeOrigin) }
         val bar = suggestionBar
-        bar?.setShowDebugScores(config.swipe_show_debug_scores)
+        bar?.setShowScores(config.suggestion_bar_scores)
         bar?.setShowOriginMarkers(config.suggestion_provenance_markers)
         val generationBefore = bar?.contentGeneration()
         bar?.setSuggestionsWithScores(words, scores?.takeIf { it.size == words.size }, metas)
         // These words belong to the field: dropped when it goes away (onInlineFieldsClosed). A bar
         // that refused the update (password mode, a temporary message) still shows other content.
-        inlineSlateGeneration = bar?.contentGeneration()?.takeIf { it != generationBefore }
+        // It does not count a repeat of the slate it already shows, so the same word swiped twice
+        // changes nothing and the slate keeps its owner (audit L-8).
+        inlineSlateGeneration = bar?.contentGeneration()?.takeIf { it != generationBefore || it == inlineSlateGeneration }
         // The engine's top word, not the bar's: the bar refuses updates in some states (an app
         // password field, a temporary message) and would answer with stale content.
         val top = words.first().takeIf { it.isNotEmpty() } ?: return
@@ -1789,7 +1845,9 @@ class SuggestionHandler(
      * language lazily LOADS its persisted n-gram blobs, which caused
      * first-swipe jank inline. The append post is guarded by the bar
      * generation (M6): if the bar changed while queued (user typed, new swipe),
-     * the stale append is dropped.
+     * the stale append is dropped. Everything read from the tracker and the config is read HERE,
+     * on the main thread, for the word this swipe typed: the worker used to read the tracker
+     * again, by then possibly past the next word (audit L-7).
      */
     private fun appendNextWordToSwipeAlternates(
         bar: SuggestionBar,
@@ -1800,9 +1858,14 @@ class SuggestionHandler(
     ) {
         val generationAtSubmit = bar.contentGeneration()
         val contextWords = contextTracker.getContextWords().toList()
+        val tiers = nextWordTiers(editorInfo, hasContext = contextWords.isNotEmpty())
+        val predictor = predictionCoordinator.getWordPredictor()
+        // Submitted even with nothing to look up: it cancels the previous word's prediction.
         predictionTasks.cancelAndSubmit {
             if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
-            val candidates = generateNextWordCandidates(editorInfo) ?: return@cancelAndSubmit
+            if (!tiers.showStatic || predictor == null) return@cancelAndSubmit
+            // The learned stores are read only when the learned tier is open.
+            val candidates = NextWordPredictor.candidatesFor(tiers, contextWords, predictor)
 
             val existingLower = barWords.map { it.lowercase() }.toHashSet()
             val appendWords = mutableListOf<String>()
@@ -1853,20 +1916,6 @@ class SuggestionHandler(
             nextWordUseLearnedInIncognito = config.next_word_use_learned_incognito,
             fieldAllowsPersonalizedLearning = fieldAllowsPersonalizedLearning // M5
         )
-
-    /**
-     * Shared gated next-word generation for the swipe append (call-site 3). Returns null when
-     * the static-tier guards fail (feature off, password/prompt/Termux, empty context) or
-     * nothing survives the filters. The learned stores are read only when the learned tier is
-     * open ([NextWordPredictor.candidatesFor]).
-     */
-    private fun generateNextWordCandidates(editorInfo: EditorInfo?): List<NextWordPredictor.Candidate>? {
-        val contextWords = contextTracker.getContextWords().toList()
-        val tiers = nextWordTiers(editorInfo, hasContext = contextWords.isNotEmpty())
-        if (!tiers.showStatic) return null
-        val predictor = predictionCoordinator.getWordPredictor() ?: return null
-        return NextWordPredictor.candidatesFor(tiers, contextWords, predictor).ifEmpty { null }
-    }
 
     /**
      * [text] carrying [word]'s alternatives as a SuggestionSpan ([SuggestionSpanPolicy],
@@ -1975,7 +2024,10 @@ class SuggestionHandler(
             lastAutocorrectOriginal != null &&
             word.equals(lastAutocorrectOriginal, ignoreCase = true)
         ) {
-            handleAutocorrectUndo(word, lastAutocorrectOriginal, ic, editorInfo)
+            // A tap faster than the caret sync that drops the pair ([dropUndoPairTheCaretLeft]):
+            // write nothing. An ordinary commit of the typo would replace the word at the caret.
+            if (dropUndoPairTheCaretLeft(ic, editorInfo)) suggestionBar?.clearSuggestions()
+            else handleAutocorrectUndo(word, lastAutocorrectOriginal, ic, editorInfo)
             return null
         }
 
@@ -2816,7 +2868,8 @@ class SuggestionHandler(
         // an alternate replaced the word at B's caret when B's text ended with it, and
         // rolled back A's kept word; the #110 Backspace undo reads the same tracking. Both end
         // here, with the bar that offered them. A proven restart (above) keeps them.
-        if (newField || (windowNeedsProof && (boundAnotherEditor || restartedInput))) dropUndoTargetsOfAnotherField()
+        val unprovenRebind = windowNeedsProof && (boundAnotherEditor || restartedInput)
+        if (newField || unprovenRebind) dropUndoTargetsOfAnotherField()
         fieldShowedOnlyTheFirstWord = null
         if (ic != null) noteFieldBeforeDeletion(ic)
         if (newField) {
@@ -2829,11 +2882,33 @@ class SuggestionHandler(
             learnedPlacement = null
             previousPlacement = null
         }
+        // Nor do its words belong in this field: a tap wrote `hello`'s next word into an empty one
+        // (rc.4, Pixels, 2026-12-26). A page moves between its fields with a restart that looks
+        // like the same field's; an EMPTY editor there does not hold the text the words follow
+        // (Pixel 11 Pro, 2026-12-26). Autofill chips are no words, so a bar they already fill stays.
+        // TODO: a restart into a look-alike field WITH text keeps the old words until its caret is
+        // read; telling it from a rotation of the same field needs that field's text.
+        if (suggestionBar?.hasSuggestions() == true &&
+            (newField || (unprovenRebind && info != null && ic != null && editorLooksEmpty(info, ic)))
+        ) {
+            clearBarOfAnotherField()
+        }
+    }
+
+    /**
+     * Empties the bar at a field change. The dismissable prompts are gone by then
+     * ([dismissBarPrompt] runs first), so what still holds the bar ([specialPromptActive]) is the
+     * old field's autocorrect undo pair: it stayed, and a tap on it wrote the typo into the new
+     * field (both Pixels, 2026-12-26).
+     */
+    private fun clearBarOfAnotherField() {
+        specialPromptActive = false
+        suggestionBar?.clearSuggestions()
     }
 
     /**
      * M3: forget the swipe REPLACE target and the autocorrect undo of the previous field, and
-     * clear the bar that offered them (unless a prompt owns it). A no-op without either, so a bar
+     * clear the bar that offered them. A no-op without either, so a bar
      * this field filled (inline autofill chips) is left alone.
      */
     private fun dropUndoTargetsOfAnotherField() {
@@ -2844,7 +2919,7 @@ class SuggestionHandler(
         contextTracker.clearLastAutoInsertedWord()
         contextTracker.clearAutocorrectTracking()
         contextTracker.setLastCommitSource(PredictionSource.UNKNOWN)
-        if (!specialPromptActive) suggestionBar?.clearSuggestions()
+        clearBarOfAnotherField()
     }
 
     /**
@@ -2938,6 +3013,7 @@ class SuggestionHandler(
         wordEditSession++; wordEditReceipt = null; suffixOperation = null; lastLearningCommit = null
         // A new field (or a hidden keyboard): nothing predicted before speaks for its caret.
         resetEchoSkip()
+        forgetAutocorrectContext()
     }
 
     /**
@@ -3246,7 +3322,7 @@ class SuggestionHandler(
                     // M6: abort when the bar changed since submit — this post is stale.
                     if (bar.contentGeneration() != generationAtSubmit) return@post
                     nextWordSuggestionsActive = true
-                    bar.setShowDebugScores(config.swipe_show_debug_scores)
+                    bar.setShowScores(config.suggestion_bar_scores)
                     bar.setShowOriginMarkers(config.suggestion_provenance_markers)
                     bar.setSuggestionsWithScores(displayWords, scores, metas)
                 }
@@ -3820,16 +3896,19 @@ class SuggestionHandler(
         // line as far as the IME can know, and it cannot verify that they still are (Termux's
         // toolbar keys and CTRL act unseen — Saga 2026-10-15: `+foocbar` sent seven Backspaces
         // at a line showing `bar`). Delete nothing there; only the trailing space is committed
-        // ([TerminalSuggestionPolicy]).
+        // ([TerminalSuggestionPolicy]). The space follows the setting, as after every other
+        // suggestion tap (audit L-9).
         val currentWord = contextTracker.getCurrentWord()
+        val suffix = contextTracker.getCurrentWordSuffix()
+        val trailingSpace = if (config.auto_space_after_suggestion) " " else ""
         if (isTerminalEditor(editorInfo)) {
-            ic?.commitText(" ", 1)
+            if (trailingSpace.isNotEmpty()) ic?.commitText(trailingSpace, 1)
         } else {
-            if (currentWord.isNotEmpty() && ic != null) {
-                ic.deleteSurroundingText(currentWord.length, 0)
+            // With the caret inside the word, the letters after it are part of what is replaced.
+            if (currentWord.isNotEmpty() || suffix.isNotEmpty()) {
+                ic?.deleteSurroundingText(currentWord.length, suffix.length)
             }
-            // Commit the exact word with trailing space
-            ic?.commitText("$exactWord ", 1)
+            ic?.commitText(exactWord + trailingSpace, 1)
         }
 
         // Add to user dictionary (the field keeps the letters as typed; only the stored form drops
@@ -3844,11 +3923,45 @@ class SuggestionHandler(
 
         // Reset state
         contextTracker.clearCurrentWord()
+        contextTracker.clearCurrentWordSuffix()
         predictionCoordinator.getWordPredictor()?.reset()
         suggestionBar?.clearSuggestions()
 
         // Tappable confirmation; its undo takes the word out of the dictionary, not the field.
         confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
+    }
+
+    /**
+     * Is the text the bar-tap autocorrect undo deletes (the corrected word and its separator) what
+     * stands before the caret, with nothing selected? The undo used to delete that many characters
+     * unseen: `One hello the `, `hello` selected, a tap on `teh` also took `One ` (both Pixels,
+     * 2026-12-26). Terminals and blind fields, and a read that fails, prove nothing: true, as before.
+     * A correction made at a mark has that mark for a separator, and the space typed after it
+     * ([MarkCorrection.tail]).
+     */
+    private fun correctionStandsBeforeCaret(ic: InputConnection?, editorInfo: EditorInfo?): Boolean {
+        val corrected = contextTracker.getLastAutoInsertedWord()
+        if (ic == null || corrected.isNullOrEmpty() || isTerminalEditor(editorInfo)) return true
+        if (!runCatching { ic.getSelectedText(0) }.getOrNull().isNullOrEmpty()) return false
+        val tail = markCorrection?.tail
+        val length = corrected.length + (tail?.length ?: 1)
+        val before = editorTextBeforeCursor(ic, length) ?: return true
+        return before.length == length && before.startsWith(corrected, ignoreCase = true) &&
+            if (tail != null) before.endsWith(tail) else !before.last().isLetterOrDigit()
+    }
+
+    /**
+     * Forgets the autocorrect undo pair (`teh | the`) once the correction no longer stands before
+     * the caret, or text is selected; the bar kept it at every caret without a word before it.
+     * Returns whether it was dropped: the caller then fills or clears the bar, which still shows it.
+     */
+    internal fun dropUndoPairTheCaretLeft(ic: InputConnection?, editorInfo: EditorInfo?): Boolean {
+        if (contextTracker.getLastCommitSource() != PredictionSource.AUTOCORRECT ||
+            contextTracker.getLastAutocorrectOriginalWord() == null ||
+            correctionStandsBeforeCaret(ic, editorInfo)
+        ) return false
+        endPromptForCaretMove()
+        return true
     }
 
     /**
@@ -3878,16 +3991,10 @@ class SuggestionHandler(
             return
         }
 
-        // The space, or the mark (and the space after it) of a correction made at punctuation. That
-        // one is replaced only while it still stands before the caret.
+        // The space, or the mark (and the space after it) of a correction made at punctuation.
         val atMark = markCorrection
         markCorrection = null
         val tail = atMark?.tail ?: " "
-        if (atMark != null && !editorShowsBeforeCaret(ic, correctedWord + tail)) {
-            endPromptForCaretMove()
-            suggestionBar?.clearSuggestions()
-            return
-        }
 
         vlog { "AUTOCORRECT UNDO: Replacing '$correctedWord' with '$tappedWord'" }
 
@@ -4977,9 +5084,11 @@ class SuggestionHandler(
                     val spaceCommit = if (text == " " || mark != null) {
                         // r36: a resumed word (pasted, or picked up at the caret) is the user's
                         // only once they typed or deleted a letter in it; until then it stays.
-                        resolveSpaceCommit(completedWord, contextTracker.getCurrentWordTaps(), inTermuxApp, stemUnmerged, resumed = !typedThisSession) {
-                            inNonProseToken
-                        }.takeUnless {
+                        resolveSpaceCommit(
+                            completedWord, inTermuxApp, stemUnmerged, resumed = !typedThisSession,
+                            previousWord = previousWordForAutocorrect(completedWord, ic, editorInfo),
+                            taps = contextTracker.getCurrentWordTaps(),
+                        ) { inNonProseToken }.takeUnless {
                             mark != null && it.kind == SpaceCommit.Kind.CAPITALIZE_I &&
                                 !standsAlone(ic, completedWord + mark)
                         } ?: SpaceCommit(SpaceCommit.Kind.KEEP, completedWord)
@@ -5517,7 +5626,7 @@ class SuggestionHandler(
         caretSettledBySync = true
         typedEchoAdvance = 0
         // The editor was re-read: recompute the correction rather than trust an older memo.
-        autocorrectMemo.clear()
+        forgetAutocorrectContext()
         // The caret is on a word the bar's prompt is not about: the user moved it there (tapped
         // back into an earlier word to fix it), so the bar follows the caret (maintainer report
         // 2026-11-29, release 2.0.0). Since WP9 step 5 (63ebf231, 2026-07-20) cursor sync shares
@@ -5525,7 +5634,12 @@ class SuggestionHandler(
         // cursor-sync result while an autocorrect undo, add-to-dictionary or prefer-when-swiping
         // prompt was up — from the first autocorrection until the next typed letter.
         val syncIsAboutThePrompt = specialPromptActive && syncedWordIsThePromptsWord(synced)
-        if (specialPromptActive && !syncIsAboutThePrompt) endPromptForCaretMove()
+        if (specialPromptActive && !syncIsAboutThePrompt) {
+            endPromptForCaretMove()
+            // At once, not when the new words arrive: a tap on the old prompt in between would be
+            // an ordinary one and replace the word at the caret (Pixel 8 Pro, 2026-12-26).
+            suggestionBar?.clearSuggestions()
+        }
         // The caret moved (not the echo of a typed letter): predict from the words before it,
         // not from the words typed last (2026-12-09 finding: a tap into "brown" predicted with
         // [a, book]). The R-7 readback of the prompt's own word is the commit racing its sync,
@@ -5713,6 +5827,8 @@ class SuggestionHandler(
 
             // Copy context to be thread-safe
             val contextWords = contextTracker.getContextWords().toList()
+            // What the correction below is chosen after; the space path resolves the same word.
+            val previousWord = previousWordForAutocorrect(partial, ic, editorInfo)
 
             // The request as a whole, for the cursor-sync echo skip ([typedEchoAdvance]).
             val requestKey = prefixPredictionKey(ic, editorInfo)
@@ -5918,7 +6034,7 @@ class SuggestionHandler(
                 // correction HERE, on the worker, so the main-thread resolve in the post below
                 // (and the space press) hits the memo. Its guards are evaluated there.
                 val wouldCorrect = config.autocorrect_enabled && !inTerminal &&
-                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial, taps) != partial
+                    memoizedAutoCorrect(predictionCoordinator.getWordPredictor(), partial, previousWord, taps) != partial
                 if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
 
                 // Post result to UI thread
@@ -5948,7 +6064,8 @@ class SuggestionHandler(
                         // A resumed word (no pending typed word) keeps its spelling at the space,
                         // so nothing is highlighted as its replacement either (r36).
                         val spaceCommit = resolveSpaceCommit(
-                            partial, taps, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
+                            partial, inTerminal, isStemUnmerged(partial), resumed = pendingTypedWord == null,
+                            previousWord = previousWord, taps = taps,
                         ) {
                             AutocorrectContextGuard.isNonProseContext(editorTextBeforeCursor(ic, 72))
                         }
@@ -5963,7 +6080,7 @@ class SuggestionHandler(
                             // (covers the cursor-sync path; the typing path already
                             // cleared the flag in the letter branch).
                             nextWordSuggestionsActive = false
-                            bar.setShowDebugScores(config.swipe_show_debug_scores)
+                            bar.setShowScores(config.suggestion_bar_scores)
                             bar.setShowOriginMarkers(config.suggestion_provenance_markers)
                             // v1.2.0: Use merged scores that include contraction scores
                             // The typed word only places the entries on a keyboard look's bar

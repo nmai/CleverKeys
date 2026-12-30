@@ -105,8 +105,18 @@ interface Predictor {
     /** Best-effort single-word correction of [typedWord]; returns [typedWord] when none applies. */
     fun autoCorrect(typedWord: String): String
 
-    /** [autoCorrect] of a word whose key presses are known: [taps], one entry per character. */
-    fun autoCorrect(typedWord: String, taps: WordTaps): String = autoCorrect(typedWord)
+    /**
+     * [autoCorrect] of a word that follows [previousWord] in its sentence, which may decide between
+     * two plausible corrections. An implementation without a language model ignores it.
+     */
+    fun autoCorrectAfter(typedWord: String, previousWord: String): String = autoCorrect(typedWord)
+
+    /**
+     * [autoCorrect] of a word whose key presses are known: [taps], one entry per character. With a
+     * [previousWord], also [autoCorrectAfter] it.
+     */
+    fun autoCorrect(typedWord: String, taps: WordTaps, previousWord: String? = null): String =
+        if (previousWord == null) autoCorrect(typedWord) else autoCorrectAfter(typedWord, previousWord)
 
     /** @return true if [word] is in the loaded (primary or secondary) dictionary. */
     fun isInDictionary(word: String): Boolean

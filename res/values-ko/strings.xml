@@ -250,12 +250,43 @@
     <!-- Emoji Picker -->
     <string name="emoji_search_hint">이모지 검색…</string>
     <string name="emoji_close">이모지 선택기 닫기</string>
+    <string name="emoji_tab_recent">최근 사용</string>
+    <string name="emoji_tab_smileys">스마일리</string>
+    <string name="emoji_tab_people">사람</string>
+    <string name="emoji_tab_animals">동물 및 자연</string>
+    <string name="emoji_tab_food">음식 및 음료</string>
+    <string name="emoji_tab_travel">여행 및 장소</string>
+    <string name="emoji_tab_activities">활동</string>
+    <string name="emoji_tab_objects">사물</string>
+    <string name="emoji_tab_symbols">기호</string>
+    <string name="emoji_tab_flags">깃발</string>
+    <string name="emoji_tab_new">새 이모지</string>
+    <string name="emoji_tab_emoticons">이모티콘</string>
     <string name="emoji_no_results_query">\"%1$s\"에 대한 이모지를 찾을 수 없습니다</string>
 
     <!-- GIF Picker -->
     <string name="gif_search_hint">GIF 검색…</string>
     <string name="gif_close">GIF 선택기 닫기</string>
     <string name="gif_no_results">GIF를 찾을 수 없습니다</string>
+    <string name="gif_category_recent">최근 사용</string>
+    <string name="gif_category_all">모두</string>
+    <string name="gif_category_funny">웃김</string>
+    <string name="gif_category_angry">화남</string>
+    <string name="gif_category_smug">우쭐함</string>
+    <string name="gif_category_relaxed">편안함</string>
+    <string name="gif_category_disgusted">역겨움</string>
+    <string name="gif_category_awkward">어색함</string>
+    <string name="gif_category_excited">신남</string>
+    <string name="gif_category_scared">무서움</string>
+    <string name="gif_category_sorry">미안함</string>
+    <string name="gif_category_happy">행복</string>
+    <string name="gif_category_love">사랑</string>
+    <string name="gif_category_proud">자랑스러움</string>
+    <string name="gif_category_relieved">안도</string>
+    <string name="gif_category_sad">슬픔</string>
+    <string name="gif_category_ashamed">부끄러움</string>
+    <string name="gif_category_surprised">놀람</string>
+    <string name="gif_category_approve">찬성</string>
 
     <!-- WP8 additions -->
     <string name="common_back">뒤로</string>
@@ -297,7 +328,6 @@
     <string name="theme_delete_title">테마 삭제</string>
     <string name="theme_delete_confirm">이 사용자 지정 테마를 삭제하시겠습니까?</string>
     <string name="theme_edit_desc">편집</string>
-    <string name="theme_selected_desc">선택됨</string>
     <string name="theme_trail_label">궤적</string>
     <string name="theme_name_label">테마 이름</string>
     <string name="theme_section_preview">미리보기</string>
@@ -317,6 +347,12 @@
     <string name="theme_color_hex">16진수</string>
     <string name="theme_color_hex_desc">16진수 색상 입력</string>
     <string name="theme_quick_colors">빠른 색상</string>
+    <string name="theme_color_name_red">레드</string>
+    <string name="theme_color_name_green">그린</string>
+    <string name="theme_color_name_blue">블루</string>
+    <string name="theme_color_name_yellow">옐로</string>
+    <string name="theme_color_name_cyan">시안</string>
+    <string name="theme_color_name_magenta">마젠타</string>
     <string name="settings_search_hint">설정 검색…</string>
     <string name="settings_swipe_data_title">스와이프 데이터</string>
     <string name="settings_search_words_hint">단어 검색…</string>
@@ -679,6 +715,8 @@
     <string name="swipe_engine_mode_desc">CTC: 선택한 언어와 레이아웃이 지원되는 경우 기기 내 CTC를 사용합니다. 이 구성의 상태는 아래에서 확인하세요. 기하 방식: 모든 레이아웃에서 사용할 수 있습니다.</string>
     <string name="advanced_provenance_markers_title">추천 출처 표시</string>
     <string name="advanced_provenance_markers_desc">각 추천 단어에 이를 생성한 엔진을 나타내는 색상 점을 표시합니다(추천을 길게 누르면 전체 정보가 표시됩니다)</string>
+    <string name="advanced_bar_scores_title">추천 점수</string>
+    <string name="advanced_bar_scores_desc">각 추천 단어 아래에 순위 점수를 표시합니다</string>
     <string name="input_next_word_title">다음 단어 예측</string>
     <string name="input_next_word_desc">글자를 입력하기 전에 다음 단어를 제안합니다. 일반 구문을 사용하며, 개인정보 및 데이터에서 끄지 않으면 학습한 구문도 사용합니다</string>
     <string name="input_context_source_title">문맥 소스</string>
@@ -806,6 +844,7 @@
     <string name="backup_password_change_dialog_title">백업 비밀번호 변경</string>
     <string name="backup_password_remove_dialog_title">백업 비밀번호 제거</string>
     <string name="backup_password_remove_dialog_body">자동화 백업/복원이 작동하지 않게 되며, 새 내보내기는 수동 옵트아웃을 통해서만 암호화 없이 저장됩니다. 확인을 위해 현재 비밀번호를 입력하세요.</string>
+    <string name="backup_password_remove_unreadable_body">저장된 비밀번호를 이 기기에서 더 이상 읽을 수 없으므로 입력을 요청하지 않습니다. 비밀번호가 없으면 자동화 백업/복원이 작동하지 않으며 새 내보내기는 암호화되지 않습니다. 이전 비밀번호로 만든 백업에는 여전히 그 비밀번호가 필요합니다.</string>
     <string name="backup_password_current_label">현재 비밀번호</string>
     <string name="backup_password_new_label">새 비밀번호</string>
     <string name="backup_password_confirm_label">비밀번호 확인</string>
@@ -981,6 +1020,7 @@
     <string name="intent_editor_extra_value_label">값</string>
     <string name="intent_editor_add_extra_desc">엑스트라 추가</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">이 인텐트는 너무 길어 저장할 수 없습니다(%1$d자, 최대 %2$d자). 데이터나 엑스트라를 줄이세요.</string>
     <string name="command_palette_title_select">명령 선택</string>
     <string name="command_palette_title_custom_text">사용자 정의 텍스트 입력</string>
     <string name="command_palette_select_desc">선택</string>
@@ -1014,11 +1054,11 @@
     <string name="command_palette_quick_suggestions">빠른 제안:</string>
     <string name="command_palette_use_text">이 텍스트 사용</string>
     <string name="command_palette_timestamp_dialog_title">타임스탬프 패턴</string>
-    <string name="command_palette_timestamp_dialog_desc">java.text.SimpleDateFormat 패턴을 사용합니다. 문자: y M d H h m s a E. 리터럴 텍스트는 작은따옴표로 묶으세요.</string>
+    <string name="command_palette_timestamp_dialog_desc">DateTimeFormatter 패턴을 사용합니다. 문자: y M d H h m s a E. 리터럴 텍스트는 작은따옴표로 묶으세요.</string>
     <string name="command_palette_pattern_label">패턴</string>
     <string name="command_palette_pattern_preview">미리보기: %1$s</string>
     <string name="command_palette_pattern_blank">패턴은 비워 둘 수 없습니다</string>
-    <string name="command_palette_pattern_invalid_format">잘못된 SimpleDateFormat 패턴</string>
+    <string name="command_palette_pattern_invalid_format">잘못된 DateTimeFormatter 패턴</string>
     <string name="command_palette_pattern_format_failed">패턴 형식화에 실패했습니다</string>
     <string name="command_palette_pattern_invalid">잘못된 패턴</string>
     <string name="command_palette_presets">프리셋</string>
@@ -1047,6 +1087,9 @@
     <string name="layout_manager_custom_desc">XML 형식으로 사용자 정의 키보드 레이아웃 만들기</string>
     <string name="layout_manager_create_custom">사용자 정의 레이아웃 만들기</string>
     <string name="layout_manager_editor_title">사용자 정의 레이아웃 편집기</string>
+    <string name="layout_manager_intents_title">다른 앱을 실행하는 키</string>
+    <string name="layout_manager_intents_message">이 키를 누르면 다음 인텐트가 실행됩니다. 이 레이아웃의 출처를 신뢰하는 경우에만 저장하세요.</string>
+    <string name="layout_manager_intents_save">그래도 저장</string>
     <string name="layout_manager_xml_label">레이아웃 XML</string>
     <string name="layout_manager_import_xml">XML 가져오기</string>
     <string name="layout_manager_export_xml">XML 내보내기</string>
@@ -1151,6 +1194,7 @@
     <string name="privacy_learned_data_desc">입력한 내용을 바탕으로 이 기기에서 만들어지는 구문 및 단어 사용 모델입니다.</string>
     <string name="privacy_learned_counts">단어 쌍: %1$d개 • 단어 3연쇄: %2$d개 • 단어: %3$d개</string>
     <string name="privacy_learned_none">아직 학습된 내용이 없습니다.</string>
+    <string name="privacy_learned_other_only">아직 학습된 구문이나 단어가 없습니다. 그 외 기록됨: %1$s</string>
     <string name="privacy_learned_sources">현재 기록 중: %1$s</string>
     <string name="privacy_learned_sources_none">현재 기록 중인 항목이 없습니다.</string>
     <string name="privacy_learned_source_swipe_corrections">스와이프 수정</string>
@@ -1478,6 +1522,12 @@
     <string name="gif_replace_dialog_title">이미 설치된 팩</string>
     <string name="gif_replace_dialog_body">\'%1$s\'이(가) 이미 설치되어 있습니다. 선택한 파일로 교체하시겠습니까? (다시 빌드한 팩을 다시 가져오면 해당 GIF가 업데이트됩니다.)</string>
     <string name="gif_replace_dialog_confirm">교체</string>
+    <string name="pack_share_confirm_title">이 팩을 가져올까요?</string>
+    <string name="pack_share_confirm_body_language">다른 앱이 CleverKeys에 언어 팩을 보냈습니다: %1$s. 출처를 신뢰하는 경우에만 가져오세요.</string>
+    <string name="pack_share_confirm_body_voice">다른 앱이 CleverKeys에 음성 팩을 보냈습니다: %1$s. 출처를 신뢰하는 경우에만 가져오세요.</string>
+    <string name="pack_share_confirm_body_gif">다른 앱이 CleverKeys에 GIF 팩을 보냈습니다: %1$s. 출처를 신뢰하는 경우에만 가져오세요.</string>
+    <string name="pack_share_confirm_replaces">설치된 팩 %1$s을(를) 교체합니다.</string>
+    <string name="pack_share_confirm_import">가져오기</string>
     <string name="gif_toast_pack_removed">GIF 팩을 제거했습니다</string>
     <string name="gif_toast_all_removed">모든 GIF 데이터를 제거했습니다</string>
     <string name="privacy_error_loading_data">데이터 로드 오류: %1$s</string>
@@ -1486,15 +1536,12 @@
     <string name="backup_headless_init_failed">초기화 오류: %1$s</string>
     <string name="backup_headless_no_password">먼저 설정 → 백업 및 복원에서 백업 비밀번호를 설정하세요</string>
     <string name="backup_headless_throttled">백업 요청이 너무 잦습니다 — 잠시 후 다시 시도하세요</string>
+    <string name="backup_intents_message">이 백업은 다른 앱을 실행하는 키를 추가합니다. 이 키를 누르면 다음 인텐트가 실행됩니다. 이 백업의 출처를 신뢰하는 경우에만 가져오세요.</string>
+    <string name="backup_intents_import">그래도 가져오기</string>
+    <string name="backup_intents_declined">가져오기가 취소되었습니다. 변경된 내용이 없습니다.</string>
     <string name="backup_headless_plaintext_rejected">가져오기 실패: 자동화로는 평문 백업을 받을 수 없습니다 — 앱의 가져오기 버튼을 사용하세요</string>
     <string name="backup_headless_invalid_base64">잘못된 base64 데이터: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s(%2$s)</string>
-    <string name="backup_headless_reason_malformed">잘못된 백업 데이터</string>
     <string name="backup_headless_reason_unreadable">파일을 읽을 수 없음</string>
-    <string name="backup_headless_reason_access_denied">접근 거부됨</string>
-    <string name="backup_headless_reason_io">I/O 오류</string>
-    <string name="backup_headless_reason_invalid_input">잘못된 입력</string>
-    <string name="backup_headless_reason_see_logcat">logcat 참조</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">사전 내보내기 완료: 사용자 지정 %1$d개 + 비활성화 %2$d개</string>
     <string name="backup_headless_dict_export_failed">사전 내보내기 실패: %1$s</string>
@@ -1758,7 +1805,7 @@
     <string name="action_type_key_event">키 이벤트</string>
     <string name="action_type_key_event_desc">원시 키 이벤트 전송(고급)</string>
     <string name="action_type_intent_desc">Android 인텐트 전송(고급)</string>
-    <string name="action_type_timestamp_desc">SimpleDateFormat 패턴으로 서식을 지정한 날짜/시간 삽입</string>
+    <string name="action_type_timestamp_desc">DateTimeFormatter 패턴으로 서식을 지정한 날짜/시간 삽입</string>
     <string name="swipe_direction_north">북쪽</string>
     <string name="swipe_direction_northeast">북동쪽</string>
     <string name="swipe_direction_east">동쪽</string>
@@ -1772,8 +1819,9 @@
     <string name="short_swipe_intent_no_app">처리할 앱을 찾을 수 없습니다: %1$s</string>
     <string name="short_swipe_intent_app_not_found">인텐트 대상 앱을 찾을 수 없습니다</string>
     <string name="short_swipe_intent_permission_denied">인텐트 권한이 거부되었습니다</string>
+    <string name="short_swipe_intent_termux_refused">Termux에서 거부함: CleverKeys에 Termux의 RUN_COMMAND 권한이 없습니다</string>
     <string name="short_swipe_intent_missing_target">인텐트에는 액션 또는 패키지 이름이 있어야 합니다</string>
-    <string name="short_swipe_intent_package_missing">패키지가 설치되지 않음: %1$s</string>
+    <string name="short_swipe_intent_own_app">인텐트로 CleverKeys 자체나 내부 액션을 열 수 없습니다. 대신 해당하는 명령을 지정하세요.</string>
     <string name="short_swipe_intent_uri_no_scheme">잘못된 URI(스킴 없음): %1$s</string>
     <string name="short_swipe_pinned_read_failed">고정된 항목을 읽지 못했습니다</string>
     <string name="intent_preset_open_browser">브라우저 열기</string>
@@ -2705,6 +2753,9 @@
     <string name="voice_pack_languages">언어: %1$s</string>
     <string name="voice_pack_license">라이선스: %1$s</string>
     <string name="voice_pack_notice">라이선스 및 고지</string>
+    <string name="voice_pack_remove_title">%1$s을(를) 삭제하시겠습니까?</string>
+    <string name="voice_pack_remove_body">이 팩의 파일이 이 기기에서 삭제됩니다. 음성 입력에는 음성 팩이 필요합니다. 나중에 이 팩을 다시 가져올 수 있습니다.</string>
+    <string name="voice_pack_busy">다른 음성 팩 가져오기 또는 삭제가 아직 진행 중입니다. 끝난 후 다시 시도하세요.</string>
     <string name="voice_pack_unsupported">%1$s은(는) 최신 버전의 CleverKeys가 필요하여 사용할 수 없습니다.</string>
     <string name="voice_permission_blocked_desc">CleverKeys의 마이크 액세스가 차단되어 있습니다. 음성 입력을 사용하려면 시스템 설정에서 허용하세요.</string>
     <string name="voice_open_app_settings">앱 설정 열기</string>

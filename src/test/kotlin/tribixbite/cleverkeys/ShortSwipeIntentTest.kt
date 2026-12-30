@@ -253,7 +253,7 @@ class ShortSwipeIntentTest {
 
     @Test
     fun `preset Termux Command Background has SERVICE targetType`() {
-        val preset = IntentDefinition.PRESETS.find { it.name == "Termux Command (Background)" }
+        val preset = IntentDefinition.TERMUX_PRESETS.map { it.definition }.find { it.name == "Termux Command (Background)" }
 
         assertThat(preset).isNotNull()
         assertThat(preset!!.targetType).isEqualTo(IntentTargetType.SERVICE)
@@ -265,7 +265,7 @@ class ShortSwipeIntentTest {
 
     @Test
     fun `preset Termux Tab Visible has SERVICE targetType with BACKGROUND false`() {
-        val preset = IntentDefinition.PRESETS.find { it.name == "Termux Tab (Visible)" }
+        val preset = IntentDefinition.TERMUX_PRESETS.map { it.definition }.find { it.name == "Termux Tab (Visible)" }
 
         assertThat(preset).isNotNull()
         assertThat(preset!!.targetType).isEqualTo(IntentTargetType.SERVICE)
@@ -292,8 +292,18 @@ class ShortSwipeIntentTest {
         assertThat(presetNames).contains("Dial Phone")
         assertThat(presetNames).contains("Send Email")
         assertThat(presetNames).contains("Open Settings")
-        assertThat(presetNames).contains("Termux Command (Background)")
-        assertThat(presetNames).contains("Termux Tab (Visible)")
+    }
+
+    /**
+     * Audit H-29: Termux answers only an app holding its RUN_COMMAND permission, which the manifest
+     * does not request, so a Termux preset could only fail. Offered again once it is requested.
+     */
+    @Test
+    fun `Termux presets are offered only with Termux's permission`() {
+        val requested = java.io.File("AndroidManifest.xml").readText().contains("com.termux.permission.RUN_COMMAND")
+        val offered = IntentDefinition.PRESET_ENTRIES.any { it.definition.packageName == "com.termux" }
+
+        assertThat(offered).isEqualTo(requested)
     }
 
     // =========================================================================
@@ -508,14 +518,13 @@ class ShortSwipeIntentTest {
 
     @Test
     fun `actionValue is truncated to MAX_ACTION_LENGTH`() {
-        // Create a very long JSON string
-        val longJson = "x".repeat(5000)
-
-        val mapping = ShortSwipeMapping.intent(
+        // Text only: a cut intent JSON is unusable, so `intent` refuses it (audit 2026-12-24 M-47,
+        // ShortSwipeMappingTest.intentFactoryRejectsOversizedJsonInsteadOfTruncatingToCorruptJson).
+        val mapping = ShortSwipeMapping.textInput(
             keyCode = "a",
             direction = SwipeDirection.N,
-            displayText = "INT",
-            intentJson = longJson
+            displayText = "TXT",
+            text = "x".repeat(5000)
         )
 
         assertThat(mapping.actionValue.length).isEqualTo(ShortSwipeMapping.MAX_ACTION_LENGTH)
@@ -566,8 +575,10 @@ class ShortSwipeIntentTest {
             command = AvailableCommand.COPY
         )
 
-        // "COPY" is not a layout key name; the custom swipe runs the `copy` editing key.
-        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("copy")
+        // "COPY" is not a layout key name; the custom swipe runs the `copy` editing key. Its own
+        // label goes along (L-22, 2026-12-24).
+        assertThat(XmlAttributeMapper.layoutValue(mapping)).isEqualTo("CPY:copy")
+        assertThat(XmlAttributeMapper.layoutValue(mapping.copy(displayText = ""))).isEqualTo("copy")
     }
 
     @Test
@@ -752,5 +763,17 @@ class ShortSwipeIntentTest {
         for (command in AvailableCommand.values()) {
             assertThat(command.description).isNotEmpty()
         }
+    }
+
+    @Test
+    fun serializedJsonOrNullRejectsOversizedIntentOver4096Chars() {
+        val small = IntentDefinition(name = "Open", action = "android.intent.action.VIEW", data = "https://example.com/?a=1&b=2")
+        assertThat(small.serializedJsonOrNull()).isEqualTo(small.toJson())
+        assertThat(IntentDefinition.parseFromGson(small.serializedJsonOrNull()!!)).isEqualTo(small)
+
+        fun withExtra(n: Int) = small.copy(extras = mapOf("k" to "v".repeat(n)))
+        val room = ShortSwipeMapping.MAX_ACTION_LENGTH - withExtra(0).toJson().length
+        assertThat(withExtra(room).serializedJsonOrNull()).hasLength(ShortSwipeMapping.MAX_ACTION_LENGTH)
+        assertThat(withExtra(room + 1).serializedJsonOrNull()).isNull()
     }
 }

@@ -1,7 +1,7 @@
 # Profile System
 
 > **Status (2026-10-30):** as built; direction table and root attributes re-transcribed from
-> `KeyboardData.kt:380-392` and `activities/LayoutManagerActivity.kt`; "Export XML values" from
+> `KeyboardData.kt:435-444` and `activities/LayoutManagerActivity.kt`; "Export XML values" from
 > `customization/XmlAttributeMapper.kt` (`layoutValue`) and `KeyValueParser.kt`.
 
 ## Overview
@@ -68,7 +68,7 @@ Gestures are injected as **standard UK XML attributes** (`nw`, `ne`, `sw`, `se`,
 | N | `n` (key7) |
 | S | `s` (key8) |
 
-(`KeyboardData.Key.parse`, `KeyboardData.kt:382-389`: `get_key_attr(parser, "key5", "w")`, `("key6", "e")`, `("key7", "n")`, `("key8", "s")` — an earlier revision of this table had W/E swapped.)
+(`KeyboardData.Key.parse`, `KeyboardData.kt:437-444`: `get_key_attr(parser, "key5", "w")`, `("key6", "e")`, `("key7", "n")`, `("key8", "s")` — an earlier revision of this table had W/E swapped.)
 
 ### Export XML values (2026-10-30)
 
@@ -81,12 +81,12 @@ through kxml2) pin that for every action type.
 
 | ActionType | Written as | Read back as |
 |------------|------------|--------------|
-| COMMAND | the key name (`copy`); a legacy AvailableCommand spelling as the editing key it runs (`SELECT_ALL` → `selectAll`, `CommandRouting.legacyEditingName`) | that key |
+| COMMAND | the key name (`copy`); a legacy AvailableCommand spelling as the editing key it runs (`SELECT_ALL` → `selectAll`, `CommandRouting.legacyEditingName`); `label:copy` when the user gave the mapping a label of its own | that key, with the label |
 | TEXT | `label:'text'` | a key typing the text (a Char key for one character) |
 | KEY_EVENT | `label:keyevent:66` | the key event |
 | TEMPLATE | `label:template:'…'` | the template key |
 | TIMESTAMP | `label:timestamp:'pattern'` | the timestamp key |
-| INTENT | `label:intent:'{json}'` | a string key `__intent__:{json}`, which `KeyEventHandler` STARTS (custom short swipe's `CustomShortSwipeExecutor.executeIntent`) instead of typing |
+| INTENT | `label:intent:'{json}'` | an intent key (`Kind.Intent`), which `KeyEventHandler` starts through the custom short swipe's `CustomShortSwipeExecutor.executeIntent` |
 
 **Label.** The mapping's own label when a layout can carry it — not blank, no `:` (it ends the
 label), no control or key-font (private-use) character, not starting with `loc ` (the parser's
@@ -134,12 +134,12 @@ before, which `getKeyByName` turned into a key typing the whole definition.
 | `indication` | Display string override |
 
 Root `<keyboard>` attributes carried by a profile (parsed into `KeyboardData.declared_language`
-/ `declared_theme`, `KeyboardData.kt:569-571`): `language` (per-layout language binding, GH
+/ `declared_theme`, `KeyboardData.kt:639-643`): `language` (per-layout language binding, GH
 #186/#61) and `theme` (per-layout theme binding, `e237fa95`, 2026-10-15). `XmlLayoutExporter.
 injectMappings(xmlContent, mappings)` rewrites only the start tags of mapped keys in the XML
 text, so both root attributes (and the `<theme>` element, comments, formatting) round-trip
 byte for byte; the Layout Manager editor exposes them as entry fields
-and refuses to save an invalid value (`LayoutManagerActivity.kt:870-873`). Details:
+and refuses to save an invalid value (`LayoutManagerActivity.kt:1215-1229`). Details:
 `layout-system.md` "Language binding" / "Per-layout theme binding".
 
 ### Export fixes (2026-10-30)
@@ -173,10 +173,40 @@ From the second pre-tag Fable audit; code in `backup/` and `BackupRestoreManager
   `intent.data` for every action, before the passphrase gate, with `HeadlessTargetGuard` (pure,
   canonical path, compared by whole components). Refused: a `file:` path inside dataDir, the
   device-protected dataDir, filesDir, cacheDir, noBackupFilesDir, codeCacheDir or the databases dir
-  (an unresolvable path fails closed), and a `content:` URI of the app's own providers. The toast is
+  (an unresolvable path fails closed), and a `content:` URI of the app's own providers, with or
+  without a user id before the authority. Settings runs the same check (`externalTargetVerdict`) on
+  a pack ZIP another app hands it. The toast is
   `backup_headless_private_target_refused`. `/sdcard/Download` and
   `/sdcard/Android/data/<pkg>/files` stay allowed. Residual: a symlink swapped in after the check.
   Test: `HeadlessTargetGuardTest`.
+- **Keys that start other apps are asked about** (audit H-2, 2026-12-25): `ImportedIntents.find`
+  (pure, computed by `SettingsImportPlanBuilder` into `SettingsImportPlan.newIntents`) lists the
+  intents of the file's `layouts`, `custom_extra_keys`, the old `custom_layout` (`Config.migrate`
+  makes a layout of it when the keyboard first runs) and short swipes (INTENT actions, and COMMAND
+  actions that are key definitions, macros included) that no key on the phone starts yet. Intents
+  are compared as `IntentDefinition`s, whatever their JSON looks like. It reads every source with
+  the code the keyboard runs it with, down to `IntentDefinition.parseFromGson`, so what is not
+  listed because it cannot be parsed cannot start anything either. `BackupRestoreManager` asks its
+  caller (`approveIntents`) before the first write, about the rows and short-swipe mode chosen;
+  the default answer is no, and a no returns `declined` with nothing changed. The file is read once.
+  A full restore decrypts and unpacks media into one unlinked cache file (`MediaSpool`) and deletes
+  the decrypted archive before it asks, so a process that dies waiting leaves nothing readable.
+  `NewIntentsQuestion` carries the question to the screen: in Settings through
+  `SettingsImports.newIntents` (survives rotation, leaving is a no), in `BackupRestoreActivity` per
+  instance (`configChanges` keep it through a rotation; onStop is a no; a recreated instance imports
+  nothing; other headless actions are refused meanwhile). `NewIntentsDialog` ignores taps outside it
+  and enables Import only after 700 ms in front. Tests: `ImportedIntentsTest`,
+  `NewIntentsQuestionTest`, `BackupRestoreNewIntentsTest`, `BackupRestoreActivityNewIntentsTest`.
+- **JSON-list settings are checked before import** (2026-12-24): `layouts` must be a non-empty list
+  of layout names or layout objects, `custom_extra_keys` a list of key names
+  (`SettingsValidation.validateJsonBlob`); anything else is a skipped row in the preview and the
+  rest of the file imports. A stored list that is already damaged or empty reads as the System
+  layout / no extra keys, and an import can replace it.
+- **Unreadable backup password** (2026-12-24): when the Keystore key is lost, exports still fail
+  closed, and Settings → Backup password says so and lets the user set a new password or remove the
+  old one without typing it (`BackupPassphraseStore.isPassphraseUnreadable`). A key that still reads
+  the saved password is never deleted by a failed change.
+- **Headless failure toasts** use `IoFailureClassifier`'s localized reasons (no exception class names).
 - **Missing sections reported** (`90c55787f`): `FullBackupResult` / `DictionaryExportSummary`
   carry `failedSections` (`BackupSection`: CLIPBOARD, CLIPBOARD_MEDIA, LEARNED_DATA) and the
   clipboard's `oversizedSkipped`; `buildExportGapLines` renders them in every export dialog and the

@@ -17,6 +17,9 @@ import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * The emoji keyword index loads when the emoji pane first opens, not at keyboard start
@@ -115,6 +118,37 @@ class EmojiKeywordIndexLazyLoadTest {
         verify(exactly = 1) { appContext.assets }
     }
 
+    @Test
+    fun `a load listener is told when the load ends, with the index ready`() {
+        val readyWhenTold = LinkedBlockingQueue<Boolean>()
+        val listener: () -> Unit = {
+            readyWhenTold.put(EmojiKeywordIndex.isReady() && !EmojiKeywordIndex.isLoading())
+        }
+        EmojiKeywordIndex.addLoadListener(listener)
+        try {
+            EmojiKeywordIndex.prewarm(paneContext)
+            assertWithMessage("told, and the index answers by then")
+                .that(readyWhenTold.poll(5, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            EmojiKeywordIndex.removeLoadListener(listener)
+        }
+    }
+
+    @Test
+    fun `a load listener is told when the load fails`() {
+        every { assets.open(any()) } throws IOException("no asset")
+        val loadingWhenTold = LinkedBlockingQueue<Boolean>()
+        val listener: () -> Unit = { loadingWhenTold.put(EmojiKeywordIndex.isLoading()) }
+        EmojiKeywordIndex.addLoadListener(listener)
+        try {
+            EmojiKeywordIndex.prewarm(paneContext)
+            assertWithMessage("told, and not loading any more")
+                .that(loadingWhenTold.poll(5, TimeUnit.SECONDS)).isFalse()
+        } finally {
+            EmojiKeywordIndex.removeLoadListener(listener)
+        }
+    }
+
     private fun awaitLoad() = runBlocking { withTimeout(5_000) { EmojiKeywordIndex.awaitReady() } }
 
     /** Back to a never-loaded process: no table, not loaded, no job. */
@@ -135,5 +169,30 @@ class EmojiKeywordIndexLazyLoadTest {
         val field = EmojiKeywordIndex::class.java.getDeclaredField(name)
         field.isAccessible = true
         field.set(EmojiKeywordIndex, value)
+    }
+
+    /** The load reads a file without a suspension point, so cancelling its job does not stop it. */
+    @Test
+    fun `a cancelled load publishes nothing`() {
+        val reading = java.util.concurrent.CountDownLatch(1)
+        val goOn = java.util.concurrent.CountDownLatch(1)
+        every { assets.open(any()) } answers {
+            reading.countDown()
+            goOn.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            ByteArrayInputStream("fire\t🔥\n".toByteArray())
+        }
+        EmojiKeywordIndex.prewarm(paneContext)
+        assertWithMessage("the load is under way").that(reading.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+        val load = readField("loadJob") as Job
+
+        EmojiKeywordIndex.cancel()
+        goOn.countDown()
+        runBlocking { withTimeout(5_000) { load.join() } }
+        assertWithMessage("ready after the cancel").that(EmojiKeywordIndex.isReady()).isFalse()
+
+        // The next pane loads it.
+        EmojiKeywordIndex.prewarm(paneContext)
+        awaitLoad()
+        assertWithMessage("ready after the next prewarm").that(EmojiKeywordIndex.isReady()).isTrue()
     }
 }

@@ -245,8 +245,8 @@ class KeyboardData private constructor(
         rows,
         // A `width` wider than the rows is a right margin (the split layouts); it used to be lost
         // here, on the first modification, which every layout goes through.
-        maxOf(src.keysWidth, compute_max_width(rows)),
-        compute_total_height(rows),  // FIXED: compute keysHeight properly
+        positiveOrOne(maxOf(src.keysWidth, compute_max_width(rows))),
+        positiveOrOne(compute_total_height(rows)),  // FIXED: compute keysHeight properly
         src.modmap,
         src.script,
         src.numpad_script,
@@ -295,8 +295,12 @@ class KeyboardData private constructor(
             return Row(keys_, height, shift)
         }
 
-        /** Change the width of every keys so that the row is 's' units wide. */
+        /**
+         * Change the width of every keys so that the row is 's' units wide. A row without any
+         * width (no keys) is returned as it is: there is nothing to scale.
+         */
         fun updateWidth(newWidth: Float): Row {
+            if (keysWidth <= 0f) return this
             val s = newWidth / keysWidth
             return mapKeys(object : MapKey {
                 override fun apply(k: Key): Key = k.scaleWidth(s)
@@ -699,7 +703,7 @@ class KeyboardData private constructor(
                     // android.util.Log is a stub off-device; the problems stay on the layout.
                 }
             }
-            return KeyboardData(rows, maxOf(kw, 1f), kh, modmap, script, numpad_script, name,
+            return KeyboardData(rows, maxOf(kw, 1f), positiveOrOne(kh), modmap, script, numpad_script, name,
                 bottom_row, embedded_number_row, locale_extra_keys, numpad_height, declared_language,
                 declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane,
                 numbers_pane, narrow_layout)
@@ -749,6 +753,9 @@ class KeyboardData private constructor(
                 w = maxOf(w, r.keysWidth)
             return w
         }
+
+        /** [size], or 1 for a layout without rows or keys: the view divides by its width and height. */
+        private fun positiveOrOne(size: Float): Float = if (size > 0f) size else 1f
 
         /** Compute total keyboard height from rows. */
         private fun compute_total_height(rows: List<Row>): Float {
@@ -814,7 +821,10 @@ class KeyboardData private constructor(
 
         private fun attribute_float(parser: XmlPullParser, attr: String, default_val: Float): Float {
             val val_str = parser.getAttributeValue(null, attr) ?: return default_val
-            return val_str.toFloat()
+            val value = val_str.toFloat()
+            // "NaN" and "1e99" are numbers to toFloat, and one of them spreads to every key's size.
+            if (!value.isFinite()) throw error(parser, "Invalid number '$val_str' for '$attr'")
+            return value
         }
 
         /** Construct a parsing error. */

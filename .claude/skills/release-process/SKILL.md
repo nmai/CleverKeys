@@ -161,7 +161,9 @@ maintainer asked for the split so a candidate run can't be mistaken for the rele
 - `release.yml` has no Run workflow button any more: `gh workflow run release.yml` fails. Runs
   before 2026-12-14 (RC1, RC2) show as "Release" with mode in their inputs.
 - Signing and publishing run only in the `publish` job (environment `release`); `build` never
-  sees a secret.
+  sees a secret. The environment has a required reviewer, so every run (candidates too) stops as
+  `waiting` before `publish` until the maintainer approves it on the run page ("Review
+  deployments"). Agents tell the maintainer and wait; they do not approve it themselves.
 
 ## Dry-Run Release Procedure (when user says "dry run prepare release")
 
@@ -419,6 +421,12 @@ done
 
 ## Lessons Learned
 
+### Detailed GitHub notes: `docs/release-notes/v<version>.md` (2026-12-27)
+- When that file exists for the version being released, `release.yml` uses it as the GitHub body;
+  otherwise the 500-character fastlane note. It must hold no `Version:` / `VersionCode:` text
+  (F-Droid's bot reads the first one on the page; `ReleaseNotesSdkTextTest` checks). Check its test
+  totals and claims against CHANGELOG on the tag commit.
+
 ### The per-version fastlane file is the changelog source — NOT RELEASE_NOTES.md
 - `release.yml` reads `fastlane/.../changelogs/{versionCode}2.txt` (arm64 code) for the GitHub
   body, the same file F-Droid shows in-app. The repo-root `RELEASE_NOTES.md` is only the
@@ -566,7 +574,8 @@ signature of the GitHub binary onto its build and verifies it. Reproduce that lo
    `ENABLE_VERBOSE_LOGGING` and so changes the dex), then
    `scripts/gradle-guard.sh clean assembleRelease --no-build-cache` with
    `GRADLE_GUARD_XMX=2048m GRADLE_GUARD_METASPACE=1024m` (do NOT use `build-on-termux.sh`: it
-   exports `LOCAL_BUILD=true` and signs with a throwaway key).
+   signs, with your `RELEASE_KEYSTORE` or a throwaway key, and with the latter it also defaults to
+   `LOCAL_BUILD=true`).
 3. JDK 17 on Termux: the `openjdk-17` package's libs carry a RUNPATH into java-21's lib dir and
    die with `JNU_GetStringPlatformCharsStrict`; export `JAVA_HOME=$PREFIX/lib/jvm/java-17-openjdk`
    AND `LD_LIBRARY_PATH=$JAVA_HOME/lib`.
@@ -596,15 +605,17 @@ onnxruntime AAR's, CRC for CRC). Rebuilt with `local.properties` `sdk.dir` point
 directory of symlinks to every SDK entry except `ndk/` (and `ANDROID_HOME`/`ANDROID_SDK_ROOT`/
 `ANDROID_NDK*` unset), the local APK was byte-identical to CI's (24,378,999 B, sha256
 `40ca5be8…69a8e`) and `apksigcopier compare <CI apk signed with a throwaway key> --unsigned
-<local apk>` exited 0. So: hide the NDK for this check, and the release depends on CI and
-F-Droid both NOT having that NDK version. `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
-would remove the dependency (not done: a build-config change is the maintainer's call; it must
-give the same bytes as today's unstripped build, check with a dry run). TODO(maintainer):
-decide before the final v2.0.0 tag (todo.md release gate M7).
+<local apk>` exited 0. Since 2026-12-24 `packaging.jniLibs.keepDebugSymbols += '**/*.so'`
+(build.gradle, pinned by `ReleasePackagingDriftTest`) packages the libraries as the AAR has them on
+every machine: `stripReleaseDebugSymbols` on this box, NDK 27.0.12077973 installed, left both
+arm64 onnxruntime libraries equal to the AAR's (sha256). So hiding the NDK should no longer be needed; the bytes CI and F-Droid produce are
+expected to stay what they were, since neither stripped anything. Confirmed 2026-12-26 on `f000fe3e4`: a clean
+clone built here with JDK 17, one ABI, was byte-identical to dry run 51948981877's arm64 APK (sha256
+`895acaed…fedcf`). Use JDK 17 and one ABI: Java 21 with all ABIs differed in the manifest and classes.dex.
 
-`normalizeApkPaths` finds nothing to rename and copies the APK unchanged (it does not sign it).
-`release.yml` signs the gradle output directly with `apksigner`; there is no `inplace-fix.py`
-step (two comments in its "Sign release APKs" step still say so). Earlier result (2026-11-01,
+Nothing touches the APKs between Gradle and signing: the `normalizeApkPaths` hook (it only ever
+copied them unchanged) and `scripts/normalize_apk.py` were removed on 2026-12-24, and `release.yml`
+signs Gradle's output directly with `apksigner`. Earlier result (2026-11-01,
 `0b5eb513`/`b4b5fe39`): two local clones identical, 25,870,625 B, no cross-builder check.
 
 ## API Reference

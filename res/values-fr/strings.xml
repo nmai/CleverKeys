@@ -243,12 +243,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Rechercher un emoji…</string>
     <string name="emoji_close">Fermer le sélecteur d\'emoji</string>
+    <string name="emoji_tab_recent">Utilisés récemment</string>
+    <string name="emoji_tab_smileys">Smileys</string>
+    <string name="emoji_tab_people">Personnes</string>
+    <string name="emoji_tab_animals">Animaux et nature</string>
+    <string name="emoji_tab_food">Nourriture et boissons</string>
+    <string name="emoji_tab_travel">Voyages et lieux</string>
+    <string name="emoji_tab_activities">Activités</string>
+    <string name="emoji_tab_objects">Objets</string>
+    <string name="emoji_tab_symbols">Symboles</string>
+    <string name="emoji_tab_flags">Drapeaux</string>
+    <string name="emoji_tab_new">Nouveaux emojis</string>
+    <string name="emoji_tab_emoticons">Émoticônes</string>
     <string name="emoji_no_results_query">Aucun emoji trouvé pour « %1$s »</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">Rechercher des GIF…</string>
     <string name="gif_close">Fermer le sélecteur de GIF</string>
     <string name="gif_no_results">Aucun GIF trouvé</string>
+    <string name="gif_category_recent">Utilisés récemment</string>
+    <string name="gif_category_all">Tous</string>
+    <string name="gif_category_funny">Humour</string>
+    <string name="gif_category_angry">Colère</string>
+    <string name="gif_category_smug">Suffisance</string>
+    <string name="gif_category_relaxed">Détente</string>
+    <string name="gif_category_disgusted">Dégoût</string>
+    <string name="gif_category_awkward">Gêne</string>
+    <string name="gif_category_excited">Enthousiasme</string>
+    <string name="gif_category_scared">Peur</string>
+    <string name="gif_category_sorry">Excuses</string>
+    <string name="gif_category_happy">Joie</string>
+    <string name="gif_category_love">Amour</string>
+    <string name="gif_category_proud">Fierté</string>
+    <string name="gif_category_relieved">Soulagement</string>
+    <string name="gif_category_sad">Tristesse</string>
+    <string name="gif_category_ashamed">Honte</string>
+    <string name="gif_category_surprised">Surprise</string>
+    <string name="gif_category_approve">Approbation</string>
 
     <!-- WP8 — Boutons communs, thèmes, personnalisation des glissés courts,
          touches supplémentaires, chrome des paramètres, cartes d'activités, test clavier -->
@@ -299,7 +330,6 @@
     <string name="theme_delete_title">Supprimer le thème</string>
     <string name="theme_delete_confirm">Voulez-vous vraiment supprimer ce thème personnalisé ?</string>
     <string name="theme_edit_desc">Modifier</string>
-    <string name="theme_selected_desc">Sélectionné</string>
     <string name="theme_trail_label">Traînée</string>
     <string name="theme_name_label">Nom du thème</string>
     <string name="theme_section_preview">Aperçu</string>
@@ -319,6 +349,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Saisie de couleur hexadécimale</string>
     <string name="theme_quick_colors">Couleurs rapides</string>
+    <string name="theme_color_name_red">Rouge</string>
+    <string name="theme_color_name_green">Vert</string>
+    <string name="theme_color_name_blue">Bleu</string>
+    <string name="theme_color_name_yellow">Jaune</string>
+    <string name="theme_color_name_cyan">Cyan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Chrome des paramètres et dialogues -->
     <string name="settings_search_hint">Rechercher dans les paramètres…</string>
@@ -689,6 +725,8 @@
     <string name="swipe_engine_mode_desc">CTC : utilise le CTC sur l\'appareil lorsque la langue et la disposition sélectionnées sont prises en charge ; consultez ci-dessous l\'état de cette configuration. Géométrique : disponible pour toutes les dispositions.</string>
     <string name="advanced_provenance_markers_title">Marqueurs d\'origine des suggestions</string>
     <string name="advanced_provenance_markers_desc">Afficher sur chaque suggestion un point coloré indiquant le moteur qui l\'a produite (appui long sur une suggestion pour tous les détails)</string>
+    <string name="advanced_bar_scores_title">Scores des suggestions</string>
+    <string name="advanced_bar_scores_desc">Afficher le score de classement sous chaque suggestion</string>
     <string name="input_next_word_title">Prédiction du mot suivant</string>
     <string name="input_next_word_desc">Proposer le mot suivant avant de taper une lettre. Utilise des expressions courantes, plus vos expressions apprises sauf si c’est désactivé dans Confidentialité &amp; Données</string>
     <string name="input_context_source_title">Source du contexte</string>
@@ -816,6 +854,7 @@
     <string name="backup_password_change_dialog_title">Changer le mot de passe de sauvegarde</string>
     <string name="backup_password_remove_dialog_title">Supprimer le mot de passe de sauvegarde</string>
     <string name="backup_password_remove_dialog_body">La sauvegarde/restauration par automatisation cessera de fonctionner, et les nouveaux exports ne seront non chiffrés que via l\'option manuelle. Saisissez le mot de passe actuel pour confirmer.</string>
+    <string name="backup_password_remove_unreadable_body">Le mot de passe enregistré ne peut plus être lu sur cet appareil : il n\'est donc pas demandé. Sans mot de passe, la sauvegarde/restauration par automatisation cesse de fonctionner et les nouveaux exports ne sont pas chiffrés. Les sauvegardes créées avec l\'ancien mot de passe en ont toujours besoin.</string>
     <string name="backup_password_current_label">Mot de passe actuel</string>
     <string name="backup_password_new_label">Nouveau mot de passe</string>
     <string name="backup_password_confirm_label">Confirmer le mot de passe</string>
@@ -991,6 +1030,7 @@
     <string name="intent_editor_extra_value_label">Valeur</string>
     <string name="intent_editor_add_extra_desc">Ajouter un extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Cet Intent est trop long pour être enregistré (%1$d caractères sur %2$d au maximum). Raccourcissez les données ou les extras.</string>
     <string name="command_palette_title_select">Sélectionner une commande</string>
     <string name="command_palette_title_custom_text">Saisir un texte personnalisé</string>
     <string name="command_palette_select_desc">Sélectionner</string>
@@ -1024,11 +1064,11 @@
     <string name="command_palette_quick_suggestions">Suggestions rapides :</string>
     <string name="command_palette_use_text">Utiliser ce texte</string>
     <string name="command_palette_timestamp_dialog_title">Motif d\'horodatage</string>
-    <string name="command_palette_timestamp_dialog_desc">Utilise les motifs java.text.SimpleDateFormat. Lettres : y M d H h m s a E. Mettez le texte littéral entre apostrophes.</string>
+    <string name="command_palette_timestamp_dialog_desc">Utilise les motifs DateTimeFormatter. Lettres : y M d H h m s a E. Mettez le texte littéral entre apostrophes.</string>
     <string name="command_palette_pattern_label">Motif</string>
     <string name="command_palette_pattern_preview">Aperçu : %1$s</string>
     <string name="command_palette_pattern_blank">Le motif ne peut pas être vide</string>
-    <string name="command_palette_pattern_invalid_format">Motif SimpleDateFormat invalide</string>
+    <string name="command_palette_pattern_invalid_format">Motif DateTimeFormatter invalide</string>
     <string name="command_palette_pattern_format_failed">Échec du formatage du motif</string>
     <string name="command_palette_pattern_invalid">Motif invalide</string>
     <string name="command_palette_presets">Préréglages</string>
@@ -1062,6 +1102,9 @@
     <string name="layout_manager_custom_desc">Créer une disposition de clavier personnalisée au format XML</string>
     <string name="layout_manager_create_custom">Créer une disposition personnalisée</string>
     <string name="layout_manager_editor_title">Éditeur de disposition personnalisée</string>
+    <string name="layout_manager_intents_title">Touches qui lancent d’autres applis</string>
+    <string name="layout_manager_intents_message">Appuyer sur ces touches lance les Intents suivants. N’enregistrez que si vous faites confiance à la provenance de cette disposition.</string>
+    <string name="layout_manager_intents_save">Enregistrer quand même</string>
     <string name="layout_manager_xml_label">XML de la disposition</string>
     <string name="layout_manager_import_xml">Importer le XML</string>
     <string name="layout_manager_export_xml">Exporter le XML</string>
@@ -1165,6 +1208,7 @@
     <string name="privacy_learned_data_desc">Modèles d\'expressions et d\'usage des mots construits sur cet appareil à partir de ce que vous saisissez.</string>
     <string name="privacy_learned_counts">Paires de mots : %1$d • Triplets de mots : %2$d • Mots : %3$d</string>
     <string name="privacy_learned_none">Rien n\'a encore été appris.</string>
+    <string name="privacy_learned_other_only">Aucune expression ni aucun mot appris pour l\'instant. Également enregistré : %1$s</string>
     <string name="privacy_learned_sources">Enregistrement en cours : %1$s</string>
     <string name="privacy_learned_sources_none">Rien n\'est enregistré actuellement.</string>
     <string name="privacy_learned_source_swipe_corrections">Corrections de glissé</string>
@@ -1514,6 +1558,12 @@
     <string name="gif_replace_dialog_title">Pack déjà installé</string>
     <string name="gif_replace_dialog_body">« %1$s » est déjà installé. Le remplacer par le fichier sélectionné ? (Réimporter un pack reconstruit met à jour ses GIF.)</string>
     <string name="gif_replace_dialog_confirm">Remplacer</string>
+    <string name="pack_share_confirm_title">Importer ce pack ?</string>
+    <string name="pack_share_confirm_body_language">Une autre application a envoyé un paquet de langue à CleverKeys : %1$s. Ne l\'importez que si vous faites confiance à sa source.</string>
+    <string name="pack_share_confirm_body_voice">Une autre application a envoyé un pack vocal à CleverKeys : %1$s. Ne l\'importez que si vous faites confiance à sa source.</string>
+    <string name="pack_share_confirm_body_gif">Une autre application a envoyé un pack de GIF à CleverKeys : %1$s. Ne l\'importez que si vous faites confiance à sa source.</string>
+    <string name="pack_share_confirm_replaces">Il remplace le pack installé %1$s.</string>
+    <string name="pack_share_confirm_import">Importer</string>
     <string name="gif_toast_pack_removed">Pack GIF retiré</string>
     <string name="gif_toast_all_removed">Toutes les données GIF supprimées</string>
     <string name="privacy_error_loading_data">Erreur lors du chargement des données : %1$s</string>
@@ -1522,15 +1572,12 @@
     <string name="backup_headless_init_failed">Erreur d\'initialisation : %1$s</string>
     <string name="backup_headless_no_password">Définissez d\'abord un mot de passe de sauvegarde dans Paramètres → Sauvegarder &amp; Restaurer</string>
     <string name="backup_headless_throttled">Action de sauvegarde limitée — réessayez dans un instant</string>
+    <string name="backup_intents_message">Cette sauvegarde ajoute des touches qui lancent d’autres applis. Appuyer sur ces touches lance les Intents suivants. N’importez que si vous faites confiance à la provenance de cette sauvegarde.</string>
+    <string name="backup_intents_import">Importer quand même</string>
+    <string name="backup_intents_declined">Importation annulée. Rien n’a été modifié.</string>
     <string name="backup_headless_plaintext_rejected">Échec de l\'import : les sauvegardes non chiffrées ne sont pas acceptées via l\'automatisation — utilisez le bouton Importer de l\'application</string>
     <string name="backup_headless_invalid_base64">Données base64 non valides : %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">données de sauvegarde mal formées</string>
     <string name="backup_headless_reason_unreadable">fichier illisible</string>
-    <string name="backup_headless_reason_access_denied">accès refusé</string>
-    <string name="backup_headless_reason_io">erreur d\'E/S</string>
-    <string name="backup_headless_reason_invalid_input">entrée non valide</string>
-    <string name="backup_headless_reason_see_logcat">voir logcat</string>
     <string name="backup_headless_result_with_path">%1$s : %2$s</string>
     <string name="backup_headless_dict_exported">Dictionnaires exportés : %1$d personnalisés + %2$d désactivés</string>
     <string name="backup_headless_dict_export_failed">Échec de l\'export du dictionnaire : %1$s</string>
@@ -1846,7 +1893,7 @@
     <string name="action_type_key_event">Événement de touche</string>
     <string name="action_type_key_event_desc">Envoyer un événement de touche brut (avancé)</string>
     <string name="action_type_intent_desc">Envoyer un Intent Android (avancé)</string>
-    <string name="action_type_timestamp_desc">Insérer la date/l\'heure formatée selon un motif SimpleDateFormat</string>
+    <string name="action_type_timestamp_desc">Insérer la date/l\'heure formatée selon un motif DateTimeFormatter</string>
     <string name="swipe_direction_north">Nord</string>
     <string name="swipe_direction_northeast">Nord-est</string>
     <string name="swipe_direction_east">Est</string>
@@ -1860,8 +1907,9 @@
     <string name="short_swipe_intent_no_app">Aucune appli trouvée pour : %1$s</string>
     <string name="short_swipe_intent_app_not_found">Appli introuvable pour l\'Intent</string>
     <string name="short_swipe_intent_permission_denied">Autorisation refusée pour l\'Intent</string>
+    <string name="short_swipe_intent_termux_refused">Refusé par Termux : CleverKeys n\'a pas l\'autorisation RUN_COMMAND de Termux</string>
     <string name="short_swipe_intent_missing_target">L\'Intent doit avoir une action ou un nom de package</string>
-    <string name="short_swipe_intent_package_missing">Package non installé : %1$s</string>
+    <string name="short_swipe_intent_own_app">Un Intent ne peut pas ouvrir CleverKeys ni ses actions internes. Attribuez plutôt la commande correspondante.</string>
     <string name="short_swipe_intent_uri_no_scheme">URI non valide (schéma manquant) : %1$s</string>
     <string name="short_swipe_pinned_read_failed">Impossible de lire l\'élément épinglé</string>
     <string name="intent_preset_open_browser">Ouvrir le navigateur</string>
@@ -2807,6 +2855,9 @@
     <string name="voice_pack_languages">Langues : %1$s</string>
     <string name="voice_pack_license">Licence : %1$s</string>
     <string name="voice_pack_notice">Licence et mentions</string>
+    <string name="voice_pack_remove_title">Supprimer %1$s ?</string>
+    <string name="voice_pack_remove_body">Les fichiers du pack seront supprimés de cet appareil. La saisie vocale nécessite un pack vocal. Celui-ci pourra être importé de nouveau plus tard.</string>
+    <string name="voice_pack_busy">Une autre importation ou suppression de pack vocal est encore en cours. Réessayez quand elle sera terminée.</string>
     <string name="voice_pack_unsupported">%1$s nécessite une version plus récente de CleverKeys et ne peut pas être utilisé.</string>
     <string name="voice_permission_blocked_desc">L\'accès au micro est bloqué pour CleverKeys. Autorisez-le dans les paramètres système pour utiliser la saisie vocale.</string>
     <string name="voice_open_app_settings">Ouvrir les paramètres de l\'application</string>

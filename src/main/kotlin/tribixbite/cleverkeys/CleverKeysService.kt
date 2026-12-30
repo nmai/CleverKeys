@@ -79,7 +79,10 @@ class CleverKeysService : InputMethodService(),
     private val _minimizer: KeyboardMinimizer<View> = KeyboardMinimizer(
         show = { setInputView(it) },
         createMinimized = {
-            MinimizedKeyboardView(this).apply { onExpand = { _minimizer.expand() } }
+            MinimizedKeyboardView(this).apply {
+                onExpand = { _minimizer.expand() }
+                onInsetsChanged = ::onKeyboardInsetsChanged
+            }
         },
     )
     private lateinit var _keyeventhandler: KeyEventHandler
@@ -633,6 +636,7 @@ class CleverKeysService : InputMethodService(),
         // Learning-system audit 2026-09-26 (W2/W5): the #110 backspace undos and Enter / the IME
         // action are only visible to KeyEventHandler; route them to the learn-funnel owner.
         _keyeventhandler.learningHooks = _suggestionHandler
+        _keyeventhandler.onUserEdit = { _voiceInput?.onManualEdit() }
         _mlDataCollector = _graph.mlDataCollector
         // Read right after the managers so its seed is the languages they were built with.
         _activeLanguageSync = _graph.activeLanguageSync
@@ -674,8 +678,8 @@ class CleverKeysService : InputMethodService(),
      * Memory pressure, or the keyboard's UI hidden: releases the rebuildable caches
      * [MemoryTrimPolicy] names for [level] — the painted backdrops beyond the one used last, the
      * emoji keyword index and an idle voice engine once nothing is on screen, and both swipe
-     * engines once the process is in the background. The level is logged (rare, no user data) so a field log shows whether
-     * the system asked before a low-memory kill.
+     * engines and the sentence models once the process is in the background. The level is logged
+     * (rare, no user data) so a field log shows whether the system asked before a low-memory kill.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -688,6 +692,7 @@ class CleverKeysService : InputMethodService(),
         if (TrimRelease.SWIPE_LEXICONS in releases && ::_inputCoordinator.isInitialized) {
             _inputCoordinator.releaseSwipeEngines()
         }
+        if (TrimRelease.SENTENCE_MODELS in releases) BigramModel.getInstance(this).releaseSwipeModels()
     }
 
     override fun onDestroy() {
@@ -736,6 +741,10 @@ class CleverKeysService : InputMethodService(),
             _languagePacksReceiver = null
         }
 
+        // A content pane still open (a destroy that did not finish the input view first) closes the
+        // way a hide closes it, while the managers it reaches are still alive.
+        _receiver?.resetContentPaneState()
+
         // Cleanup all managers (v1.32.404: extracted to CleanupHandler)
         CleanupHandler.create(
             this,
@@ -779,6 +788,9 @@ class CleverKeysService : InputMethodService(),
         _windowRefitDecor = null
         RetiredViews.detach(_shownInputView, _inputViewContainer, _contentPaneContainer, _topPane, _scrollView, _emojiPane, _suggestionBar)
         if (::_keyboardView.isInitialized) RetiredViews.detach(_keyboardView)
+        RetiredViews.detach(_minimizer.minimized)
+        _minimizer.release()
+        if (::_receiverBridge.isInitialized) _receiverBridge.clearReceiver()
         _shownInputView = null
         _inputViewContainer = null
         _contentPaneContainer = null
@@ -827,8 +839,8 @@ class CleverKeysService : InputMethodService(),
     /**
      * Whether presses are traced for the Swipe Debug screen's recorded sessions
      * (`Pointers.IPointerEventHandler.gestureTraceActive`): debug mode is on, which the screen
-     * holds only while visible (I-1), AND the bound editor is this app's own field, the same
-     * second fence as `PlaygroundTraceRecorder` and `DebugLoggingManager.sendDebugLog`. Debug mode
+     * holds only while visible (I-1), AND the bound editor is this app's own field, neither a
+     * password nor a private one (audit M-16), the same second fence as `PlaygroundTraceRecorder` and `DebugLoggingManager.sendDebugLog`. Debug mode
      * off (every ordinary keyboard use) answers on the first test. The decision itself is
      * [tribixbite.cleverkeys.ml.gesture.GestureTraceFence] (pure, `GestureTraceFenceTest`).
      */
@@ -837,6 +849,9 @@ class CleverKeysService : InputMethodService(),
             debugMode = _debugLoggingManager.isDebugMode(),
             editorPackage = currentInputEditorInfo?.packageName,
             ownPackage = packageName,
+            isPasswordField = SuggestionBar.isPasswordField(currentInputEditorInfo),
+            noPersonalizedLearning = currentInputEditorInfo
+                ?.let { !LearningGate.fieldAllowsPersonalizedLearning(it.imeOptions) } == true,
         )
 
     /**
@@ -1065,6 +1080,9 @@ class CleverKeysService : InputMethodService(),
      */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        // The connection is the new editor's from here on, and one without an input view never
+        // reaches onStartInputView: a dictation ends here (FR-8).
+        if (!restarting) _voiceInput?.onFieldChanged()
         // Tile: a deferred show armed for another app's editor must not land here.
         if (_tileShow.hasPending) tileLog { "onStartInput ${attribute?.packageName} while a deferred show is armed" }
         _tileShow.onStartInput(attribute?.packageName)
@@ -1082,6 +1100,8 @@ class CleverKeysService : InputMethodService(),
         // Voice input belongs to the field it started in: a new field ends it (FR-8) without a
         // write — the connection is already the new field's (a clear would delete its selection).
         _voiceInput?.onFieldChanged()
+        // A caret sync still waiting out its debounce read the field, or the connection, before this one.
+        _inputCoordinator.cancelPendingCursorSync()
         _viewEditor = editorRefOf(info)
         _keyboardView.cancelContinuousSwipe()
         _suggestionHandler.onEditorSessionChanged()
@@ -1201,6 +1221,14 @@ class CleverKeysService : InputMethodService(),
         _contentPaneContainer = predictionSetup.contentPaneContainer
         _topPane = predictionSetup.topPane
         _scrollView = predictionSetup.scrollView
+        // With predictions and swipe off the strip has no height; autofill chips need one (H-8).
+        _suggestionBar?.let { bar ->
+            bar.onInlineAutofillVisibilityChanged = { showing -> _receiver?.setInlineChipsShowing(showing) }
+            _receiver?.setInlineChipsShowing(bar.isInInlineAutofillMode())
+            // Messages and the voice indicator need that height too, and a row of an open pane (M-22).
+            bar.onOverlayActiveChanged = { active -> _receiver?.setBarOverlayActive(active) }
+            _receiver?.setBarOverlayActive(bar.isShowingOverlayContent())
+        }
         setInputView(predictionSetup.inputView)
 
         // #41 v5: Emoji search manager persists across onStartInputView calls
@@ -1274,7 +1302,7 @@ class CleverKeysService : InputMethodService(),
     }
 
     /**
-     * The keyboard view's system-bar insets changed (Keyboard2View): its height changed with them,
+     * The system-bar insets of the keyboard view or the minimized one changed: its height did too,
      * so the next shown layouts check the window holds it ([WindowHeightRefit.onInsetsChanged];
      * the Note10+ first show, where the navigation bar inset arrives after the window was sized).
      */
@@ -1342,6 +1370,13 @@ class CleverKeysService : InputMethodService(),
         if (!_windowRefit.wantsHeightBeforeShow) return
         val view = _shownInputView as? LinearLayout ?: return
         if (view.orientation != LinearLayout.VERTICAL || isFullscreenMode) return
+        // A first show before the window's first traversal: attached to nothing, the keyboard view
+        // does not know the navigation bar's inset, and the show would start that much too low.
+        // There is no old height to replace either. Nothing measured: the change is spent.
+        if (!view.isAttachedToWindow) {
+            _windowRefit.heightToSetBeforeShow(wantedHeight = 0, windowHeight = 0)
+            return
+        }
         val window = window?.window ?: return
         val metrics = resources.displayMetrics
         view.measure(
@@ -1517,10 +1552,11 @@ class CleverKeysService : InputMethodService(),
     /**
      * After a shown layout: caps an open content pane so the keyboard and the pane fit
      * [maxImeHeightNow] ([RotationHeightClamp.paneHeightCap]); the receiver resizes it. Posted:
-     * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard.
+     * not from inside the layout pass. Not in fullscreen mode, nor for the minimized keyboard
+     * (its STYLE: the minimizer keeps the minimized view after an expand).
      */
     private fun updatePaneHeightCap() {
-        if (!isTileWindowVisible() || isFullscreenMode || _minimizer.minimized != null) return
+        if (!isTileWindowVisible() || isFullscreenMode || _minimizer.style != null) return
         val keyboard = _keyboardView.measuredHeight
         val cap = RotationHeightClamp.paneHeightCap(maxImeHeightNow(), keyboard, resources.displayMetrics.density)
         if (cap == _lastPaneHeightCap) return
@@ -2126,6 +2162,7 @@ class CleverKeysService : InputMethodService(),
         // Selection UI sees every callback, including ranges owned by a suffix
         // edit. Only manual/unowned movement reaches phrase and cursor tracking.
         _keyeventhandler.selection_updated(oldSelStart, newSelStart)
+        _voiceInput?.onSelectionChanged(newSelStart, newSelEnd, candidatesStart)
         if ((oldSelStart == oldSelEnd) != (newSelStart == newSelEnd)) {
             _keyboardView.set_selection_state(newSelStart != newSelEnd)
         }
@@ -2139,13 +2176,20 @@ class CleverKeysService : InputMethodService(),
                 oldSelStart, oldSelEnd, newSelStart, newSelEnd, currentInputConnection
             )
 
-            // Cursor prediction sync applies only to collapsed, moved selections.
-            if (newSelStart == newSelEnd && oldSelStart != newSelStart) {
+            // Cursor prediction sync applies only to a caret that moved or replaced a selection.
+            if (InputCoordinator.leavesCaretToSync(oldSelStart, oldSelEnd, newSelStart, newSelEnd)) {
                 _inputCoordinator.onCursorMoved(
                     newPosition = newSelStart,
                     ic = currentInputConnection,
                     language = _config?.primary_language ?: "en",
-                    editorInfo = currentInputEditorInfo
+                    editorInfo = currentInputEditorInfo,
+                    selectionDeleted = InputCoordinator.endsSelectionAtItsStart(
+                        oldSelStart, oldSelEnd, newSelStart, newSelEnd
+                    ),
+                )
+            } else if (newSelStart != newSelEnd) {
+                _inputCoordinator.onSelectionMade(
+                    currentInputConnection, _config?.primary_language ?: "en", currentInputEditorInfo
                 )
             }
         }
@@ -2171,6 +2215,9 @@ class CleverKeysService : InputMethodService(),
         // Clear suggestions to prevent stale state/crashes on app switch. A live bar message is
         // dropped first: clearSuggestions leaves one alone (Note10+ r18, 2026-11-26).
         _suggestionBar?.dismissTemporaryMessage()
+        // The field's autofill chips go with it, in password mode too (clearSuggestions returns
+        // early there).
+        _suggestionBar?.setInlineAutofillView(null)
         _suggestionBar?.clearSuggestions()
         // clearSuggestions leaves the password UI alone; the field's password must not outlive it.
         _suggestionBar?.clearPasswordText()
@@ -2237,6 +2284,8 @@ class CleverKeysService : InputMethodService(),
             _suggestionBar?.setInlineAutofillView(null)
             return false
         }
+        // No bar yet (a response before the first input view): not shown, so not handled.
+        val bar = _suggestionBar ?: return false
 
         return try {
             val inlineSuggestionView = tribixbite.cleverkeys.autofill.InlineAutofillUtils.createView(
@@ -2245,7 +2294,7 @@ class CleverKeysService : InputMethodService(),
             )
 
             // Display inline autofill suggestions in the suggestion bar
-            _suggestionBar?.setInlineAutofillView(inlineSuggestionView)
+            bar.setInlineAutofillView(inlineSuggestionView)
 
             true
         } catch (e: Exception) {
@@ -2273,7 +2322,9 @@ class CleverKeysService : InputMethodService(),
                 _config,
                 _layoutBridge,
                 { _keyboardView },
-                { _suggestionBar }
+                { _suggestionBar },
+                // Cancels a warm-up of the layout just left and builds for the new one (M-20).
+                { if (::_inputCoordinator.isInitialized) _inputCoordinator.prewarmGeometricEngine() }
             )
         }
 
@@ -2442,6 +2493,7 @@ class CleverKeysService : InputMethodService(),
         /** CTC-only unsmoothed trace (+ lift sample); null → CTC uses [swipePath]. */
         ctcTrace: RawSwipeTrace? = null,
     ) {
+        _voiceInput?.onManualEdit() // the swiped word would replace the dictation's underlined tail
         // v1.32.350: Delegated to InputCoordinator
         val ic = currentInputConnection
         val editorInfo = currentInputEditorInfo
@@ -2496,6 +2548,7 @@ class CleverKeysService : InputMethodService(),
      */
     fun onInlineFieldsClosed() {
         if (::_suggestionHandler.isInitialized) _suggestionHandler.onInlineFieldsClosed()
+        _voiceInput?.onInlineFieldsChanged()
     }
 
     /**
@@ -2505,6 +2558,12 @@ class CleverKeysService : InputMethodService(),
      */
     fun onInlineFieldOpened() {
         if (::_keyeventhandler.isInitialized) _keyeventhandler.onInlineFieldOpened()
+        _voiceInput?.onInlineFieldsChanged()
+    }
+
+    /** KeyboardReceiver: the emoji or GIF search took typing over ([onInlineFieldOpened] is the clipboard's). */
+    fun onInlineSearchOpened() {
+        _voiceInput?.onInlineFieldsChanged()
     }
 
     fun showSuggestionBarMessage(message: String, durationMs: Long = 1500L) {

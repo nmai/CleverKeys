@@ -8,15 +8,11 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import coil.ImageLoader
-import coil.memory.MemoryCache
-import coil.request.ImageRequest
-import coil.size.Scale
 import kotlinx.coroutines.*
 import java.io.File
 
 /**
- * Manages a RecyclerView-based GIF grid with Coil image loading and pagination.
+ * Manages a RecyclerView-based GIF grid with thumbnail loading and pagination.
  *
  * Replaces the legacy GridView+BaseAdapter approach with RecyclerView+ViewHolder
  * for better view recycling in the memory-constrained IME context.
@@ -25,10 +21,8 @@ import java.io.File
  * ITEMS_PER_PAGE, the onPaginationChanged callback fires with page info for
  * the UI to show prev/next controls.
  *
- * Coil handles:
- * - Async thumbnail loading from files
- * - Memory + disk caching with configurable limits
- * - Automatic cancellation on view recycling
+ * [GifThumbnailLoader] reads the thumbnails from the app's own files, off the main thread, into a
+ * bounded memory cache, and drops a load whose view was recycled.
  */
 class GifGridManager(
     private val context: Context,
@@ -54,21 +48,8 @@ class GifGridManager(
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob() + crashGuard)
     private var searchJob: Job? = null
 
-    /** Coil image loader with IME-friendly memory limits.
-     * Default Coil cache is 25% of available RAM (~200-300MB on modern phones).
-     * Cap at 32MB — Coil caches uncompressed ARGB_8888 bitmaps (~160KB at 200px),
-     * so 32MB holds ~200 images — enough for two 100-item pages. Prevents IME
-     * from bloating to 500MB+. */
-    private val imageLoader: ImageLoader = ImageLoader.Builder(context)
-        .memoryCache {
-            MemoryCache.Builder(context)
-                .maxSizeBytes(32 * 1024 * 1024) // 32 MB cap (vs ~250MB default)
-                .build()
-        }
-        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-        .diskCachePolicy(coil.request.CachePolicy.DISABLED) // Files already on disk
-        .crossfade(false) // Minimize animation overhead in IME
-        .build()
+    /** Decodes and caches the thumbnails, at most 32 MB of them. */
+    private val thumbnails = GifThumbnailLoader()
 
     /** Callback for GIF selection (tap). */
     var onGifSelected: ((Gif) -> Unit)? = null
@@ -93,6 +74,12 @@ class GifGridManager(
      */
     var onResultsChanged: ((query: String, count: Int) -> Unit)? = null
 
+    /**
+     * Fired on the main thread when a tab or the default view starts loading: whatever the pane
+     * says about the previous view ("No GIFs found") no longer holds. [onResultsChanged] follows.
+     */
+    var onLoadStarted: (() -> Unit)? = null
+
     init {
         recyclerView.layoutManager = GridLayoutManager(context, columns)
         recyclerView.adapter = adapter
@@ -100,7 +87,19 @@ class GifGridManager(
         recyclerView.itemAnimator = null // No animations for perf
 
         // Load recently used on init, fall back to "All" if empty
-        scope.launch { loadDefaultView() }
+        load {
+            loadDefaultView()
+            onResultsChanged?.invoke("", gifList.size)
+        }
+    }
+
+    /**
+     * The grid's one load: whatever it was still loading is cancelled, so a slow page can never
+     * land over the category or search asked for after it, nor the other way round.
+     */
+    private fun load(block: suspend CoroutineScope.() -> Unit) {
+        searchJob?.cancel()
+        searchJob = scope.launch(block = block)
     }
 
     /**
@@ -127,8 +126,13 @@ class GifGridManager(
         currentCategory = category
         currentSearchQuery = ""
         currentPage = 0
-        searchJob?.cancel() // a pending debounced search must not overwrite the category view
-        scope.launch { loadCategory(category) }
+        totalItems = 0 // the new view has no pages until its count is known
+        onLoadStarted?.invoke()
+        load {
+            loadCategory(category)
+            // Not a search, so an earlier search's "No GIFs found" goes.
+            onResultsChanged?.invoke("", gifList.size)
+        }
     }
 
     /**
@@ -140,11 +144,13 @@ class GifGridManager(
     fun search(query: String) {
         currentSearchQuery = query
         currentPage = 0
-        // The caller invokes this on every keystroke with no debounce. Cancel the
+        totalItems = 0 // the new view has no pages until its count is known
+        // Not for a query: its message would blink with every key typed.
+        if (query.isBlank()) onLoadStarted?.invoke()
+        // The caller invokes this on every keystroke with no debounce. [load] cancels the
         // in-flight search so fast typing doesn't queue N full FTS passes behind
-        // one SQLite connection (issue #152), and coalesce keystrokes briefly.
-        searchJob?.cancel()
-        searchJob = scope.launch {
+        // one SQLite connection (issue #152), and the delay coalesces keystrokes briefly.
+        load {
             if (query.isBlank()) {
                 // Audit E-4: a cleared search restores the DEFAULT view (recent, falling
                 // back to All + category tracking) — the old bare recently-used load
@@ -176,14 +182,14 @@ class GifGridManager(
     fun nextPage() {
         if (!hasNextPage()) return
         currentPage++
-        scope.launch { reloadCurrentView() }
+        load { reloadCurrentView() }
     }
 
     /** Navigate to previous page. */
     fun previousPage() {
         if (currentPage <= 0) return
         currentPage--
-        scope.launch { reloadCurrentView() }
+        load { reloadCurrentView() }
     }
 
     fun hasNextPage(): Boolean = (currentPage + 1) * ITEMS_PER_PAGE < totalItems
@@ -233,16 +239,22 @@ class GifGridManager(
         else (totalItems + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE
     }
 
+    /** A tap on [gif]'s cell: record the use, then hand it to [onGifSelected]. */
+    internal fun select(gif: Gif) {
+        // Not on this grid's scope: the callback closes the pane, which cancels it.
+        database.recordGifUsageAsync(gif.id)
+        onGifSelected?.invoke(gif)
+    }
+
     /**
      * Free the grid when its pane closes (`KeyboardReceiver.releaseGifGrid`): cancel the loads
      * and searches, empty the 32 MB thumbnail cache at once rather than when the collector finds
-     * the loader, shut the loader down, and detach the adapter so the recycled ImageViews let go
+     * it, and detach the adapter so the recycled ImageViews let go
      * of their bitmaps. Safe to call more than once.
      */
     fun destroy() {
         scope.cancel()
-        imageLoader.memoryCache?.clear()
-        imageLoader.shutdown()
+        thumbnails.clearAndShutdown()
         recyclerView.adapter = null
     }
 
@@ -258,8 +270,7 @@ class GifGridManager(
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
                 val gif = gifList.getOrNull(pos) ?: return@setOnClickListener
-                scope.launch { database.recordGifUsage(gif.id) }
-                onGifSelected?.invoke(gif)
+                select(gif)
             }
             itemView.setOnLongClickListener { v ->
                 val pos = bindingAdapterPosition
@@ -271,19 +282,8 @@ class GifGridManager(
         }
 
         fun bind(gif: Gif) {
-            val thumbFile = File(context.filesDir, gif.getThumbnailPath())
-
-            if (thumbFile.exists()) {
-                val request = ImageRequest.Builder(context)
-                    .data(thumbFile)
-                    .target(imageView)
-                    .scale(Scale.FILL)
-                    .size(THUMB_SIZE_PX)
-                    .build()
-                imageLoader.enqueue(request)
-            } else {
-                imageView.setImageDrawable(null)
-            }
+            imageView.contentDescription = gif.getDisplayName()
+            thumbnails.load(File(context.filesDir, gif.getThumbnailPath()), imageView)
         }
     }
 
@@ -297,6 +297,7 @@ class GifGridManager(
                 )
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 adjustViewBounds = true
+                isFocusable = true // API 26+ derives it from the click listener; minSdk is lower
                 val pad = dpToPx(2)
                 setPadding(pad, pad, pad, pad)
             }
@@ -310,9 +311,7 @@ class GifGridManager(
         override fun getItemCount(): Int = gifList.size
 
         override fun onViewRecycled(holder: GifViewHolder) {
-            // Coil cancels requests automatically on target reuse,
-            // but clear drawable to free memory immediately
-            holder.imageView.setImageDrawable(null)
+            thumbnails.clear(holder.imageView)
         }
     }
 
@@ -322,9 +321,6 @@ class GifGridManager(
 
         /** Keystroke coalescing window for search-as-you-type (issue #152). */
         private const val SEARCH_DEBOUNCE_MS = 150L
-
-        /** Thumbnail decode target size (px). Keeps Coil memory low. */
-        private const val THUMB_SIZE_PX = 200
 
         private fun dpToPx(dp: Int): Int {
             return (dp * android.content.res.Resources.getSystem().displayMetrics.density).toInt()

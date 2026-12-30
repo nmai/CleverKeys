@@ -10,9 +10,9 @@ package tribixbite.cleverkeys.ml.gesture
  * next prompt reads, so the next record strips it ([stripLateCommit]).
  *
  * A timed-out press stops being owed a decode after [lateLimitMs]: `SwipeCommitOrder` abandons a
- * swipe after 10 s, so a later result is never committed. Residual: a timed-out press whose
- * decode yields nothing at all (no broadcast) makes the next decode within that limit count as
- * late. Pure, pinned by `LateDecodeFilterTest`.
+ * swipe after 10 s, so a later result is never committed. A decode that found no word arrives as
+ * an empty one and settles the debt too (audit L-12); before, the next press's word was taken
+ * for it. Pure, pinned by `LateDecodeFilterTest`.
  */
 class LateDecodeFilter(private val lateLimitMs: Long = DEFAULT_LATE_LIMIT_MS) {
 
@@ -23,20 +23,21 @@ class LateDecodeFilter(private val lateLimitMs: Long = DEFAULT_LATE_LIMIT_MS) {
     var lateCommit: String? = null
         private set
 
-    /** A word press was recorded at [atUptimeMs] without its decode (the word timeout fired). */
+    /** A word press was recorded (its timeout fired) or undone at [atUptimeMs] without its decode. */
     fun pressTimedOut(atUptimeMs: Long) {
         owed.addLast(atUptimeMs)
     }
 
     /**
      * A decode of [word] arrived at [atUptimeMs]. True when it belongs to a press already
-     * recorded: the caller drops it, and [lateCommit] holds its text for the next record.
+     * recorded: the caller drops it, and [lateCommit] holds its text for the next record. An empty
+     * [word] typed nothing, so an earlier late text still in the field stays the one to strip.
      */
     fun isLate(word: String, atUptimeMs: Long): Boolean {
         while (owed.isNotEmpty() && atUptimeMs - owed.first() > lateLimitMs) owed.removeFirst()
         if (owed.isEmpty()) return false
         owed.removeFirst()
-        lateCommit = word
+        if (word.isNotEmpty()) lateCommit = word
         return true
     }
 
@@ -51,6 +52,11 @@ class LateDecodeFilter(private val lateLimitMs: Long = DEFAULT_LATE_LIMIT_MS) {
         if (late.isEmpty()) return committed
         val text = committed.trimStart()
         return if (text.startsWith(late)) text.substring(late.length).trimStart() else committed
+    }
+
+    /** The field was emptied outside a record (undo): no late text is left in it to strip. */
+    fun fieldCleared() {
+        lateCommit = null
     }
 
     /** A new session: nothing owed. */

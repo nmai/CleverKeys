@@ -74,7 +74,9 @@ dependencies {
   implementation "androidx.compose.material3:material3"
   implementation "androidx.compose.foundation:foundation"
 
-  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.6.2"
+  // 2.7.0 is what the graph has always resolved to (compose needs it); declared as such since the
+  // library that also asked for it is gone, so the shipped version does not depend on another's.
+  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.7.0"
   implementation "androidx.savedstate:savedstate-ktx:1.2.1"
 
   implementation "org.burnoutcrew.composereorderable:reorderable:0.9.6"
@@ -103,12 +105,8 @@ dependencies {
   implementation "com.microsoft.onnxruntime:onnxruntime-android:1.21.1"
   implementation "com.google.code.gson:gson:2.10.1"
 
-  // Coil: Kotlin-native image loader with animated WebP support
-  implementation "io.coil-kt:coil:2.6.0"
-
-
   testImplementation "junit:junit:4.13.2"
-  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+  testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1"
   testImplementation "org.robolectric:robolectric:4.11.1"
   testImplementation "androidx.test:core:1.5.0"
   testImplementation "io.mockk:mockk:1.13.8"
@@ -136,7 +134,7 @@ dependencies {
   androidTestImplementation "androidx.test:rules:1.7.0"
   androidTestImplementation "androidx.test.uiautomator:uiautomator:2.2.0"
   androidTestImplementation "androidx.test.espresso:espresso-core:3.7.0"
-  androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3"
+  androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1"
   androidTestImplementation "org.mockito:mockito-android:5.5.0"
   androidTestImplementation "org.mockito:mockito-core:5.5.0"
   androidTestImplementation platform("androidx.compose:compose-bom:2024.06.00")
@@ -290,9 +288,11 @@ android {
     // exists only so the scanignore line F-Droid's checkupdates copies from the 1.5.0 recipe
     // blocks still matches a flagged file ("Non-exist"/"Unused scanignore path" each fail the
     // build). Keep it out of the APK: this is AGP's default pattern plus `!prefix_boosts`.
-    // Remove both (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
+    // Remove that entry and the file (and scripts/langpack-sv.zip) once an fdroiddata MR drops those lines.
     // TODO: delete after the fdroiddata recipe no longer lists prefix_boosts / langpack-sv.zip.
-    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!prefix_boosts"
+    // Then build metadata the app never opens: the ClearURLs pin and the sidecars of the .cklm
+    // models in assets/lm and assets/lm_swipe (their provenance, read by tests and scripts). Names match at any depth, so exact names only.
+    ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!clearurls.version:!en.json:!de.json:!fr.json:!it.json:!pt.json:!sv.json:!prefix_boosts"
   }
 
   packaging {
@@ -319,6 +319,14 @@ android {
       // two would silently disagree. Pinned by
       // ReleasePackagingDriftTest.nativeLibrariesAreDeflatedForASmallerDownload.
       useLegacyPackaging = true
+
+      // REPRODUCIBILITY (2026-12-24): package the libraries byte for byte as the AAR has them.
+      // AGP runs stripReleaseDebugSymbols only where its exact default NDK is installed; elsewhere
+      // it packages them unstripped. The rc.3 comparison (2026-12-20) differed in exactly the two
+      // onnxruntime libraries for that reason. CI and F-Droid have no such NDK, so their APKs do
+      // not change. Pinned by
+      // ReleasePackagingDriftTest.nativeLibrariesSkipNonDeterministicNdkStripping.
+      keepDebugSymbols += "**/*.so"
     }
     resources {
       // REPRODUCIBILITY: Exclude non-deterministic files
@@ -481,7 +489,7 @@ android {
 
   buildTypes {
     // LOCAL_BUILD env var enables verbose logging for local development
-    // Set by build-on-termux.sh, not set by GitHub Actions
+    // Set by build-on-termux.sh (see its header for the default), not set by GitHub Actions
     def isLocalBuild = System.env.LOCAL_BUILD == "true"
 
     release {
@@ -762,6 +770,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.ClipboardEditLineJumpTest',
     // Pre-tag review 2026-11-25 S2: Settings imports outlive the activity (rotation).
     'tribixbite.cleverkeys.ui.settings.io.ImportTrackerTest',
+    // Audit H-2, 2026-12-25: a backup that adds keys starting other apps asks first.
+    'tribixbite.cleverkeys.backup.NewIntentsQuestionTest',
     // 2026-11-26 (2.1): Dictionary Manager loads by tab order, Swiss spelling in its list; search
     // gates for the Swiss switch; no Auto-Detect note without a pair; pack removals outlive Settings.
     'tribixbite.cleverkeys.DictionaryLoadGateTest',
@@ -818,7 +828,6 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.SuggestionSpanPolicyTest',
     'tribixbite.cleverkeys.AccentNormalizerTest',
     'tribixbite.cleverkeys.DictionaryWordTest',
-    'tribixbite.cleverkeys.BeamSearchModelsTest',
     'tribixbite.cleverkeys.ConfigDefaultsTest',
     'tribixbite.cleverkeys.DictionaryBinFormatTest',
     // Audit 2026-12-09 row 29: the tap parser's header branches (magic, versions, word-count
@@ -856,6 +865,7 @@ tasks.register('runPureTests', JavaExec) {
     // state kept across rotation, rows addressed by id, scroll_to on a singleTop relaunch, the
     // share import once per launch, prefs followed while paused, guarded browser launches.
     'tribixbite.cleverkeys.RotationSaveableStateDriftTest',
+    'tribixbite.cleverkeys.CalibrationColorsDriftTest',
     'tribixbite.cleverkeys.SettingsIntentHandlingDriftTest',
     'tribixbite.cleverkeys.SettingsPrefListenerLifecycleDriftTest',
     // 2026-11-26: a retired keyboard service stops listening to preference writes.
@@ -900,6 +910,7 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.stt.BufferedPcmSourceTest',
     // 2026-10-31: endpointing — energy VAD segmenter and one engine session per segment.
     'tribixbite.cleverkeys.stt.SpeechSegmenterTest',
+    'tribixbite.cleverkeys.stt.moonshine.MoonshinePackLimitsTest',
     'tribixbite.cleverkeys.stt.SegmentedRecognizerTest',
     'tribixbite.cleverkeys.stt.VoicePackManagerTest',
     'tribixbite.cleverkeys.stt.SttArchitectureDriftTest',
@@ -984,6 +995,12 @@ tasks.register('runPureTests', JavaExec) {
     // Pre-tag A9: the ten integer settings that had no import range and an unclamped read.
     'tribixbite.cleverkeys.IntegerSettingRangeClampTest',
     'tribixbite.cleverkeys.SliderStepsTest',
+    // Audit 2026-12-24 (settings wave): Settings I/O off the main thread, dialogs and overlay
+    // wiring, voice-pack removal behind a question, workflow permissions and secrets.
+    'tribixbite.cleverkeys.SettingsIoOffMainDriftTest',
+    'tribixbite.cleverkeys.SettingsUiLifecycleDriftTest',
+    'tribixbite.cleverkeys.stt.VoicePackRemoveConfirmationTest',
+    'tribixbite.cleverkeys.CiWorkflowSecurityDriftTest',
     // Audit M3/M4/M5/M10/L12 (2026-10-20): Config field initialisers and SettingsActivity
     // initial states reference the Defaults constant their refresh/loader reads.
     'tribixbite.cleverkeys.DefaultsSingleDefinitionDriftTest',
@@ -1038,6 +1055,8 @@ tasks.register('runPureTests', JavaExec) {
     'tribixbite.cleverkeys.backup.HeadlessPayloadLimitsTest',
     // Pre-tag audit 2026-11-28: headless targets inside the app's private storage are refused.
     'tribixbite.cleverkeys.backup.HeadlessTargetGuardTest',
+    // Only the keyboard service runs before the first unlock; no activity does.
+    'tribixbite.cleverkeys.DirectBootManifestTest',
     'tribixbite.cleverkeys.backup.ShortSwipeDiffTest',
     // Saga 2026-10-25: custom (DIY) themes in the backup — section rules and the import preview.
     'tribixbite.cleverkeys.backup.CustomThemeBackupTest',
@@ -1753,6 +1772,10 @@ tasks.register('runMockTests', JavaExec) {
     // learning aggression falls back to the default.
     'tribixbite.cleverkeys.stt.MicrophoneCaptureStartTest',
     'tribixbite.cleverkeys.stt.VoiceInputControllerTest',
+    'tribixbite.cleverkeys.stt.MicPermissionActivityRecreationTest',
+    'tribixbite.cleverkeys.PaneAccessibilityJvmTest',
+    // Landscape, 2026-12-24: the emoji pane's one row was cut off under its search and tab rows.
+    'tribixbite.cleverkeys.PaneRowFitTest',
     'tribixbite.cleverkeys.VoiceInputBridgeTextBeforeTest',
     // Coverage audit 2026-12-09: dictation by field kind (inline > password > blind > text).
     'tribixbite.cleverkeys.VoiceInputBridgeTest',
@@ -1762,6 +1785,7 @@ tasks.register('runMockTests', JavaExec) {
     // minimized-keyboard insets; and the timestamp keys.
     'tribixbite.cleverkeys.ServiceFieldLeaveTest',
     'tribixbite.cleverkeys.ServiceFieldStartTest',
+    'tribixbite.cleverkeys.ServiceFirstShowHeightTest',
     'tribixbite.cleverkeys.ServiceTileAndMinimizeTest',
     'tribixbite.cleverkeys.TimestampKeyTest',
     'tribixbite.cleverkeys.UserDictionaryWordsFailureTest',
@@ -1890,6 +1914,7 @@ tasks.register('runMockTests', JavaExec) {
     // real detector scores, and never runs (nor is offered) for a pair it cannot score.
     'tribixbite.cleverkeys.AutoDetectChosenLanguagesTest',
     'tribixbite.cleverkeys.LanguageDetectionEvalTest',
+    'tribixbite.cleverkeys.LanguageDetectorPatternsTest',
     // Next-word tiers (maintainer decision 2026-09-26): the shipped static tier shows with
     // on-device learning OFF (and in incognito fields); the learned tier is never read unless
     // master + context-aware + field allow it; accepting a next-word learns nothing with the
@@ -1965,6 +1990,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.clipboard.ClipboardRowDeleteIsolationTest',
     // Same cause on the entry editor's save: an edit rewrote same-named image rows and identical rows.
     'tribixbite.cleverkeys.clipboard.ClipboardRowEditIsolationTest',
+    'tribixbite.cleverkeys.clipboard.ClipboardDatabaseWritesTest',
     // Saga 2026-10-25: a media capture on IO notified the pane off the main thread (stuck
     // "Loading results…"); listener calls are delivered on main and failures are logged.
     'tribixbite.cleverkeys.clipboard.ClipboardHistoryListenerThreadTest',
@@ -2019,6 +2045,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.customization.ShortSwipeRuntimeKeyCodeTest',
     'tribixbite.cleverkeys.ShortSwipeLabelTextTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyBuiltInLayoutsTest',
+    'tribixbite.cleverkeys.customization.LayoutIntentsTest',
     'tribixbite.cleverkeys.customization.LayoutSubkeyEditorTest',
     'tribixbite.cleverkeys.customization.XmlLayoutExporterSlotTest',
     // 2026-10-30: Export XML file → import keeps every action; layout intent keys run.
@@ -2080,6 +2107,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.SuggestionBarMessageTeardownJvmTest',
     // P5's predictor half: the real WordPredictor's correction-state token feeds the memo.
     'tribixbite.cleverkeys.AutocorrectMemoPredictorStateTest',
+    'tribixbite.cleverkeys.autocorrect.AutocorrectSentenceContextTest',
     // Pins c189b4846: a secondary published during reloadDisabledWords keeps its own list.
     'tribixbite.cleverkeys.SecondaryDisabledReloadRaceTest',
     // 2026-12-02 (r48): only fr/es/it/pt active, `TEH` + space committed `THE` (the lists hold
@@ -2144,6 +2172,7 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.autocorrect.SecondaryBypassMarginTest',
     // r35 2026-11-30: a secondary-language word typed without its accents comes back accented, as
     // the primary's does (en+es tambien -> también, en+fr tres -> très, fenetre -> fenêtre).
+    'tribixbite.cleverkeys.autocorrect.AccentlessTypingAutocorrectTest',
     'tribixbite.cleverkeys.autocorrect.SecondaryAccentAutocorrectTest',
     // Sentence-start autocap on swipe commits (2026-09-03): when no shift state was latched
     // at swipe start, the commit consults the same getCursorCapsMode decision tap typing uses.
@@ -2201,6 +2230,9 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.BackupRestoreArchiveLimitsTest',
     // Audit remediation (2026-08-25) — CK-150-019/020/022 import rollback
     'tribixbite.cleverkeys.BackupRestoreDbFailureTest',
+    // Audit H-2, 2026-12-25: a backup that adds keys starting other apps asks first.
+    'tribixbite.cleverkeys.backup.ImportedIntentsTest',
+    'tribixbite.cleverkeys.BackupRestoreNewIntentsTest',
     // 2026-11-24 device restores: the media count, the clipboard file's version, a 1.x settings
     // file's custom words.
     'tribixbite.cleverkeys.BackupRestoreImportReportTest',
@@ -2240,6 +2272,8 @@ tasks.register('runMockTests', JavaExec) {
     // commits the case-preserved URL / local media, never the legacy dead link.
     'tribixbite.cleverkeys.KeyboardReceiverPaneHostTest',
     'tribixbite.cleverkeys.KeyboardReceiverEventRoutingTest',
+    // The lock-screen keyboard survives a refused activity start.
+    'tribixbite.cleverkeys.KeyboardActivityStartTest',
     'tribixbite.cleverkeys.KeyboardReceiverInlineFieldsTest',
     // Audit W2 (2026-09-07): A-2 — the keyboard view is late-bound behind a provider on
     // every wiring/coordinator seam (structural + provider-consultation pins); A-1 — the
@@ -2256,6 +2290,9 @@ tasks.register('runMockTests', JavaExec) {
     // Coverage audit 2026-12-09 row 5: importPackFromUri end to end over a stateful fake DB;
     // a failed replacement keeps the installed pack (it was removed before the import ran).
     'tribixbite.cleverkeys.gif.GifPackManagerImportTest',
+    // Audit 2026-12-25 H-1: another app's pack is read once, and what was confirmed is imported.
+    'tribixbite.cleverkeys.ui.settings.io.ExternalPackStagingTest',
+    'tribixbite.cleverkeys.gif.GifDatabasePageOrderTest',
     // Coverage audit 2026-12-09 row 34: pack-file removal leaves no orphans, keeps shared files.
     'tribixbite.cleverkeys.gif.GifAssetManagerRemovalTest',
     // Coverage audit 2026-12-09 row 4: the API 25+ commitContent branch of a GIF tap and its
@@ -2264,6 +2301,8 @@ tasks.register('runMockTests', JavaExec) {
     // 2026-12-09 (Pixel 8 Pro pass): no GIF/emoji pane view is an AppCompat widget (the IME's
     // theme is never Theme.AppCompat; each one logged a ThemeUtils error per instance).
     'tribixbite.cleverkeys.gif.ImePaneWidgetClassesTest',
+    'tribixbite.cleverkeys.gif.GifGridManagerCallbacksTest',
+    'tribixbite.cleverkeys.gif.GifThumbnailLoaderTest', // the grid's own thumbnail loader (M-63)
     // ARC-079 (2026-08-29): with DictionaryManager's duplicate predictor cache deleted, the
     // coordinator's flush/shutdown are the ONLY learned-data checkpoints left in the process.
     'tribixbite.cleverkeys.PredictionCoordinatorLifecycleTest',
@@ -2272,6 +2311,7 @@ tasks.register('runMockTests', JavaExec) {
     // removing a shadowing custom word restores the BASE entry; proper-noun case map
     // cleared on full loads. Mock-tier (Objenesis + android.jar stubs), real private bodies.
     'tribixbite.cleverkeys.WordPredictorDictionaryUpdateTest',
+    'tribixbite.cleverkeys.DictionaryConcurrencySnapshotTest',
     // Contractions guard #4 (2026-08-29): the REPLACE-mode user-word guard is now CASE-TOTAL
     // via a read-side fold. Mock-tier because both SuggestionHandler and DictionaryManager
     // reach android.jar (Handler / SharedPreferences) even when allocated without constructors.
@@ -2304,6 +2344,8 @@ tasks.register('runMockTests', JavaExec) {
     'tribixbite.cleverkeys.EditingCommandParityTest',
     // 2026-10-13 Saga: Ctrl+V with the clipboard editor open pasted into the app behind it.
     'tribixbite.cleverkeys.InlineFieldShortcutTest',
+    // Audit 2026-12-24, M-7: fold changes are delivered on the main thread.
+    'tribixbite.cleverkeys.FoldStateTrackerExecutorTest',
     // Saga 2026-10-25: a 524,000-char clipboard entry exceeded one binder transaction; every
     // clipboard-entry commit is chunked inside one batch edit and a refused chunk is reported.
     'tribixbite.cleverkeys.ClipboardLargePasteTest',
@@ -2336,6 +2378,8 @@ tasks.register('runMockTests', JavaExec) {
     // Review 2026-10-07: continuous-swipe session lifecycle (lost final segment, cancel scope,
     // touch-down cost).
     'tribixbite.cleverkeys.Keyboard2ViewContinuousLifecycleTest',
+    // Audit 2026-12-24 H-9: the back-gesture exclusion rect in view-local coordinates.
+    'tribixbite.cleverkeys.Keyboard2ViewGestureExclusionTest',
     // Audit 2026-09-06 W7 (H-5): modify_layout's cache is keyed on layout IDENTITY, not
     // the nullable name — two same-named/unnamed custom layouts can no longer be served
     // each other's modified boards. Runs on the android.util.LruCache test-source shadow.
@@ -2448,6 +2492,7 @@ tasks.register('runMockTests', JavaExec) {
     // emoji keyword index loads when the emoji pane opens, not at keyboard start (candidate 5).
     'tribixbite.cleverkeys.RetiredPredictorReleaseTest',
     'tribixbite.cleverkeys.EmojiKeywordIndexLazyLoadTest',
+    'tribixbite.cleverkeys.EmojiFirstSearchTest',
     // 2026-12-05 memory audit: the emoji keyword index in preorder arrays, same searches;
     // onTrimMemory releases the emoji index (UI_HIDDEN) and the swipe engines (BACKGROUND).
     'tribixbite.cleverkeys.EmojiKeywordIndexMemoryTest',
@@ -2455,8 +2500,8 @@ tasks.register('runMockTests', JavaExec) {
     // Android 17 memory plan P1 (2026-12-10): the last process exit is read, classified, logged
     // once without its description, and kept in a small device-protected record.
     'tribixbite.cleverkeys.ProcessExitRecorderTest',
-    // Android 17 memory plan B4/P3 (2026-12-10): every GIF pane close destroys its grid (Coil
-    // loader + 32 MB cache).
+    // Android 17 memory plan B4/P3 (2026-12-10): every GIF pane close destroys its grid (its
+    // thumbnail loader + 32 MB cache).
     'tribixbite.cleverkeys.GifPaneGridReleaseTest',
     // Android 17 memory plan F1 (2026-12-10): a swipe-trail frame is one full-view layer of line
     // segments, no Path, no blurred circles.
@@ -2539,9 +2584,11 @@ tasks.register('buildKeyboardFont', Exec) {
 }
 
 tasks.register('genEmojis') {
-  def outFile = file("res/raw/emojis.txt")
-  if (outFile.exists() && outFile.length() > 1000) return
-  exec { workingDir = projectDir; commandLine "python3", "gen_emoji.py"; ignoreExitValue = true }
+  doLast {
+    def outFile = file("res/raw/emojis.txt")
+    if (outFile.exists() && outFile.length() > 1000) return
+    exec { workingDir = projectDir; commandLine "python3", "gen_emoji.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.withType(Test).configureEach {
@@ -2549,14 +2596,18 @@ tasks.withType(Test).configureEach {
 }
 
 tasks.register('genLayoutsList') {
-  def outFile = file("res/values/layouts.xml")
-  if (outFile.exists() && outFile.length() > 100) return
-  exec { workingDir = projectDir; commandLine "python3", "gen_layouts.py"; ignoreExitValue = true }
+  doLast {
+    def outFile = file("res/values/layouts.xml")
+    if (outFile.exists() && outFile.length() > 100) return
+    exec { workingDir = projectDir; commandLine "python3", "gen_layouts.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.register('checkKeyboardLayouts') {
-  if (!file("res/values/layouts.xml").exists()) return
-  exec { workingDir = projectDir; commandLine "python3", "tools/check_layout.py"; ignoreExitValue = true }
+  doLast {
+    if (!file("res/values/layouts.xml").exists()) return
+    exec { workingDir = projectDir; commandLine "python3", "tools/check_layout.py"; ignoreExitValue = true }
+  }
 }
 
 tasks.register('generateBinaryDictionaries') {
@@ -2663,10 +2714,13 @@ tasks.register('generateComposeData') {
 }
 
 tasks.register('initDebugKeystore') {
-  if (!file("debug.keystore").exists()) {
+  doLast {
+    if (file("debug.keystore").exists()) return
     exec { commandLine "keytool", "-genkeypair", "-dname", "cn=d, ou=e, o=b, c=ug", "-alias", "debug", "-keypass", "debug0", "-keystore", "debug.keystore", "-keyalg", "rsa", "-storepass", "debug0", "-validity", "10000" }
   }
 }
+// AGP's check that the keystore exists has no order against preBuild, so give it one.
+tasks.matching { it.name.startsWith('validateSigning') }.configureEach { dependsOn 'initDebugKeystore' }
 
 // copyLayoutDefinitions copies ALL layout XMLs from src/main/layouts/ (including latn_qwerty_us.xml)
 // into build/generated/layouts/res/raw/ — no separate copyRawQwertyUS needed.
@@ -2680,70 +2734,6 @@ tasks.register("printR8Version") {
         } catch (Exception e) {
             println "R8 Version not found in classpath"
         }
-    }
-}
-
-// REPRODUCIBILITY: Normalize APK resource paths by removing -v4 suffixes
-// This fixes AAPT2 adding non-deterministic version qualifiers to resource paths
-tasks.register("normalizeApkPaths") {
-    description = "Normalize APK resource paths for reproducibility"
-    group = "build"
-
-    // Only run after release builds
-    mustRunAfter tasks.matching { it.name.startsWith("assemble") && it.name.contains("Release") }
-
-    doLast {
-        def apkDir = file("${buildDir}/outputs/apk/release")
-        if (!apkDir.exists()) {
-            println "No release APKs found to normalize"
-            return
-        }
-
-        def scriptPath = file("${projectDir}/scripts/normalize_apk.py")
-        if (!scriptPath.exists()) {
-            println "Warning: normalize_apk.py not found at ${scriptPath}"
-            return
-        }
-
-        // Get signing config
-        def keystorePath = System.env.RELEASE_KEYSTORE ?: file("debug.keystore").absolutePath
-        def keyAlias = System.env.RELEASE_KEY_ALIAS ?: "debug"
-        def storePass = System.env.RELEASE_KEYSTORE_PASSWORD ?: "debug0"
-        def keyPass = System.env.RELEASE_KEY_PASSWORD ?: "debug0"
-
-        apkDir.listFiles()?.findAll { it.name.endsWith(".apk") }?.each { apkFile ->
-            println "Normalizing: ${apkFile.name}"
-            def normalizedApk = new File(apkFile.parentFile, apkFile.name.replace(".apk", "_normalized.apk"))
-
-            try {
-                exec {
-                    commandLine "python3", scriptPath.absolutePath,
-                        apkFile.absolutePath,
-                        normalizedApk.absolutePath,
-                        "--sign",
-                        "--keystore", keystorePath,
-                        "--key-alias", keyAlias,
-                        "--store-pass", storePass,
-                        "--key-pass", keyPass
-                }
-
-                // Replace original with normalized
-                if (normalizedApk.exists()) {
-                    apkFile.delete()
-                    normalizedApk.renameTo(apkFile)
-                    println "Normalized: ${apkFile.name}"
-                }
-            } catch (Exception e) {
-                println "Warning: Failed to normalize ${apkFile.name}: ${e.message}"
-            }
-        }
-    }
-}
-
-// Hook normalization into release builds
-tasks.configureEach { task ->
-    if (task.name == "assembleRelease") {
-        task.finalizedBy("normalizeApkPaths")
     }
 }
 

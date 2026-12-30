@@ -112,6 +112,16 @@ dialog before applying any changes:
     (deprecated, internal, dictionary words routed elsewhere,
     type-mismatched) are listed with a clear reason.
 
+### Keys that start other apps
+
+A layout, an extra key or a short swipe can start another app. A backup you got from somebody else
+could use that, and the key shows only its label. So when a settings import or a full backup would
+add such keys, CleverKeys lists what they start and asks before it writes anything: **Import
+anyway** imports everything, **Cancel** (or Back, or leaving the screen) changes nothing. Keys your
+keyboard already has are not listed, so restoring your own setup on the same phone asks nothing; on
+a new phone it asks once. In a settings import only the rows and the short-swipe mode you chose in
+the preview count.
+
 ## Available Exports
 
 ### Configuration Export
@@ -122,6 +132,7 @@ Exports all keyboard settings to a JSON file:
 |----------|-------------|
 | **All Settings** | Appearance, behavior, swipe engine settings |
 | **Theme Selection** | Current theme choice |
+| **DIY Themes** | Your custom themes (since 2.0.0) |
 | **Custom Subkeys** | Per-key customizations |
 
 **How to export:**
@@ -193,7 +204,7 @@ Exports clipboard history in two formats:
 4. For ZIP imports: media files are extracted and thumbnails regenerated
    lazily on first view
 
-Import supports v2, v3, and v4 export formats — older backups work on newer versions.
+Import reads the current export format (`export_version` 5) and every older one — older backups work on newer versions.
 
 ## Transfer to New Device
 
@@ -255,7 +266,7 @@ automatically. Your existing scripts keep working after the one-time setup.
 | Message | Meaning |
 |--------|---------|
 | `Set a backup password in Settings → Backup & Restore first` | Headless export/import with no password set — nothing was written or applied. |
-| `Wrong backup password, or the file is corrupted/tampered.` | The stored/entered password did not decrypt the file, OR the file was modified. AES-GCM cannot tell these apart. No partial import occurs. |
+| `Wrong backup password, or the file is damaged or was altered.` | The stored/entered password did not decrypt the file, OR the file was modified. AES-GCM cannot tell these apart. No partial import occurs. |
 | `Import failed: plaintext backups are not accepted via automation — use the app's Import button` | A legacy (unencrypted) backup was passed to a headless `IMPORT_*`. Import it via the in-app **Import** button instead, then re-export encrypted. |
 
 ### Interactive plaintext opt-out
@@ -337,6 +348,14 @@ am start -a tribixbite.cleverkeys.action.IMPORT_DICTIONARIES \
 
 Commands are accepted at most once every 2 seconds; one sent sooner is refused ("throttled").
 
+**`IMPORT_SETTINGS` can ask on the phone's screen** (since 2.0.0). When the backup adds
+[keys that start other apps](#keys-that-start-other-apps), the import waits until somebody taps
+**Import anyway** there; a script cannot answer it. Cancel, Back, leaving the screen, the screen
+turning off or a killed app imports nothing, and every other backup command is refused ("throttled")
+until the question is answered. `am start` returns before that, so a script that needs the result
+should check a setting afterwards. A backup without new keys of this kind is imported silently, so
+an unattended restore works once the phone has them.
+
 ### The `json_base64` Extra
 
 On Android 10+, files modified or created by external apps (cp, vim, Termux, `adb push`) become
@@ -416,7 +435,7 @@ for i,(ce,hp) in enumerate(chunks):
 | **Wrong format** | Ensure file is CleverKeys JSON export |
 | **"not a JSON object"** | File is empty or unreadable — likely scoped storage; see above |
 | **"Set a backup password … first"** | Automation requires a password — set one in Settings → Backup & Restore |
-| **"Wrong backup password, or the file is corrupted/tampered."** | Password mismatch or the file was modified. Re-enter the correct password, or re-export from the source device. |
+| **"Wrong backup password, or the file is damaged or was altered."** | Password mismatch or the file was modified. Re-enter the correct password, or re-export from the source device. |
 | **"plaintext backups are not accepted via automation"** | A legacy unencrypted backup hit a headless import — use the in-app Import button, then re-export encrypted |
 
 ### Settings Not Applied
@@ -426,9 +445,9 @@ for i,(ce,hp) in enumerate(chunks):
 
 ### Clipboard History Disappearing
 
-Entries expire based on the **History Duration** setting in the Clipboard section of Settings:
+Entries expire based on the **Entry Duration** setting in the Clipboard section of Settings (shown while **Limit Type** is By Count):
 - Default: **Never expire** (duration = -1)
-- Can be set to 1 hour, 1 day, 7 days, or custom
+- Can be set to 1, 6 or 12 hours, 1, 3, 7, 14 or 30 days, or Never expire
 - Pinned items and TODO items never expire regardless of this setting
 - **Note**: Changing this setting only affects new entries. To refresh expiry on
   existing entries, re-import your clipboard backup (import assigns fresh timestamps)
