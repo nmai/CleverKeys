@@ -49,13 +49,16 @@ Enabled in AndroidManifest.xml:
   `ENABLE_STATISTICS` flag that is off by default. **No production code calls it at HEAD**
   (`rg PerformanceProfiler src/main` finds only the file), so it is a developer utility, not a
   monitoring system. There is no `PerformanceMonitor`, `TimingToken` or `PerformanceReport`.
-- Swipe decode timing is recorded by `SwipePerformanceStats` (singleton) for the debug
-  activity; heap-pressure work is documented in `docs/audit/2026-09-10-memory-oom-root-cause.md`.
+- Swipe decode timing is recorded by `SwipePerformanceStats` (singleton): `InputCoordinator`
+  times each CTC and geometric decode from hand-off to its answer (2026-12-24; nothing had written
+  it since the neural engine went) and `recordPrediction` adds it to `total_predictions` and
+  `total_inference_time_ms`, only with the performance-stats consent and never for a password or
+  no-personalized-learning field; heap-pressure work is documented in `docs/audit/2026-09-10-memory-oom-root-cause.md`.
 
 ### Resource cleanup (as built: `CleanupHandler`)
 
 `CleverKeysService.onDestroy` unregisters its receivers and then delegates the manager
-teardown (`CleverKeysService.kt:535-544`, extracted in v1.32.404):
+teardown (`CleverKeysService.kt:747-758`, extracted in v1.32.404):
 
 ```kotlin
 CleanupHandler.create(

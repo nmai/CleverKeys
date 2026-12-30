@@ -1,6 +1,8 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.os.Build
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -117,6 +119,10 @@ class MultiLanguageSectionComposeTest {
 
     private fun dialogNode(value: String) = composeRule.onNode(hasText(value) and hasAnyAncestor(isDialog()))
 
+    /** The language's name as the section shows it, in the app's language. */
+    private fun name(code: String): String =
+        LanguageDisplayNames.displayName(code, composeRule.activity.resources.configuration.locales[0])
+
     private fun openManageDialog() {
         composeRule.onNodeWithText(text(R.string.multilang_manage)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.multilang_packs_dialog_title)).assertExists()
@@ -136,7 +142,7 @@ class MultiLanguageSectionComposeTest {
             R.string.multilang_quick_toggle_header, R.string.multilang_packs_header,
         )
         // The selectors show the chosen languages, and the quick toggle names both of its ends.
-        composeRule.onNodeWithText(text(R.string.multilang_toggle_between, "en", "fr")).assertExists()
+        composeRule.onNodeWithText(text(R.string.multilang_toggle_between, name("en"), name("fr"))).assertExists()
     }
 
     @Test
@@ -223,6 +229,12 @@ class MultiLanguageSectionComposeTest {
         composeRule.waitUntil(5_000) { exists(text(R.string.multilang_pack_notice_missing)) }
         dialogNode(text(R.string.multilang_pack_notice_title, "Zedish Test")).assertExists()
         // The viewer stacks over the management dialog (both have a Close): Back closes the top one.
+        // Espresso picks a window once and waits only for that one: before the viewer has focus it
+        // can pick the activity behind the dialogs, which never gets it (API 37.2, run 52031423519).
+        // WindowInspector is API 29; older releases take the race.
+        if (Build.VERSION.SDK_INT >= 29) composeRule.waitUntil(10_000) {
+            composeRule.runOnUiThread { WindowInspector.getGlobalWindowViews().last().hasWindowFocus() }
+        }
         Espresso.pressBack()
         assertNotShown(R.string.multilang_pack_notice_missing)
         composeRule.onNodeWithText(text(R.string.multilang_packs_dialog_title)).assertExists()

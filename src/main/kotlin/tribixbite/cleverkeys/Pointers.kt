@@ -117,12 +117,20 @@ class Pointers(
     }
 
     /**
-     * Cancel this instance's [scope]. Idempotent. Called by [Keyboard2View] when the
-     * view is detached / replaced (e.g. theme change) so the startup-load coroutine
-     * scope is not leaked. Safe to call even if the load already completed — the
-     * launch is a short one-shot and cancelling a finished job is a no-op.
+     * The view left its window (detached, or replaced by a theme change). Idempotent. Called by
+     * [Keyboard2View].
+     *
+     * Presses still down are dropped with their timers: no finger can finish them, and a hold's
+     * pending long press or key repeat typed on into whatever field came next (audit 2026-12-24,
+     * M-2). Latched and locked modifiers are kept ([dropStalePointers]), because minimizing the
+     * keyboard and every `setInputView` detach a view that comes back.
+     *
+     * Also cancels this instance's [scope] so the startup-load coroutine scope is not leaked. Safe
+     * even if the load already completed: cancelling a finished job is a no-op.
      */
     fun close() {
+        dropStalePointers()
+        _longpress_handler.removeCallbacksAndMessages(null)
         scope.cancel()
     }
 
@@ -187,7 +195,7 @@ class Pointers(
     }
 
     /**
-     * Called for a FIRST finger down (ACTION_DOWN): no finger can be on the keyboard, so a
+     * Called for a FIRST finger down (ACTION_DOWN), and by [close]: no finger can be on the keyboard, so a
      * pointer still bound to a finger (pointerId ≥ 0) is a press whose release never arrived.
      * Left in place it keeps its key drawn pressed (a look's key-press preview stays on screen)
      * and turns every later touch into a "second finger" (no word swipe, immediate key-down).
@@ -676,19 +684,19 @@ class Pointers(
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Gesture check: isCharKey=$isCharKey, canSwipeType=$canSwipeType, canShortGesture=$canShortGesture, " +
             "gesture=${ptr.gesture}, hasExcludedFlags=${ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED)}, hasKey=${ptr.key != null}")
 
-        if (canClassify && ptr.gesture == null &&
+        // A press whose key repeat ran was a hold, wherever the finger is by now: its release is
+        // that key's release. Read as a gesture, a thumb that rolled off a held Backspace deleted a
+        // whole word more, and a letter that had repeated typed a word (audit 2026-12-24, M-1).
+        val mayClassify = canClassify && ptr.gesture == null && !ptr.repeating &&
             !ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED) &&
             ptr.key != null
-        ) {
+        if (mayClassify) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "ENTERING gesture classification block")
         } else {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "SKIPPING gesture block: canSwipe=$canSwipeType canShort=$canShortGesture " +
                 "gesture=${ptr.gesture} excluded=${ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED)} hasKey=${ptr.key != null}")
         }
-        if (canClassify && ptr.gesture == null &&
-            !ptr.hasFlagsAny(FLAG_P_SLIDING or FLAG_P_SWIPE_TYPING or FLAG_P_LATCHED) &&
-            ptr.key != null
-        ) {
+        if (mayClassify) {
             // Collect gesture data for classification (a pointer without the path has none)
             val swipePath = if (ownsPath) _swipeRecognizer.getSwipePath() else null
             var totalDistance = 0.0f
@@ -1063,8 +1071,9 @@ class Pointers(
             } else { // Otherwise, unlatch
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Unlatching")
                 // A tap on auto-capitalisation's Shift releases it, and may be the first of a
-                // double tap for caps lock (completed in the branch below).
-                autocapShiftRelease = if ((latched.flags and FLAG_P_FAKE) != 0 && ptr_value != null &&
+                // double tap for caps lock (completed in the branch below). A lock (the caps_lock
+                // key, Ctrl lock) is a fake pointer too: a tap that releases one starts nothing.
+                autocapShiftRelease = if ((latched.flags and (FLAG_P_FAKE or FLAG_P_LOCKED)) == FLAG_P_FAKE && ptr_value != null &&
                     ptr.hasFlagsAny(FLAG_P_DOUBLE_TAP_LOCK)
                 ) ptr_value to now() else null
                 removePtr(latched)
@@ -1449,11 +1458,26 @@ class Pointers(
         }
         // The swipe spends the one-shot modifiers BEFORE its action, as a tap does ([onTouchUp]):
         // an action may latch Shift itself (a layout switch asks auto-capitalisation again), and
-        // clearing afterwards took that Shift away. The executor reads no latched modifier.
-        clearLatched()
-        _handler.onCustomShortSwipe(mapping)
+        // clearing afterwards took that Shift away. The action still gets the user's modifiers
+        // through [mods], and spending them is not announced, as for a subkey ([emitSubkeyValue]):
+        // announced, the app saw a latched Shift or Ctrl released before the key it applies to.
+        // Auto-capitalisation's Shift is not the user's: it is released first and never turns a
+        // custom Home into a selection or a custom Enter into Shift+Enter.
+        val mods = userModifiers(ptr)
+        clearLatched(notify = mods !== ptr.modifiers || _ptrs.any { isAutocapShift(it) })
+        _handler.onCustomShortSwipe(mapping, mods)
         resetSwipePathFor(ptr)
         retireSwipedPointer(ptr)
+    }
+
+    /** [ptr]'s modifiers without a Shift that only auto-capitalisation holds. */
+    private fun userModifiers(ptr: Pointer): Modifiers {
+        if (!ptr.modifiers.has(KeyValue.Modifier.SHIFT)) return ptr.modifiers
+        val fromUser = _ptrs.any {
+            it !== ptr && !isAutocapShift(it) && it.value?.getKind() == KeyValue.Kind.Modifier &&
+                it.value?.getModifier() == KeyValue.Modifier.SHIFT
+        }
+        return if (fromUser) ptr.modifiers else ptr.modifiers.without(KeyValue.Modifier.SHIFT)
     }
 
     /**
@@ -1648,7 +1672,8 @@ class Pointers(
                     // boundary as every character subkey. Firing it here hijacked words: the
                     // voice key in `a`'s corner turned every "acid"-shaped swipe into a voice
                     // press and, held, into the voice chooser dialog (maintainer 2026-10-30).
-                    KeyValue.Kind.Event -> if (!mayBecomeWordSwipe(ptr, snap)) {
+                    // A press that is repeating its key is a hold, not a gesture ([Pointer.repeating]).
+                    KeyValue.Kind.Event -> if (!ptr.repeating && !mayBecomeWordSwipe(ptr, snap)) {
                         // Event key detected (e.g., switch_forward, switch_backward)
                         // Trigger immediately and prevent swipe typing from intercepting
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Event key detected at direction $direction: ${subkeyValue.getEvent()}")
@@ -1666,6 +1691,10 @@ class Pointers(
                 }
             }
         }
+
+        // A repeating key's finger draws no path and latches no word (its slider, above, still
+        // starts: that is how a held Space becomes the cursor slider with repeat for all keys).
+        if (ptr.repeating) return
 
         // Path collection for the recognizer's owner (and the word latch), shared with the
         // MotionEvent history samples ([onTouchMoveHistorical]).
@@ -1774,7 +1803,7 @@ class Pointers(
             _handler.onSwipeMove(x, y, _swipeRecognizer)
             return
         }
-        if (ptr.gesture != null) return
+        if (ptr.gesture != null || ptr.repeating) return
         noteDistanceFromStart(ptr, x, y, snap)
         collectSwipePath(ptr, x, y, snap)
     }
@@ -2417,7 +2446,11 @@ class Pointers(
                 ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()  // Clear deferred flag
                 _handler.onPointerDown(kv, false)  // Output initial character
             }
-            ptr.repeating = true
+            if (!ptr.repeating) {
+                ptr.repeating = true
+                // From here this press is a hold: what it drew so far is no swipe (M-1).
+                resetSwipePathFor(ptr)
+            }
             _handler.onPointerHold(kv, ptr.modifiers)
             _longpress_handler.sendEmptyMessageDelayed(
                 ptr.timeoutWhat,
@@ -2834,7 +2867,9 @@ class Pointers(
 
         /**
          * This press's key repeat has started ([handleLongPress]): later fires of the timer skip
-         * the stillness test and stop only on a deliberate slide (change audit 2026-12-18).
+         * the stillness test and stop only on a deliberate slide (change audit 2026-12-18). It stays
+         * set to the release, so no swipe, word or Event subkey can come out of this press
+         * (audit 2026-12-24, M-1); only a slider may still take it over.
          */
         var repeating: Boolean = false
 
@@ -3025,6 +3060,12 @@ class Pointers(
             return ofArray(newmods, newmods.size)
         }
 
+        /** Return a copy of this object without the modifier [m]. */
+        fun without(m: KeyValue.Modifier): Modifiers {
+            val kept = _mods.copyOf(_size).filterNot { it?.getKind() == KeyValue.Kind.Modifier && it.getModifier() == m }
+            return ofArray(kept.toTypedArray(), kept.size)
+        }
+
         /** Returns the activated modifiers that are not in [m2]. */
         fun diff(m2: Modifiers): Iterator<KeyValue> {
             return ModifiersDiffIterator(this, m2)
@@ -3157,17 +3198,6 @@ class Pointers(
         /** v1.2.8: Check if shift is currently locked (caps lock mode) */
         fun isShiftLocked(): Boolean
 
-        /** Check if a point is within a key's bounding box. */
-        fun isPointWithinKey(x: Float, y: Float, key: KeyboardData.Key): Boolean
-
-        /** Check if point is within key bounds with tolerance (as fraction of key size) */
-        fun isPointWithinKeyWithTolerance(
-            x: Float,
-            y: Float,
-            key: KeyboardData.Key,
-            tolerance: Float
-        ): Boolean
-
         /** Get the hypotenuse (diagonal length) of a key in pixels. */
         fun getKeyHypotenuse(key: KeyboardData.Key): Float
 
@@ -3176,6 +3206,12 @@ class Pointers(
 
         /** Execute a custom short swipe mapping defined by the user. */
         fun onCustomShortSwipe(mapping: ShortSwipeMapping)
+
+        /**
+         * [onCustomShortSwipe] with the modifiers the user holds, latched or locked, which a
+         * mapping that presses a key applies as the layout's own key does.
+         */
+        fun onCustomShortSwipe(mapping: ShortSwipeMapping, mods: Modifiers): Unit = onCustomShortSwipe(mapping)
 
         // ---- Recorded gesture sessions (Swipe Debug screen). Defaults: never recording. ----
 

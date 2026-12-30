@@ -655,6 +655,212 @@ class ReleasePackagingDriftTest {
             .that(declaredPermissions(manifest)).doesNotContain("android.permission.INTERNET")
     }
 
+    // =========================================================================
+    // 2026-12-24 audit: build script, CI triggers, native library bytes
+    // =========================================================================
+
+    /** What `build-on-termux.sh` handed to Gradle, and what it printed. */
+    private class ScriptRun(val gradleCalls: List<String>, val output: String) {
+        /** `LOCAL_BUILD` as the assemble task saw it. */
+        val localBuild get() = gradleCalls.last().substringBefore(' ').removePrefix("LOCAL_BUILD=")
+        val cleaned get() = gradleCalls.first().endsWith(" clean")
+        val usesBuildCache get() = gradleCalls.last().split(' ').contains("--build-cache")
+    }
+
+    /**
+     * Runs the real `build-on-termux.sh` in an empty folder with a stand-in for gradle-guard that
+     * records each call and fails the assemble, so nothing is built, installed or signed.
+     *
+     * @param localBuild the caller's `LOCAL_BUILD`, null for unset
+     * @param ownKeystore whether the caller's `RELEASE_KEYSTORE` names an existing file
+     */
+    private fun runLocalBuildScript(type: String, localBuild: String?, ownKeystore: Boolean): ScriptRun {
+        val dir = java.nio.file.Files.createTempDirectory("build-on-termux").toFile()
+        try {
+            fun executable(path: String, body: String) = File(dir, path).apply {
+                parentFile.mkdirs()
+                // No shebang path is valid on both Termux and CI; bash runs such a file itself.
+                writeText(body)
+                setExecutable(true)
+            }
+            File(dir, "build-on-termux.sh").writeText(readRequired("build-on-termux.sh"))
+            executable(
+                "scripts/gradle-guard.sh",
+                "echo \"LOCAL_BUILD=\$LOCAL_BUILD \$*\" >> \"$dir/calls\"\n[ \"\$1\" = clean ]\n",
+            )
+            executable("jdk/bin/java", "")
+            executable("jdk/bin/aapt2", "")
+            File(dir, "sdk/build-tools/34.0.0").mkdirs()
+            File(dir, "build").mkdirs() // a previous build, which an incremental one would reuse
+            File(dir, "release.keystore").writeText("throwaway") // so keytool is not needed
+            val own = File(dir, "own.keystore").apply { writeText("own") }
+
+            val process = ProcessBuilder("bash", "build-on-termux.sh", type, "--no-install")
+                .directory(dir).redirectErrorStream(true).apply {
+                    environment().keys.removeAll { it.startsWith("RELEASE_KEY") }
+                    environment().remove("BUILD_TOOLS_VERSION")
+                    environment().remove("LOCAL_BUILD")
+                    environment()["JAVA_HOME"] = "$dir/jdk"
+                    environment()["ANDROID_HOME"] = "$dir/sdk"
+                    localBuild?.let { environment()["LOCAL_BUILD"] = it }
+                    if (ownKeystore) environment()["RELEASE_KEYSTORE"] = own.path
+                }.start()
+            val output = process.inputStream.bufferedReader().readText().also { process.waitFor() }
+            val calls = File(dir, "calls")
+            assertWithMessage("the script never reached Gradle:\n$output").that(calls.isFile).isTrue()
+            return ScriptRun(calls.readLines(), output)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * An explicit `LOCAL_BUILD` from the caller must win, whichever key signs: it was overwritten,
+     * so the script could not make a build comparable with CI's. Without one, a build signed with
+     * the throwaway key logs verbosely.
+     */
+    @Test
+    fun theLocalBuildScriptHonoursAnExplicitLocalBuildValue() {
+        for (ownKeystore in listOf(false, true)) {
+            for (value in listOf("true", "false")) {
+                assertWithMessage("LOCAL_BUILD=$value from the caller, own keystore: $ownKeystore")
+                    .that(runLocalBuildScript("release", value, ownKeystore).localBuild).isEqualTo(value)
+            }
+        }
+        val throwaway = runLocalBuildScript("release", null, ownKeystore = false)
+        assertWithMessage("no value from the caller").that(throwaway.localBuild).isEqualTo("true")
+        assertThat(throwaway.cleaned).isFalse()
+        assertThat(throwaway.output).contains("do not hand this APK out")
+        assertWithMessage("a debug build ignores the release key")
+            .that(runLocalBuildScript("debug", null, ownKeystore = true).localBuild).isEqualTo("true")
+    }
+
+    /**
+     * Audit M-58: an APK signed with the maintainer's own key can be taken for a release, so it
+     * must not log typed text unless the caller asked for that. Clean and without the build cache,
+     * because Kotlin inlines the flag into classes an incremental build would keep.
+     */
+    @Test
+    fun aReleaseBuildSignedWithTheOwnKeyDoesNotLogTypedTextByDefault() {
+        val run = runLocalBuildScript("release", null, ownKeystore = true)
+        assertWithMessage("LOCAL_BUILD").that(run.localBuild).isEqualTo("false")
+        assertWithMessage("clean before assembling").that(run.cleaned).isTrue()
+        assertWithMessage("build cache").that(run.usesBuildCache).isFalse()
+        assertWithMessage("how to get the logging build").that(run.output)
+            .contains("LOCAL_BUILD=true build-on-termux.sh release --clean")
+    }
+
+    /**
+     * The instrumented suite runs on a push only when a watched path changed. Everything
+     * `sourceSets.main` packages must be watched, wherever it lives: `res/` and the manifest are
+     * at the repository root, not under `src/main/`.
+     */
+    @Test
+    fun instrumentedFullWorkflowWatchesAllPackagedAppRoots() {
+        val workflow = readRequired(".github/workflows/instrumented-full.yml")
+        val push = workflow.substringAfter("\n  push:\n").substringBefore("\n  schedule:")
+        val watched = Regex("""(?m)^\s+- '([^']+)'""").findAll(push.substringAfter("paths:")).map { it.groupValues[1] }.toSet()
+
+        val main = Regex("""(?s)sourceSets\s*\{\s*main\s*\{(.*?)\n    }""").find(buildGradle)?.groupValues?.get(1)
+            ?: throw AssertionError("build.gradle no longer declares sourceSets { main { … } }")
+        val roots = Regex("""'([^']+)'""").findAll(main).map { it.groupValues[1] }
+            .filterNot { it.startsWith("build/") || it.startsWith("src/main/") }.toSet()
+        assertWithMessage("roots parsed from sourceSets.main").that(roots).containsAtLeast("AndroidManifest.xml", "res", "assets")
+
+        val generatorInputs = setOf(
+            "srcs/compose/**", "scripts/generate_compose_bin.py", // compose_data.bin
+            "scripts/generate_settings_search_index.py",          // SettingsSearchIndex.kt
+            "NOTICE", "LICENSE", "LICENSES/**",                   // assets/licenses
+            "gradle.properties", "settings.gradle", "proguard-rules.pro",
+        )
+        val required = roots.map { if (it.contains('.')) it else "$it/**" } + generatorInputs
+        assertWithMessage("paths whose change alters the app under test").that(watched).containsAtLeastElementsIn(required)
+        for (path in watched) {
+            assertWithMessage("a watched path that does not exist never triggers: $path")
+                .that(File(path.removeSuffix("/**")).exists()).isTrue()
+        }
+    }
+
+    /**
+     * AGP strips the native libraries only when the machine has its exact default NDK, so the same
+     * commit gave different `.so` bytes on different builders (rc.3 comparison, 2026-12-20). The
+     * AAR's libraries ship already stripped; package them as they are everywhere.
+     */
+    @Test
+    fun nativeLibrariesSkipNonDeterministicNdkStripping() {
+        assertWithMessage("packaging { jniLibs { keepDebugSymbols += \"**/*.so\" } }").that(
+            Regex("""jniLibs\s*\{[^}]*\n\s*keepDebugSymbols\s*\+=\s*['"]\*\*/\*\.so['"]""").containsMatchIn(packagingBlock())
+        ).isTrue()
+    }
+
+    // =========================================================================
+    // Audit 2026-12-24: M-63, L-29, L-31
+    // =========================================================================
+
+    /** The app has no network permission: an HTTP client in the APK is dead weight and a wrong signal. */
+    @Test
+    fun shippedLockfileContainsNoHttpStack() {
+        val offenders = File("gradle.lockfile").readLines().filter { line ->
+            listOf("com.squareup.okhttp3:", "com.squareup.okio:", "io.coil-kt:").any { line.startsWith(it) }
+        }
+        assertWithMessage("HTTP stack in the dependency graph").that(offenders).isEmpty()
+    }
+
+    /**
+     * The post-build hook copied each release APK byte for byte (it never found a path to rename),
+     * and had it ever found one it would have rewritten and re-signed the APK F-Droid compares.
+     */
+    @Test
+    fun releaseBuildDoesNotPostProcessOrResignApksWithNormalizeScript() {
+        assertThat(buildGradle).doesNotContain("normalizeApkPaths")
+        assertThat(buildGradle).doesNotContain("normalize_apk")
+        assertThat(File("scripts/normalize_apk.py").exists()).isFalse()
+        // AGP 8.8 ignores it and warns on every build.
+        assertThat(readRequired("gradle.properties")).doesNotContain("android.enableResourcePathShortening")
+    }
+
+    @Test
+    fun gradleWrapperPinsDistributionSha256Sum() {
+        val wrapper = readRequired("gradle/wrapper/gradle-wrapper.properties")
+        assertWithMessage("the wrapper downloads and runs this ZIP: pin Gradle's published checksum")
+            .that(Regex("""(?m)^distributionSha256Sum=[0-9a-f]{64}$""").containsMatchIn(wrapper)).isTrue()
+    }
+
+    /** The body of `tasks.register('<name>'…) { … }`. */
+    private fun taskBody(name: String): String = SourceScan.functionBody(buildGradle, "tasks.register('$name'")
+
+    @Test
+    fun legacyGradleTasksUseExecutionTimeDoLastAndAlignedCoroutinesTest() {
+        for (name in listOf("genEmojis", "genLayoutsList", "checkKeyboardLayouts", "initDebugKeystore")) {
+            val beforeAction = taskBody(name).substringBefore("doLast")
+            assertWithMessage("$name runs a process while Gradle configures, on every invocation")
+                .that(beforeAction).doesNotContain("exec {")
+        }
+        fun versions(artifact: String) =
+            Regex("""org\.jetbrains\.kotlinx:$artifact:([\w.]+)""").findAll(buildGradle).map { it.groupValues[1] }.toSet()
+        val shipped = versions("kotlinx-coroutines-android")
+        assertThat(shipped).hasSize(1)
+        assertThat(versions("kotlinx-coroutines-test")).isEqualTo(shipped)
+    }
+
+    /** Build metadata nothing in the app opens: kept in the source tree, left out of the APK. */
+    @Test
+    fun unconsumedBuildMetadataIsExcludedFromPackagedAssets() {
+        val pattern = Regex("""ignoreAssetsPattern\s+"([^"]+)"""").find(buildGradle)?.groupValues?.get(1)
+            ?: throw AssertionError("build.gradle no longer declares ignoreAssetsPattern")
+        val excluded = pattern.split(':').filter { it.startsWith("!") }.map { it.drop(1) }.toSet()
+        val models = listOf("lm", "lm_swipe") // the app opens their .cklm files only
+        val sidecars = models.flatMap { dir ->
+            File("src/main/assets/$dir").listFiles { f -> f.extension == "json" }.orEmpty().map { it.name }
+        }.distinct() // both directories have en and de
+        assertThat(sidecars).isNotEmpty()
+        assertThat(excluded).containsAtLeastElementsIn(sidecars + "clearurls.version")
+        // The pattern matches a NAME anywhere under assets/: it must hit only these files.
+        val elsewhere = File("src/main/assets").walkTopDown()
+            .filter { it.name in sidecars && it.parentFile.name !in models }.map { it.path }.toList()
+        assertWithMessage("other assets the name-only pattern would drop").that(elsewhere).isEmpty()
+    }
+
     private companion object {
         /** ISO-639 (2–3 letters) + optional `-rXX` region, or a BCP-47 `b+lang+Script` form. */
         val LOCALE_QUALIFIER = Regex("""^([a-z]{2,3}(-r[A-Z]{2})?|b\+[A-Za-z+]+)$""")

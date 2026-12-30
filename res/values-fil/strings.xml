@@ -248,12 +248,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Maghanap ng emoji…</string>
     <string name="emoji_close">Isara ang emoji picker</string>
+    <string name="emoji_tab_recent">Kamakailang ginamit</string>
+    <string name="emoji_tab_smileys">Mga smiley</string>
+    <string name="emoji_tab_people">Mga tao</string>
+    <string name="emoji_tab_animals">Mga hayop at kalikasan</string>
+    <string name="emoji_tab_food">Pagkain at inumin</string>
+    <string name="emoji_tab_travel">Paglalakbay at mga lugar</string>
+    <string name="emoji_tab_activities">Mga aktibidad</string>
+    <string name="emoji_tab_objects">Mga bagay</string>
+    <string name="emoji_tab_symbols">Mga simbolo</string>
+    <string name="emoji_tab_flags">Mga bandila</string>
+    <string name="emoji_tab_new">Mga bagong emoji</string>
+    <string name="emoji_tab_emoticons">Mga emoticon</string>
     <string name="emoji_no_results_query">Walang nahanap na emoji para sa \"%1$s\"</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">Maghanap ng mga GIF…</string>
     <string name="gif_close">Isara ang GIF picker</string>
     <string name="gif_no_results">Walang nahanap na GIF</string>
+    <string name="gif_category_recent">Kamakailang ginamit</string>
+    <string name="gif_category_all">Lahat</string>
+    <string name="gif_category_funny">Nakakatawa</string>
+    <string name="gif_category_angry">Galit</string>
+    <string name="gif_category_smug">Mayabang</string>
+    <string name="gif_category_relaxed">Kalmado</string>
+    <string name="gif_category_disgusted">Nandidiri</string>
+    <string name="gif_category_awkward">Naiilang</string>
+    <string name="gif_category_excited">Sabik</string>
+    <string name="gif_category_scared">Takot</string>
+    <string name="gif_category_sorry">Paumanhin</string>
+    <string name="gif_category_happy">Masaya</string>
+    <string name="gif_category_love">Pag-ibig</string>
+    <string name="gif_category_proud">Ipinagmamalaki</string>
+    <string name="gif_category_relieved">Nakahinga nang maluwag</string>
+    <string name="gif_category_sad">Malungkot</string>
+    <string name="gif_category_ashamed">Nahihiya</string>
+    <string name="gif_category_surprised">Nagulat</string>
+    <string name="gif_category_approve">Sang-ayon</string>
 
     <!-- Mga karaniwang button / Common buttons -->
     <string name="common_back">Bumalik</string>
@@ -301,7 +332,6 @@
     <string name="theme_delete_title">I-delete ang Tema</string>
     <string name="theme_delete_confirm">Sigurado ka bang gusto mong i-delete ang custom na temang ito?</string>
     <string name="theme_edit_desc">I-edit</string>
-    <string name="theme_selected_desc">Napili</string>
     <string name="theme_trail_label">Trail</string>
     <string name="theme_name_label">Pangalan ng Tema</string>
     <string name="theme_section_preview">Preview</string>
@@ -321,6 +351,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Input ng kulay na hex</string>
     <string name="theme_quick_colors">Mga Mabilis na Kulay</string>
+    <string name="theme_color_name_red">Pula</string>
+    <string name="theme_color_name_green">Berde</string>
+    <string name="theme_color_name_blue">Asul</string>
+    <string name="theme_color_name_yellow">Dilaw</string>
+    <string name="theme_color_name_cyan">Cyan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
 
     <!-- Mga setting / Settings -->
     <string name="settings_search_hint">Maghanap ng mga setting…</string>
@@ -688,6 +724,8 @@
     <string name="swipe_engine_mode_desc">CTC: gumagamit ng CTC sa device kapag suportado ang napiling wika at layout; tingnan sa ibaba ang katayuan ng configuration na ito. Geometric: available sa lahat ng layout.</string>
     <string name="advanced_provenance_markers_title">Mga marka ng pinagmulan ng mungkahi</string>
     <string name="advanced_provenance_markers_desc">Nagpapakita sa bawat mungkahi ng may kulay na tuldok na nagsasaad kung aling makina ang gumawa nito (pindutin nang matagal ang isang mungkahi para sa buong detalye)</string>
+    <string name="advanced_bar_scores_title">Mga iskor ng mungkahi</string>
+    <string name="advanced_bar_scores_desc">Nagpapakita ng iskor sa pagraranggo sa ilalim ng bawat mungkahi</string>
     <string name="input_next_word_title">Hula sa susunod na salita</string>
     <string name="input_next_word_desc">Imungkahi ang susunod na salita bago ka mag-type ng titik. Gumagamit ng karaniwang parirala, pati ng iyong natutunang parirala maliban kung naka-off sa Privacy at Data</string>
     <string name="input_context_source_title">Pinagmulan ng konteksto</string>
@@ -815,6 +853,7 @@
     <string name="backup_password_change_dialog_title">Palitan ang Password ng Backup</string>
     <string name="backup_password_remove_dialog_title">Tanggalin ang Password ng Backup</string>
     <string name="backup_password_remove_dialog_body">Hihinto ang automation backup/restore, at ang mga bagong export ay magiging hindi naka-encrypt sa pamamagitan lamang ng manual na opt-out. Ilagay ang kasalukuyang password para kumpirmahin.</string>
+    <string name="backup_password_remove_unreadable_body">Hindi na mabasa sa device na ito ang naka-save na password, kaya hindi ito hinihingi. Kung walang password, hihinto ang automation backup/restore at hindi mae-encrypt ang mga bagong export. Kailangan pa rin ang lumang password para sa mga backup na ginawa gamit ito.</string>
     <string name="backup_password_current_label">Kasalukuyang password</string>
     <string name="backup_password_new_label">Bagong password</string>
     <string name="backup_password_confirm_label">Kumpirmahin ang password</string>
@@ -990,6 +1029,7 @@
     <string name="intent_editor_extra_value_label">Value</string>
     <string name="intent_editor_add_extra_desc">Magdagdag ng Extra</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Masyadong mahaba ang Intent na ito para i-save (%1$d sa hanggang %2$d character). Paikliin ang data o ang mga extra.</string>
     <string name="command_palette_title_select">Pumili ng Command</string>
     <string name="command_palette_title_custom_text">Maglagay ng Custom na Teksto</string>
     <string name="command_palette_select_desc">Pumili</string>
@@ -1023,11 +1063,11 @@
     <string name="command_palette_quick_suggestions">Mga mabilisang suhestiyon:</string>
     <string name="command_palette_use_text">Gamitin ang Tekstong Ito</string>
     <string name="command_palette_timestamp_dialog_title">Pattern ng Timestamp</string>
-    <string name="command_palette_timestamp_dialog_desc">Gumagamit ng mga pattern ng java.text.SimpleDateFormat. Mga titik: y M d H h m s a E. Ilagay sa single quote ang literal na teksto.</string>
+    <string name="command_palette_timestamp_dialog_desc">Gumagamit ng mga pattern ng DateTimeFormatter. Mga titik: y M d H h m s a E. Ilagay sa single quote ang literal na teksto.</string>
     <string name="command_palette_pattern_label">Pattern</string>
     <string name="command_palette_pattern_preview">Preview: %1$s</string>
     <string name="command_palette_pattern_blank">Hindi maaaring blangko ang pattern</string>
-    <string name="command_palette_pattern_invalid_format">Invalid na SimpleDateFormat pattern</string>
+    <string name="command_palette_pattern_invalid_format">Invalid na DateTimeFormatter pattern</string>
     <string name="command_palette_pattern_format_failed">Nabigong i-format ang pattern</string>
     <string name="command_palette_pattern_invalid">Invalid na pattern</string>
     <string name="command_palette_presets">Mga Preset</string>
@@ -1060,6 +1100,9 @@
     <string name="layout_manager_custom_desc">Gumawa ng custom na keyboard layout gamit ang XML format</string>
     <string name="layout_manager_create_custom">Gumawa ng Custom na Layout</string>
     <string name="layout_manager_editor_title">Editor ng Custom na Layout</string>
+    <string name="layout_manager_intents_title">Mga key na nagbubukas ng ibang app</string>
+    <string name="layout_manager_intents_message">Sisimulan ng pagpindot sa mga key na ito ang mga sumusunod na intent. I-save lang kung pinagkakatiwalaan mo ang pinagmulan ng layout na ito.</string>
+    <string name="layout_manager_intents_save">I-save pa rin</string>
     <string name="layout_manager_xml_label">Layout XML</string>
     <string name="layout_manager_import_xml">I-import ang XML</string>
     <string name="layout_manager_export_xml">I-export ang XML</string>
@@ -1163,6 +1206,7 @@
     <string name="privacy_learned_data_desc">Mga modelo ng parirala at paggamit ng salita na binuo sa device na ito mula sa iyong tinitipa.</string>
     <string name="privacy_learned_counts">Pares ng salita: %1$d • Tatluhang salita: %2$d • Mga salita: %3$d</string>
     <string name="privacy_learned_none">Wala pang natutunan.</string>
+    <string name="privacy_learned_other_only">Wala pang natutunang parirala o salita. Naitala rin: %1$s</string>
     <string name="privacy_learned_sources">Kasalukuyang itinatala: %1$s</string>
     <string name="privacy_learned_sources_none">Walang itinatala sa ngayon.</string>
     <string name="privacy_learned_source_swipe_corrections">Mga pagwawasto sa swipe</string>
@@ -1499,6 +1543,12 @@
     <string name="gif_replace_dialog_title">Naka-install na ang pack</string>
     <string name="gif_replace_dialog_body">Naka-install na ang \'%1$s\'. Palitan ito ng napiling file? (Ina-update ng muling pag-import ng na-rebuild na pack ang mga GIF nito.)</string>
     <string name="gif_replace_dialog_confirm">Palitan</string>
+    <string name="pack_share_confirm_title">I-import ang pack na ito?</string>
+    <string name="pack_share_confirm_body_language">May ibang app na nagpadala ng language pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
+    <string name="pack_share_confirm_body_voice">May ibang app na nagpadala ng voice pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
+    <string name="pack_share_confirm_body_gif">May ibang app na nagpadala ng GIF pack sa CleverKeys: %1$s. I-import lang ito kung pinagkakatiwalaan mo ang pinanggalingan nito.</string>
+    <string name="pack_share_confirm_replaces">Papalitan nito ang naka-install na pack na %1$s.</string>
+    <string name="pack_share_confirm_import">I-import</string>
     <string name="gif_toast_pack_removed">Inalis ang GIF pack</string>
     <string name="gif_toast_all_removed">Inalis ang lahat ng GIF data</string>
     <string name="privacy_error_loading_data">Error sa pag-load ng data: %1$s</string>
@@ -1507,15 +1557,12 @@
     <string name="backup_headless_init_failed">Error sa pag-initialize: %1$s</string>
     <string name="backup_headless_no_password">Magtakda muna ng password ng backup sa Mga Setting → Backup at Restore</string>
     <string name="backup_headless_throttled">Nilimitahan ang backup action — subukan ulit mamaya</string>
+    <string name="backup_intents_message">Nagdaragdag ang backup na ito ng mga key na nagbubukas ng ibang app. Sisimulan ng pagpindot sa mga key na ito ang mga sumusunod na intent. I-import lang kung pinagkakatiwalaan mo ang pinagmulan ng backup na ito.</string>
+    <string name="backup_intents_import">I-import pa rin</string>
+    <string name="backup_intents_declined">Kinansela ang pag-import. Walang nabago.</string>
     <string name="backup_headless_plaintext_rejected">Nabigo ang import: hindi tinatanggap ang mga hindi naka-encrypt na backup sa pamamagitan ng automation — gamitin ang Import button ng app</string>
     <string name="backup_headless_invalid_base64">Invalid na base64 data: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">sirang backup data</string>
     <string name="backup_headless_reason_unreadable">hindi mabasa ang file</string>
-    <string name="backup_headless_reason_access_denied">tinanggihan ang access</string>
-    <string name="backup_headless_reason_io">I/O error</string>
-    <string name="backup_headless_reason_invalid_input">invalid na input</string>
-    <string name="backup_headless_reason_see_logcat">tingnan ang logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Na-export ang mga diksyunaryo: %1$d custom + %2$d disabled</string>
     <string name="backup_headless_dict_export_failed">Nabigo ang export ng dict: %1$s</string>
@@ -1805,7 +1852,7 @@
     <string name="action_type_key_event">Key Event</string>
     <string name="action_type_key_event_desc">Magpadala ng raw na key event (advanced)</string>
     <string name="action_type_intent_desc">Magpadala ng Android Intent (advanced)</string>
-    <string name="action_type_timestamp_desc">Maglagay ng naka-format na petsa/oras gamit ang SimpleDateFormat pattern</string>
+    <string name="action_type_timestamp_desc">Maglagay ng naka-format na petsa/oras gamit ang DateTimeFormatter pattern</string>
     <string name="swipe_direction_north">Hilaga</string>
     <string name="swipe_direction_northeast">Hilagang-silangan</string>
     <string name="swipe_direction_east">Silangan</string>
@@ -1819,8 +1866,9 @@
     <string name="short_swipe_intent_no_app">Walang nahanap na app para sa: %1$s</string>
     <string name="short_swipe_intent_app_not_found">Hindi nahanap ang app para sa intent</string>
     <string name="short_swipe_intent_permission_denied">Tinanggihan ang pahintulot para sa intent</string>
+    <string name="short_swipe_intent_termux_refused">Tinanggihan ng Termux: walang pahintulot na RUN_COMMAND ng Termux ang CleverKeys</string>
     <string name="short_swipe_intent_missing_target">Dapat may action o package name ang intent</string>
-    <string name="short_swipe_intent_package_missing">Hindi naka-install ang package: %1$s</string>
+    <string name="short_swipe_intent_own_app">Hindi mabubuksan ng intent ang CleverKeys mismo o ang mga internal na action nito. Italaga na lang ang katumbas na command.</string>
     <string name="short_swipe_intent_uri_no_scheme">Invalid na URI (walang scheme): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Nabigong basahin ang naka-pin na entry</string>
     <string name="intent_preset_open_browser">Buksan ang Browser</string>
@@ -2759,6 +2807,9 @@
     <string name="voice_pack_languages">Mga wika: %1$s</string>
     <string name="voice_pack_license">Lisensya: %1$s</string>
     <string name="voice_pack_notice">Lisensya at abiso</string>
+    <string name="voice_pack_remove_title">Tanggalin ang %1$s?</string>
+    <string name="voice_pack_remove_body">Aalisin sa device na ito ang mga file ng pack. Kailangan ng voice input ang isang voice pack. Maaaring i-import muli ang pack na ito mamaya.</string>
+    <string name="voice_pack_busy">May isa pang pag-import o pag-alis ng voice pack na tumatakbo pa. Subukang muli kapag tapos na ito.</string>
     <string name="voice_pack_unsupported">Kailangan ng %1$s ng mas bagong bersyon ng CleverKeys at hindi ito magagamit.</string>
     <string name="voice_permission_blocked_desc">Naka-block ang access sa mikropono para sa CleverKeys. Payagan ito sa mga setting ng system para magamit ang voice input.</string>
     <string name="voice_open_app_settings">Buksan ang mga setting ng app</string>

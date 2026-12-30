@@ -43,6 +43,8 @@ class TypedBarHighlightHandlerTest {
     private lateinit var ic: InputConnection
     private lateinit var handler: SuggestionHandler
 
+    private val memo = AutocorrectMemo()
+
     private val editor = StringBuilder()
     private val pendingTasks = ArrayList<Runnable>()
 
@@ -130,7 +132,7 @@ class TypedBarHighlightHandlerTest {
         handler.setField("predictionTasks", tasks)
         handler.setField("mainHandler", main)
         handler.setField("fieldAllowsPersonalizedLearning", true)
-        handler.setField("autocorrectMemo", AutocorrectMemo())
+        handler.setField("autocorrectMemo", memo)
     }
 
     @After
@@ -261,6 +263,129 @@ class TypedBarHighlightHandlerTest {
         type("helo", info) // predictions never ran: the memo is cold
         type(" ", info)
         assertWithMessage("space computes the correction itself").that(editor.toString()).isEqualTo("help ")
+    }
+
+    // ------------------------------------------------------------------ the previous word
+
+    private fun correctsByPreviousWord(vararg languages: String) {
+        every { predictor.correctionLanguages() } returns linkedSetOf(*languages)
+        every { predictor.autoCorrectAfter(any(), any()) } answers { firstArg() }
+        every { predictor.autoCorrectAfter("helo", any()) } answers { if (secondArg<String>() == "say") "hello" else "help" }
+    }
+
+    @Test
+    fun thePreviousWordDecidesTheSameCorrectionForTheBarAndTheSpace() {
+        correctsByPreviousWord("en")
+        val info = field()
+        type("say helo", info)
+        runPredictions()
+        assertWithMessage("bar").that(highlighted(lastPost())).isEqualTo("hello")
+        type(" ", info)
+        assertWithMessage("space").that(editor.toString()).isEqualTo("say hello ")
+        verify(exactly = 1) { predictor.autoCorrectAfter("helo", "say") }
+
+        // The next word is judged after its own previous word, not the remembered one.
+        type("my helo", info)
+        runPredictions()
+        assertWithMessage("bar, second word").that(highlighted(lastPost())).isEqualTo("help")
+        type(" ", info)
+        assertWithMessage("space, second word").that(editor.toString()).isEqualTo("say hello my help ")
+    }
+
+    @Test
+    fun spaceWithoutABarReadsThePreviousWordItself() {
+        correctsByPreviousWord("en")
+        type("say helo ", field())
+        assertWithMessage("cold memo").that(editor.toString()).isEqualTo("say hello ")
+    }
+
+    @Test
+    fun thePreviousWordIsNotUsedWithASecondLanguageNorAtASentenceStart() {
+        correctsByPreviousWord("en", "fr")
+        type("say helo ", field())
+        assertWithMessage("two languages").that(editor.toString()).isEqualTo("say help ")
+        correctsByPreviousWord("en")
+        type("Done. helo ", field())
+        assertWithMessage("sentence start").that(editor.toString()).isEqualTo("say help Done. help ")
+        verify(exactly = 0) { predictor.autoCorrectAfter("helo", any()) }
+    }
+
+    /** The word remembered before the typed one, wherever the pipeline keeps it. */
+    private fun rememberedPreviousWord(): Any? {
+        for (owner in listOf<Any>(handler, tracker)) {
+            val f = owner.javaClass.declaredFields.firstOrNull { it.name == "wordBeforeTyped" } ?: continue
+            return f.apply { isAccessible = true }.get(owner)
+        }
+        throw AssertionError("wordBeforeTyped not found")
+    }
+
+    /** Privacy: a word of the last field must not stay in memory while a password is typed. */
+    @Test
+    fun aPasswordFieldAndANewEditorSessionForgetThePreviousWord() {
+        for ((what, leave) in listOf<Pair<String, () -> Unit>>(
+            "a password field" to { handler.setPasswordMode(true) },
+            "a new editor session" to { handler.onEditorSessionChanged() },
+        )) {
+            correctsByPreviousWord("en")
+            editor.setLength(0)
+            tracker.clearAll()
+            type("say helo", field())
+            runPredictions()
+            assertWithMessage("$what: read for this word").that(rememberedPreviousWord()).isEqualTo("say")
+
+            leave()
+
+            assertWithMessage(what).that(rememberedPreviousWord()).isNull()
+            assertWithMessage("$what: the memoized correction names it too").that(memo.isEmpty).isTrue()
+            handler.setPasswordMode(false)
+        }
+    }
+
+    /** The word is over, so its previous word is too: nothing keeps it until the next letter. */
+    @Test
+    fun aFinishedWordForgetsThePreviousWord() {
+        correctsByPreviousWord("en")
+        type("say helo ", field())
+        assertWithMessage("after the space").that(rememberedPreviousWord()).isNull()
+    }
+
+    /**
+     * "we ony ", then `it migh` was swiped and Backspace went into `migh`: the learn reversal hands
+     * the letters left to the tracker, so the next letter is not the word's first one and the
+     * correction was chosen after "we" (audit 2026-12-25, 2.3).
+     */
+    @Test
+    fun aWordResumedWithSeveralLettersIsJudgedAfterItsOwnPreviousWord() {
+        correctsByPreviousWord("en")
+        val info = field()
+        type("we ony ", info)
+        editor.append("it mig")
+        tracker.clearCurrentWord() // SuggestionHandler.reconcileLearnAfterDeletion
+        tracker.appendToCurrentWord("mig")
+
+        type("h", info)
+        runPredictions()
+
+        verify(exactly = 1) { predictor.autoCorrectAfter("migh", "it") }
+        verify(exactly = 0) { predictor.autoCorrectAfter("migh", "we") }
+    }
+
+    /** An editor that does not answer is asked once per word, not at every letter (main thread). */
+    @Test
+    fun anEditorThatCannotBeReadIsAskedOncePerWord() {
+        correctsByPreviousWord("en")
+        val asked = mutableListOf<Int>()
+        every { ic.getTextBeforeCursor(any(), any()) } answers { asked += firstArg<Int>(); null }
+        // The previous-word read asks for its 64 characters plus the word and a space.
+        fun previousWordReads() = asked.count { it in 65..71 }
+
+        type("hello", field())
+        assertWithMessage("reads for one word").that(previousWordReads()).isEqualTo(1)
+
+        type(" ", field())
+        asked.clear()
+        type("hel", field())
+        assertWithMessage("a new word asks again").that(previousWordReads()).isEqualTo(1)
     }
 
     private fun Any.setField(name: String, value: Any?) {

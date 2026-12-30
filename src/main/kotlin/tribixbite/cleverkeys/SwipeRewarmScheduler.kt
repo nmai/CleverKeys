@@ -18,17 +18,17 @@ package tribixbite.cleverkeys
  * a system-dictionary edit fires its own ContentObserver callback on top. The runner's
  * background slot already supersedes an older prewarm ([PredictionTaskRunner.submitBackground]
  * cancels the previous background task), so a burst could never queue five *concurrent*
- * builds — but the first submission is already running by the time the second arrives, and a
- * CPU-bound trie build does not observe the interrupt, so a burst still costs one wasted full
- * build per pause in the burst. Coalescing on a short window collapses the burst to a single
- * rebuild against the FINAL dictionary state, which is the only state worth building.
+ * builds — but the first submission is already running by the time the second arrives, and the
+ * work done until it is cancelled is wasted. Coalescing on a short window collapses the burst to
+ * a single rebuild against the FINAL dictionary state, which is the only state worth building.
  *
  * The window mirrors [tribixbite.cleverkeys.activities.GeometricSettingsActivity]'s
  * slider-tick coalescing — the same latest-wins `removeCallbacks` + `postDelayed` shape.
  *
  * ## Behaviour of a swipe that arrives mid-rebuild
  *
- * Unchanged from the language-switch prewarm, deliberately: [decodeAsync][
+ * Unchanged from the language-switch prewarm, deliberately (CTC; the geometric engine lets a
+ * prewarm of the swiped layout finish instead, audit M-20): [decodeAsync][
  * tribixbite.cleverkeys.swipe.CtcEngineAdapter.decodeAsync] submits in the FOREGROUND slot,
  * which cancels the in-flight prewarm, and then lazily builds whatever the cancelled prewarm
  * had not finished. So a swipe during the rebuild pays the build itself, exactly as it does
@@ -76,9 +76,11 @@ object SwipeRewarmScheduler {
 
     /**
      * Request a background re-warm of the swipe engine, coalescing with any request made in
-     * the previous [DEBOUNCE_MS]. Safe to call from the main thread; safe to call when no IME
-     * is running (the delegate no-ops).
+     * the previous [DEBOUNCE_MS]. Safe to call from any thread: the cancel and the post are one
+     * step, or two callers at once would leave two rebuilds queued (audit L-13). Safe to call
+     * when no IME is running (the delegate no-ops).
      */
+    @Synchronized
     fun requestRewarm() {
         val target = poster ?: mainThreadPoster
         target.cancelPending()

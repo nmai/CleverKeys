@@ -174,6 +174,33 @@ class BackupRestoreManagerEncryptionTest {
             nowMillis = 1_700_000_000_000L,
         )
 
+    /**
+     * The documented automation target `Android/data/<package>/files/` (Note10+, 2026-12-26): only
+     * the system may create that folder, through getExternalFilesDir. On a phone where nothing had
+     * asked for it yet the export failed with "The file could not be found or opened".
+     */
+    @Test
+    fun anExportIntoTheAppsOwnExternalFolderHasTheSystemCreateIt() {
+        val shared = java.nio.file.Files.createTempDirectory("ck-shared").toFile()
+        val own = File(shared, "files")
+        every { context.getExternalFilesDir(null) } answers {
+            shared.setWritable(true)
+            own.apply { mkdirs() }
+        }
+        val target = File(own, "settings.json.ckenc")
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.scheme } returns "file"
+        every { uri.path } returns target.absolutePath
+        assertTrue("the test needs a folder the app cannot create in", shared.setWritable(false) && !File(shared, "x").mkdir())
+        try {
+            newManager().exportConfig(uri, prefs)
+            assertTrue("the export is written", target.length() > 0)
+        } finally {
+            shared.setWritable(true)
+            shared.deleteRecursively()
+        }
+    }
+
     // ── preview preservation ────────────────────────────────────────────────
 
     @Test
@@ -590,5 +617,87 @@ class BackupRestoreManagerEncryptionTest {
             assertTrue("$key must not be in a settings export", !preferences.has(key))
         }
         assertEquals("ordinary settings are still exported", 35, preferences.getInt("keyboard_height"))
+    }
+
+    // ── Audit L-26 ──────────────────────────────────────────────────────────────
+
+    /**
+     * The override is documented as one-shot. It stayed set after use, and since a decrypt wipes
+     * the array it used, the next import tried a password of NUL characters.
+     */
+    @Test
+    fun oneShotImportPassphraseOverrideIsClearedAfterUseSoNextImportUsesStoredPassphrase() {
+        val fromAnotherPhone = BackupCrypto.encrypt(
+            settingsJson.toByteArray(Charsets.UTF_8), "another phone".toCharArray(),
+            EncryptedBackupFormat.SETTINGS_JSON, nowMillis = 1_700_000_000_000L,
+        )
+        val mgr = newManager()
+        mgr.setImportPassphraseOverride("another phone".toCharArray())
+        val first = mgr.buildSettingsImportPlan(uriForInput(fromAnotherPhone), prefs)
+
+        val second = mgr.buildSettingsImportPlan(uriForInput(encryptSettings(settingsJson)), prefs)
+
+        assertEquals(first.changes, second.changes)
+    }
+
+    @Test
+    fun exportConfigNeverReExportsDeprecatedStoredKeys() {
+        val deprecated = mapOf(
+            "neural_beam_width" to 8,
+            "swipe_fuzzy_match_mode" to "edit_distance",
+            "circle_sensitivity" to "2",
+        )
+        every { prefs.all } returns deprecated + ("keyboard_height" to 35)
+        val sink = ByteArrayOutputStream()
+        val mgr = newManager()
+        mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_PLAINTEXT_OPTOUT
+
+        mgr.exportConfig(uriForOutput(sink), prefs)
+
+        val preferences = org.json.JSONObject(String(sink.toByteArray(), Charsets.UTF_8)).getJSONObject("preferences")
+        assertEquals(emptyList<String>(), deprecated.keys.filter { preferences.has(it) })
+        assertEquals("a live setting is still exported", 35, preferences.getInt("keyboard_height"))
+    }
+
+    /** A Downloads row whose stream could not be opened stayed behind as an empty file. */
+    @Test
+    fun writeToDownloadsDeletesOrphanedMediaStoreRowWhenOpenOutputStreamFails() {
+        val sdk = android.os.Build.VERSION.SDK_INT
+        // A directory cannot be opened for writing, and its name puts EACCES in the exception text,
+        // which is how the export recognises a scoped-storage refusal.
+        val refused = File(context.cacheDir, "EACCES.json").apply { mkdirs() }
+        val appDir = File(context.cacheDir, "external").apply { mkdirs() }
+        try {
+            ForcedSdkInt.set(30)
+            every { context.getExternalFilesDir(null) } returns appDir
+            val target = mockk<Uri>(relaxed = true)
+            every { target.scheme } returns "file"
+            every { target.path } returns refused.path
+            val outcomes = listOf<() -> java.io.OutputStream?>({ null }, { throw java.io.IOException("no space left") })
+            for (open in outcomes) {
+                val row = mockk<Uri>()
+                every { contentResolver.insert(any(), any()) } returns row
+                every { contentResolver.openOutputStream(row) } answers { open() }
+                val mgr = newManager()
+                mgr.encryptionPolicy = BackupRestoreManager.EncryptionPolicy.UI_PLAINTEXT_OPTOUT
+
+                mgr.exportConfig(target, prefs)
+
+                verify(exactly = 1) { contentResolver.delete(row, null, null) }
+                assertTrue("the export still lands in the app's folder", File(appDir, "EACCES.json").length() > 0)
+            }
+        } finally {
+            ForcedSdkInt.set(sdk)
+            refused.delete()
+            appDir.deleteRecursively()
+        }
+    }
+
+    /** The headless activity peeks at the file first: with another reader it refused what the import could read. */
+    @Test
+    fun theHeadlessSniffUsesTheManagersOwnReader() {
+        val activity = SourceScan.read("src/main/kotlin/tribixbite/cleverkeys/activities/BackupRestoreActivity.kt")
+        val sniff = SourceScan.functionBody(activity, "private fun sniffHeadlessImport")
+        assertTrue("sniffHeadlessImport opens the file itself", !sniff.contains("contentResolver.openInputStream"))
     }
 }

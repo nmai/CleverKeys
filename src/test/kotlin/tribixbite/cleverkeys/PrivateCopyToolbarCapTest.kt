@@ -3,6 +3,7 @@ package tribixbite.cleverkeys
 import android.content.Intent
 import android.util.Log
 import android.widget.Toast
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.every
 import io.mockk.mockk
@@ -10,11 +11,13 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.ObjenesisStd
 import tribixbite.cleverkeys.clipboard.PrivateCopyIntentParser
+import tribixbite.cleverkeys.clipboard.PrivateCopyRateLimiter
 
 /**
  * The selection-toolbar "Private copy" (`PrivateCopyProcessTextActivity`) enforces the STORED
@@ -128,6 +131,16 @@ class PrivateCopyToolbarCapTest {
     }
 
     @Test
+    fun `a selection the service could not store is reported, not passed over in silence`() {
+        every { ClipboardHistoryService.privateCopy(any(), any(), any()) } returns false
+
+        launchWith("secret")
+
+        verify(exactly = 1) { Toast.makeText(any(), R.string.private_copy_unavailable, any()) }
+        verify(exactly = 0) { Toast.makeText(any(), R.string.private_copy_toast, any()) }
+    }
+
+    @Test
     fun `with no stored cap the default applies, not the in-memory Config's`() {
         memoryConfig.clipboard_max_item_size_kb = 64
 
@@ -136,6 +149,19 @@ class PrivateCopyToolbarCapTest {
 
         assertWithMessage("a selection just under the default cap is stored")
             .that(storedClips).containsExactly(selection)
+    }
+
+    /** v2.0 audit L-18: the size message came before the rate limit, so a flood showed every one. */
+    @Test
+    fun floodingOverCapLaunchesIsRateLimitedBeforeShowingToasts() {
+        prefs.edit().putInt("clipboard_max_item_size_kb", 64).commit()
+        val selection = "a".repeat(100 * 1024)
+
+        repeat(PrivateCopyRateLimiter.PER_KEY_LIMIT + 10) { launchWith(selection) }
+
+        assertWithMessage("too-large messages from one app within the window")
+            .that(tooLargeMessages).hasSize(PrivateCopyRateLimiter.PER_KEY_LIMIT)
+        assertThat(storedClips).isEmpty()
     }
 
     /** Launch the activity as the selection toolbar does, with [text] selected. */

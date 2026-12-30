@@ -109,6 +109,8 @@ internal class KeyPreviewOverlay(private val view: View) {
             rect.set(f.headLeft, f.headTop, f.headRight, f.headBottom)
             canvas.drawRoundRect(rect, f.headRadius, f.headRadius, fillPaint)
             val p = item.labelPaint()
+            // A string key's whole text is its label: it stays inside the bubble.
+            p.textSize = SubLabelSizing.fitToWidth(p.textSize, p.measureText(item.label), (f.headRight - f.headLeft) * 0.9f)
             canvas.drawText(item.label, f.labelCenterX, f.labelCenterY - (p.ascent() + p.descent()) / 2f, p)
         }
 

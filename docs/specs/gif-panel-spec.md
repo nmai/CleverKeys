@@ -18,19 +18,53 @@ differs from the plan in three ways:
   manager, no `pack_index.json` discovery and no GitHub-Releases fetch in the app. A ZIP shared
   to or opened with Settings is first classified by its `manifest.json` without extracting it
   (`ui/settings/io/PackArchiveKind.kt`, 2026-12-09): a voice or language pack goes to its own
-  import, a ZIP without a recognisable manifest is refused unread. Import order (2026-12-09):
-  thumbnails are copied first, then the rows go in one transaction (`GifDatabase.swapInPack`) that
-  also removes the pack being replaced, so a failed replacement keeps the installed pack; only
-  after the commit are the replaced pack's orphaned files deleted.
+  import, a ZIP without a recognisable manifest is refused unread. The entries before the manifest
+  are expanded only up to the largest importer's cap (512 MiB). A ZIP from another app is imported
+  only after the user confirms a prompt naming the pack and the installed pack it would replace
+  (`ExternalPackImportDialog.kt`, 2026-12-24); the in-app pickers import directly. The sender's URI
+  is opened once, into a private copy (`ui/settings/io/ExternalPackStaging.kt`, 2026-12-25): the
+  prompt describes that copy and the confirmed import reads it, with the importer of the kind shown,
+  which refuses a manifest with another id. The copy is at most 512 MiB, leaves 64 MiB free, and is
+  deleted when the prompt is dismissed or replaced by a newer share, Settings is left, or the import
+  ends; the next Settings start deletes what a killed process left. A rotation keeps the prompt, a
+  process death drops it. The manifest that counts is the root one; without it, the single one in a
+  folder, for language and voice packs only (their importers flatten folders, the GIF one does not).
+  Replacing an installed GIF pack from the picker re-reads the document and accepts only the pack the
+  "replace?" prompt named. Import order (2026-12-09):
+  thumbnails and animations are copied first, then the rows go in one transaction
+  (`GifDatabase.swapInPack`) that also removes the pack being replaced; only after the commit are
+  the replaced pack's orphaned files deleted. Every copy goes through `ImportFileJournal`, so an
+  import that fails anywhere before the commit (any single file included, 2026-12-24) also restores
+  the files it had overwritten: the installed pack stays as it was. A replacement keeps the "recently
+  used" of the GIFs the new version still has. An archive with two entries for one file, or a
+  manifest over 64 KiB, is refused; extracted leftovers of a killed import are deleted by the next
+  one after an hour.
 - **Insertion** is `InputConnection.commitContent` of the local animated WebP (API 25+,
   `InputConnectionCompat`, `gif/GifMediaCommit.kt`) with a clipboard fallback when there is no
-  connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load through Coil (`gif/GifGridView.kt`).
+  connection or URL (`gif/GifInsertPolicy.kt`); thumbnails load from files through
+  `gif/GifThumbnailLoader.kt` (no image library since 2026-12-24: Coil brought an HTTP client).
+  Thumbnails are ordinary (never `HARDWARE`) bitmaps of at most 600 px on the longer side, cached by
+  path; `GifPackManager` calls `GifThumbnailLoader.filesChanged()` after every import, replacement
+  and removal, because packs reuse file names and a bind on the main thread must not `stat` a file
+  (2026-12-25).
   The category tabs are platform `Button`s: AppCompat widgets log a ThemeUtils error per
   instance in the IME's non-AppCompat theme (`ImePaneWidgetClassesTest`).
+- **Grid** (2026-12-24, `GifGridManagerCallbacksTest`): a tap records the use on
+  `GifDatabase`'s own scope (`recordGifUsageAsync`), because the same tap closes the pane and
+  cancels the grid's coroutines. `onResultsChanged` fires for category loads too (empty query), so
+  "No GIFs found" goes when a tab is tapped (`onLoadStarted`) and comes back only if the loaded tab
+  is empty; the tab's load and a search cancel each other. The message uses the label colour, or
+  black/white where a runtime theme's label cannot be read on its background.
+- **Accessibility** (2026-12-24, `PaneAccessibilityJvmTest`, `PaneAccessibilityTest`): tabs act on
+  a click (a tap clicks them), each GIF cell and page arrow has a name, an arrow with no page is
+  disabled. The page bar is 48dp high on screens at least 480dp tall and 28dp in landscape, where
+  the whole pane is about 120dp. The tabs' names are string resources
+  (`GifCategory.labelRes`); the database keeps the English `displayName`.
 
-As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 9 files): `Gif`, `GifCategory`,
+As built (`src/main/kotlin/tribixbite/cleverkeys/gif/`, 12 files): `Gif`, `GifCategory`,
 `GifDatabase`, `GifAssetManager`, `GifPackManager`, `GifGridView`, `GifGroupButtonsBar`,
-`GifCategoryTapDetector`, `GifInsertPolicy`; layout `res/layout/gif_pane.xml`; the pane is a
+`GifCategoryTapDetector`, `GifInsertPolicy`, `GifMediaCommit`, `GifThumbnailLoader`,
+`ImportFileJournal`; layout `res/layout/gif_pane.xml`; the pane is a
 `KeyboardReceiver` `PaneType.GIF` content pane opened by `KeyValue.Event.SWITCH_GIF`
 (`suggestion-bar-content-pane.md`); settings in `ui/settings/sections/GifPanelSection.kt`.
 Original plan status follows.
@@ -51,7 +85,7 @@ Original plan status follows.
 - [x] GIF insertion via `commitContent()` + clipboard fallback (`GifInsertPolicy`)
 - [x] FileProvider for content URIs
 - [~] Pack manager: `GifPackManager` imports packs from a SAF URI; the planned downloader was never built (no INTERNET permission by design)
-- [x] Coil image loading for memory-safe IME rendering
+- [x] Bounded thumbnail loading (32 MB cache, 200 px decode) for memory-safe IME rendering
 - Content moderation pass: not tracked here; see `memory/gif-releases-and-legal` notes
 
 ---
@@ -68,7 +102,7 @@ Original plan status follows.
 - [x] Insert GIF as image to input field (`commitContent`)
 
 ### Nice to Have
-- [ ] Recently used GIFs section
+- [x] Recently used GIFs section (the "Recent" tab, `GifCategory.RECENTLY_USED`, first in `GifGroupButtonsBar`)
 - [ ] Favorites/pinned GIFs
 - [ ] Skin tone variants (where applicable)
 - [ ] GIF quality settings (bandwidth-like for storage)
@@ -258,7 +292,7 @@ CREATE INDEX idx_gif_usage ON gif_usage(last_used DESC);
 1. [x] GIF panel XML layout (`gif_pane.xml`)
 2. [x] GIF tab in keyboard panel (SWITCH_GIF event)
 3. [x] Category browsing (GifGroupButtonsBar.kt)
-4. [x] Grid view with Coil image loading
+4. [x] Grid view with bounded thumbnail loading
 5. [x] Search bar (FTS4)
 
 ### Phase 4: GIF Insertion & Integration [SHIPPED, import instead of download]
@@ -340,7 +374,6 @@ tqdm>=4.0.0
 
 - [Giphy API Docs](https://developers.giphy.com/docs/api/)
 - [Android commitContent() API](https://developer.android.com/reference/android/view/inputmethod/InputContentInfo)
-- [Coil Image Loading](https://coil-kt.github.io/coil/)
 - [Android FTS5 Documentation](https://www.sqlite.org/fts5.html)
 - [Animated WebP Support](https://developers.google.com/speed/webp)
 - [libwebp Tools](https://developers.google.com/speed/webp/docs/using)

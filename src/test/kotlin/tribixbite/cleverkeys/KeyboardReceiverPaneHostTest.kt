@@ -205,6 +205,173 @@ class KeyboardReceiverPaneHostTest {
         verify(exactly = 0) { keyboard2.setInputView(any()) }
     }
 
+    /** Opens the emoji pane over a field of [inputType] holding "hunter2"; returns the prefilled query. */
+    private fun emojiQueryOver(inputType: Int): String? {
+        wireContainer()
+        val editor = objenesis.newInstance(android.view.inputmethod.EditorInfo::class.java).apply { this.inputType = inputType }
+        val connection = mockk<android.view.inputmethod.InputConnection>(relaxed = true)
+        every { connection.getTextBeforeCursor(any(), any()) } returns "hunter2"
+        every { keyboard2.currentInputEditorInfo } returns editor
+        every { keyboard2.currentInputConnection } returns connection
+        val search = mockk<EmojiSearchManager>(relaxed = true)
+        every { search.extractWordBeforeCursor(any()) } answers { arg<CharSequence?>(0)?.toString() }
+        val query = mutableListOf<String?>()
+        every { search.onPaneOpened(any()) } answers { query += arg<String?>(0) }
+        receiver.setField("emojiSearchManager", search)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        return query.single()
+    }
+
+    /**
+     * Pre-tag audit 2026-12-27, 1.1: the emoji key copied the word before the cursor into its
+     * search box, a plain text field, so it showed the end of a typed password in clear.
+     */
+    @Test
+    fun theEmojiSearchNeverStartsWithAPassword() {
+        val text = android.text.InputType.TYPE_CLASS_TEXT
+        for (variation in listOf(
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        )) {
+            seedPaneTypeNone(receiver)
+            assertThat(emojiQueryOver(text or variation)).isNull()
+        }
+        seedPaneTypeNone(receiver)
+        assertThat(emojiQueryOver(
+            android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        )).isNull()
+        seedPaneTypeNone(receiver)
+        assertThat(emojiQueryOver(text)).isEqualTo("hunter2")
+    }
+
+    // ── 1b. Autofill chips with predictions off (audit 2026-12-24, H-8) ───────────
+
+    /**
+     * Predictions and swipe typing off: the strip rests at 0 px ([wireContainer]), so the password
+     * manager's chips were laid out in no height at all.
+     */
+    @Test
+    fun predictionsOffExpandsZeroHeightTopPaneOnChipsAndCollapsesOnClear() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        val (_, container, topPane) = wireContainer()
+
+        receiver.setInlineChipsShowing(true)
+        verify(exactly = 1) { SuggestionBarPane.switchToSuggestionBarMode(topPane, container, any(), 120) }
+
+        receiver.setInlineChipsShowing(false)
+        verify(exactly = 1) { SuggestionBarPane.switchToSuggestionBarMode(topPane, container, any(), 0) }
+    }
+
+    @Test
+    fun chipsBehindAnOpenPaneWaitForItsCloseToOpenTheStrip() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        val (_, container, topPane) = wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+
+        receiver.setInlineChipsShowing(true)
+        verify(exactly = 0) { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) }
+
+        receiver.resetContentPaneState()
+        verify(exactly = 1) { SuggestionBarPane.switchToSuggestionBarMode(topPane, container, any(), 120) }
+    }
+
+    @Test
+    fun withPredictionsOnChipsLeaveTheStripAlone() {
+        val container = mockk<FrameLayout>(relaxed = true)
+        receiver.setViewReferences(mockk(relaxed = true), container, mockk(relaxed = true),
+            mockk(relaxed = true), 120, 400)
+        receiver.setInlineChipsShowing(true)
+        receiver.setInlineChipsShowing(false)
+        verify(exactly = 0) { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) }
+    }
+
+    // ── 1c. Messages and the voice indicator with predictions off (2026-12-24) ────
+
+    /** The height of every strip layout the receiver asked for, in order. */
+    private fun recordStripHeights(): List<Int> {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        val heights = mutableListOf<Int>()
+        every { SuggestionBarPane.switchToSuggestionBarMode(any(), any(), any(), any()) } answers { heights += arg<Int>(3) }
+        return heights
+    }
+
+    /** The strip rests at 0 px, so a message or "Listening…" was laid out in no height at all. */
+    @Test
+    fun predictionsOffAMessageOrTheVoiceIndicatorOpensTheStripAndItClosesAfterwards() {
+        val heights = recordStripHeights()
+        wireContainer()
+
+        receiver.setBarOverlayActive(true)
+        assertWithMessage("while it shows").that(heights).containsExactly(120)
+
+        receiver.setBarOverlayActive(false)
+        assertWithMessage("afterwards").that(heights).containsExactly(120, 0).inOrder()
+    }
+
+    /** The bar reports the message, then the chips it replaced: open throughout, closed at the end. */
+    @Test
+    fun aMessageOverTheChipsKeepsTheStripOpenUntilItIsOver() {
+        val heights = recordStripHeights()
+        wireContainer()
+
+        receiver.setInlineChipsShowing(true)
+        receiver.setBarOverlayActive(true)
+        receiver.setInlineChipsShowing(false)
+        assertWithMessage("while the message shows").that(heights.toSet()).containsExactly(120)
+
+        receiver.setBarOverlayActive(false)
+        assertWithMessage("afterwards").that(heights.last()).isEqualTo(0)
+    }
+
+    @Test
+    fun aPaneClosedWhileAMessageShowsLeavesTheStripOpenForIt() {
+        stubBarOverlay()
+        val heights = recordStripHeights()
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        receiver.setBarOverlayActive(true)
+        assertWithMessage("the pane's own row is used").that(heights).isEmpty()
+
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_CLIPBOARD)
+        assertWithMessage("the pane closed").that(heights).containsExactly(120)
+
+        receiver.setBarOverlayActive(false)
+        assertWithMessage("the message is over").that(heights).containsExactly(120, 0).inOrder()
+    }
+
+    @Test
+    fun withPredictionsOnAMessageLeavesTheStripAlone() {
+        val heights = recordStripHeights()
+        receiver.setViewReferences(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), 120, 400)
+        receiver.setBarOverlayActive(true)
+        receiver.setBarOverlayActive(false)
+        assertThat(heights).isEmpty()
+    }
+
+    /** A field restart runs the view setup again, with the message or the indicator still up. */
+    @Test
+    fun aFieldRestartDoesNotCloseTheStripUnderAMessage() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 120
+        every { SuggestionBarPane.calculateContentPaneHeight(any(), any(), any()) } returns 400
+        val params = objenesis.newInstance(ViewGroup.LayoutParams::class.java)
+        val scroll = mockk<HorizontalScrollView>(relaxed = true)
+        val top = mockk<FrameLayout>(relaxed = true)
+        every { scroll.parent } returns top
+        every { top.layoutParams } returns params
+        val bar = mockk<SuggestionBar>(relaxed = true)
+        // The config double's word_prediction_enabled and swipe_typing_enabled fields are false.
+        val setup = PredictionViewSetup(keyboard2, Config.globalConfig(), mockk(relaxed = true), null, null, null, null, null)
+
+        for ((showing, height) in listOf(true to 120, false to 0)) {
+            every { bar.isShowingOverlayContent() } returns showing
+            params.height = 120
+            setup.setupPredictionViews(bar, null, mockk(relaxed = true), top, scroll)
+            assertWithMessage("strip height, message showing = $showing").that(params.height).isEqualTo(height)
+        }
+    }
+
     // ── 1a. The open pane, as the rotation guard reopens it (2026-11-19) ──────────
 
     @Test
@@ -538,5 +705,94 @@ class KeyboardReceiverPaneHostTest {
         org.junit.Assert.assertEquals(673, SuggestionBarPane.calculateContentPaneHeight(ctx, 30, sdk = 34))
         // Below API 30 there is no WindowMetrics: displayMetrics is the only source.
         org.junit.Assert.assertEquals(606, SuggestionBarPane.calculateContentPaneHeight(ctx, 30, sdk = 29))
+    }
+
+    /** The emoji and GIF searches take typing over like the clipboard's: a dictation must hear of it. */
+    @Test
+    fun openingTheEmojiOrGifSearchTellsTheService() {
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        verify(exactly = 1) { keyboard2.onInlineSearchOpened() }
+        receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
+        verify(exactly = 2) { keyboard2.onInlineSearchOpened() }
+    }
+
+    // ── 7. A closed emoji pane is let go (audit 2026-12-24, M-31) ─────────────────
+
+    /** The search manager outlives every pane: until the next one opened it held the closed pane's views. */
+    @Test
+    fun closingTheEmojiPaneReleasesItsViews() {
+        for (close in listOf<() -> Unit>(
+            { receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI) },
+            { receiver.resetContentPaneState() },
+            { receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD) },
+        )) {
+            wireContainer()
+            val manager = statefulEmojiManager()
+            receiver.setEmojiSearchManager(manager)
+            receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+            io.mockk.clearMocks(manager, answers = false, recordedCalls = true, childMocks = false)
+
+            close()
+            verify(atLeast = 1) { manager.cleanup() }
+            val pane = KeyboardReceiver::class.java.getDeclaredField("emojiPane").apply { isAccessible = true }.get(receiver)
+            assertWithMessage("the receiver's emoji pane").that(pane).isNull()
+            receiver.resetContentPaneState()
+        }
+    }
+
+    /** ... and the container, which stays for the keyboard's life, drops the pane it hosted. */
+    @Test
+    fun aClosedPaneLeavesTheContainer() {
+        val (_, container, _) = wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+        io.mockk.clearMocks(container, answers = false, recordedCalls = true, childMocks = false)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
+        verify(exactly = 1) { container.removeAllViews() }
+    }
+
+    /** The GIF's long-press menu is a window of its own: it stayed over the keyboard. */
+    @Test
+    fun closingThePaneDismissesTheGifMenu() {
+        wireContainer()
+        receiver.handle_event_key(KeyValue.Event.SWITCH_GIF)
+        val popup = mockk<android.widget.PopupWindow>(relaxed = true)
+        receiver.setField("gifPopup", popup)
+        receiver.handle_event_key(KeyValue.Event.SWITCH_BACK_GIF)
+        verify(exactly = 1) { popup.dismiss() }
+    }
+
+    // ── 8. The bar over an open pane (audit 2026-12-24, M-22) ─────────────────────
+
+    private fun stubBarOverlay() {
+        every { SuggestionBarPane.stripHeightPx(any()) } returns 40
+        every { SuggestionBarPane.setContentPaneBarOverlay(any(), any(), any(), any(), any()) } answers {
+            arg<Int>(3) - arg<Int>(4)
+        }
+    }
+
+    @Test
+    fun aMessageOrTheVoiceIndicatorGetsARowOfAnOpenPane() {
+        stubBarOverlay()
+        val (_, container, topPane) = wireContainer()
+        every { container.childCount } returns 1
+        receiver.handle_event_key(KeyValue.Event.SWITCH_EMOJI)
+
+        receiver.setBarOverlayActive(true)
+        verify(exactly = 1) { SuggestionBarPane.setContentPaneBarOverlay(topPane, container, any(), 400, 40) }
+        verify(exactly = 1) { KeyboardReceiver.paneLayoutParams(360) }
+
+        receiver.setBarOverlayActive(false)
+        verify(exactly = 1) { SuggestionBarPane.setContentPaneBarOverlay(topPane, container, any(), 400, 0) }
+    }
+
+    @Test
+    fun aPaneOpenedWhileTheBarHasSomethingToSayLeavesItItsRow() {
+        stubBarOverlay()
+        val (_, container, topPane) = wireContainer()
+        receiver.setBarOverlayActive(true)
+        verify(exactly = 0) { SuggestionBarPane.setContentPaneBarOverlay(any(), any(), any(), any(), any()) }
+        receiver.handle_event_key(KeyValue.Event.SWITCH_CLIPBOARD)
+        verify(exactly = 1) { SuggestionBarPane.setContentPaneBarOverlay(topPane, container, any(), 400, 40) }
     }
 }

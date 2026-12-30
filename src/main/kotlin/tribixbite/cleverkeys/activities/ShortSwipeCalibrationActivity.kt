@@ -54,20 +54,22 @@ class ShortSwipeCalibrationActivity : ComponentActivity() {
         val prefs = DirectBootAwarePreferences.get_shared_preferences(this)
         // Read through Config's typed surface, not raw prefs: gesture prefs carry units
         // (% of key diagonal) and Config is the single canonical reader. (Raw reads here
-        // are also rejected by GesturePrefAccessDriftTest.)
-        val cfg = runCatching { Config.globalConfig() }.getOrNull()
+        // are also rejected by GesturePrefAccessDriftTest.) From the saved settings, not the
+        // global Config: the launcher opens this screen before the keyboard service has made one.
+        val saved = Config.readShortGestureThresholds(prefs)
 
         setContent {
             KeyboardTheme {
                 ShortSwipeCalibrationScreen(
-                    initialMinDistance = cfg?.short_gesture_min_distance?.v ?: Defaults.SHORT_GESTURE_MIN_DISTANCE,
-                    initialMaxDistance = cfg?.short_gesture_max_distance?.v ?: Defaults.SHORT_GESTURE_MAX_DISTANCE,
+                    initialMinDistance = saved.min.v,
+                    initialMaxDistance = saved.max.v,
                     onSave = { min, max ->
                         prefs.edit()
                             .putInt("short_gesture_min_distance", min)
                             .putInt("short_gesture_max_distance", max)
                             .apply()
-                        Config.globalConfig().refresh(resources, null)
+                        // No service yet: it reads the saved values when it starts.
+                        Config.globalConfigOrNull()?.refresh(resources, null)
                     },
                     onBack = { finish() }
                 )
@@ -100,6 +102,8 @@ private fun ShortSwipeCalibrationScreen(
         CalibrationGesture.SHORT -> stringResource(R.string.calibration_feedback_short, feedbackPct)
         CalibrationGesture.LONG -> stringResource(R.string.calibration_feedback_long, feedbackPct)
     }
+    // Not white: that vanishes on the light theme's surface (audit 2026-12-24 M-48).
+    val tapColor = MaterialTheme.colorScheme.onSurface
     var feedbackColor by remember { mutableStateOf(Color.Gray) }
     var lastDistance by remember { mutableFloatStateOf(0f) }
 
@@ -111,11 +115,7 @@ private fun ShortSwipeCalibrationScreen(
     val refKeyDiagonalPx = remember {
         val dm = context.resources.displayMetrics
         val keyW = minOf(dm.widthPixels, dm.heightPixels) / 10f
-        val heightPct = try {
-            Config.globalConfig().keyboardHeightPercent
-        } catch (e: Exception) {
-            0
-        }
+        val heightPct = Config.globalConfigOrNull()?.keyboardHeightPercent ?: 0
         val keyH = if (heightPct > 0) dm.heightPixels * heightPct / 100f / 4f else keyW * 1.5f
         sqrt(keyW * keyW + keyH * keyH)
     }
@@ -195,7 +195,7 @@ private fun ShortSwipeCalibrationScreen(
                     when {
                         pct < minDistance -> {
                             feedbackGesture = CalibrationGesture.TAP
-                            feedbackColor = Color.White
+                            feedbackColor = tapColor
                         }
                         pct <= maxDistance -> {
                             feedbackGesture = CalibrationGesture.SHORT
@@ -263,7 +263,7 @@ private fun TutorialSection() {
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 GestureLegendItem(
-                    stringResource(R.string.calibration_legend_tap), Color.White,
+                    stringResource(R.string.calibration_legend_tap), MaterialTheme.colorScheme.onSurface,
                     stringResource(R.string.calibration_legend_tap_range)
                 )
                 GestureLegendItem(
@@ -321,7 +321,7 @@ private fun SwipeTutorialGraphic(modifier: Modifier = Modifier) {
                 0 -> {
                     // Tap indicator (dot)
                     drawCircle(
-                        color = Color.White,
+                        color = onSurfaceColor,
                         radius = 8f,
                         center = Offset(centerX, centerY)
                     )
@@ -535,6 +535,7 @@ private fun PracticeSection(
     // px equivalents of the % thresholds, for live drawing/comparison
     val minPx = minDistance / 100f * refKeyDiagonalPx
     val maxPx = maxDistance / 100f * refKeyDiagonalPx
+    val tapColor = MaterialTheme.colorScheme.onSurface
     var startOffset by remember { mutableStateOf(Offset.Zero) }
     var currentOffset by remember { mutableStateOf(Offset.Zero) }
     var isDragging by remember { mutableStateOf(false) }
@@ -615,7 +616,7 @@ private fun PracticeSection(
                     if (isDragging) {
                         // Draw start point
                         drawCircle(
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = tapColor.copy(alpha = 0.5f),
                             radius = 20f,
                             center = startOffset
                         )
@@ -626,7 +627,7 @@ private fun PracticeSection(
                         val currentDistance = sqrt(dx * dx + dy * dy)
 
                         val lineColor = when {
-                            currentDistance < minPx -> Color.White
+                            currentDistance < minPx -> tapColor
                             currentDistance <= maxPx -> Color(0xFF4CAF50)
                             else -> Color(0xFF2196F3)
                         }
@@ -652,7 +653,7 @@ private fun PracticeSection(
 
                     // Min threshold circle (px equivalent of the % threshold)
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.2f),
+                        color = tapColor.copy(alpha = 0.2f),
                         radius = minPx,
                         center = center,
                         style = Stroke(width = 1f)
@@ -686,7 +687,7 @@ private fun PracticeSection(
                 Text(
                     text = stringResource(R.string.calibration_min_readout, minDistance.roundToInt()),
                     fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = tapColor.copy(alpha = 0.7f)
                 )
                 Text(
                     text = stringResource(R.string.calibration_max_readout, maxDistance.roundToInt()),

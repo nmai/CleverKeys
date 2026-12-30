@@ -39,23 +39,43 @@ class SwipeSentenceContextTest {
     }
 
     @Test
+    fun twoAccentSpellingsOfOneSurfaceKeepTheirOrder() {
+        assertThat(SwipeSentenceContext.order(listOf("musste", "müsste"), listOf(500, 490)) { if (it == "musste") 0.01f else 40f })
+            .isNull()
+        // The pair still moves together past another word.
+        assertThat(ordered(listOf("mister", "musste", "müsste"), listOf(400, 390, 210), mapOf("mister" to 0.1f, "musste" to 9f)))
+            .containsExactly("musste", "müsste", "mister").inOrder()
+    }
+
+    @Test
     fun aSlateWithoutMatchingScoresIsLeftAlone() {
         assertThat(SwipeSentenceContext.order(listOf("a", "b"), listOf(5)) { 1f }).isNull()
         assertThat(SwipeSentenceContext.order(listOf("a"), listOf(5)) { 1f }).isNull()
     }
 
     @Test
-    fun theShippedModelIsTheOneTheBuilderWrote() {
-        val bytes = File("src/main/assets/${StaticContextLm.swipeAssetNameFor("en")}").readBytes()
-        val side = org.json.JSONObject(File("src/main/assets/lm_swipe/en.json").readText())
+    fun theShippedModelsAreTheOnesTheBuilderWrote() {
+        val shipped = File("src/main/assets/lm_swipe").list().orEmpty().filter { it.endsWith(".cklm") }
+        assertThat(shipped).containsExactlyElementsIn(SwipeSentenceContext.CORPUS_TOKENS.keys.map { "$it.cklm" })
+        for ((language, frequentWord) in listOf("en" to "the", "de" to "die")) checkShippedModel(language, frequentWord)
+    }
+
+    private fun checkShippedModel(language: String, frequentWord: String) {
+        val bytes = File("src/main/assets/${StaticContextLm.swipeAssetNameFor(language)}").readBytes()
+        val side = org.json.JSONObject(File("src/main/assets/lm_swipe/$language.json").readText())
         val lm = StaticContextLm.parse(bytes)
         assertWithMessage("rebuild with scripts/build_static_lm.py --profile swipe")
             .that(MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
             .isEqualTo(side.getString("sha256"))
-        assertThat(lm.language).isEqualTo("en")
+        val corpus = side.getJSONObject("corpus")
+        val weights = corpus.getJSONObject("weights")
+        assertWithMessage("SwipeSentenceContext.CORPUS_TOKENS must match the shipped model")
+            .that(weights.keys().asSequence().sumOf { weights.getDouble(it) * corpus.getJSONObject("trainTokens").getDouble(it) })
+            .isWithin(1.0).of(SwipeSentenceContext.CORPUS_TOKENS.getValue(language))
+        assertThat(lm.language).isEqualTo(language)
         assertThat(lm.pairCount).isEqualTo(side.getInt("pairs"))
         // The point of this model: frequent words keep far more than the tap model's 20.
-        assertThat(lm.top("the", Int.MAX_VALUE).size).isGreaterThan(1_000)
+        assertThat(lm.top(frequentWord, Int.MAX_VALUE).size).isGreaterThan(1_000)
         assertThat(bytes.size).isAtMost(1024 * 1024)
         assertThat(lm.retainedBytes()).isAtMost(2_000_000L)
     }
@@ -68,8 +88,36 @@ class SwipeSentenceContextTest {
             Triple("square", "meter", "matter"),
         )) {
             assertWithMessage("$prev $right over $wrong")
-                .that(SwipeSentenceContext.order(listOf(wrong, right), listOf(505, 495)) { lm.contextRatio(prev, it) })
+                .that(SwipeSentenceContext.order(listOf(wrong, right), listOf(505, 495)) { SwipeSentenceContext.ratio(lm, prev, it) })
                 .containsExactly(1, 0).inOrder()
         }
+    }
+
+    @Test
+    fun theGermanModelSettlesEverydayPairs() {
+        val lm = StaticContextLm.parse(File("src/main/assets/lm_swipe/de.cklm").readBytes())
+        for ((prev, right, wrong) in listOf(
+            Triple("ich", "habe", "have"), Triple("um", "zwei", "two"), Triple("wir", "sind", "some"),
+            Triple("von", "einem", "einen"),
+        )) {
+            assertWithMessage("$prev $right over $wrong")
+                .that(SwipeSentenceContext.order(listOf(wrong, right), listOf(505, 495)) { SwipeSentenceContext.ratio(lm, prev, it) })
+                .containsExactly(1, 0).inOrder()
+        }
+    }
+
+    @Test
+    fun aWordTheModelNeverHeardOfIsNotPushedDown() {
+        // The rule before 2026-12-22 gave `socket` after "the" its boost and `docker`, which the
+        // corpus did not name, the row's penalty: a correct swipe of a new word lost its slot.
+        val lm = StaticContextLm.parse(File("src/main/assets/lm_swipe/en.cklm").readBytes())
+        val unnamed = "zyzzyva"
+        assertThat(lm.contains(unnamed)).isFalse()
+        for (prev in listOf("the", "my", "a")) {
+            assertWithMessage(prev).that(SwipeSentenceContext.ratio(lm, prev, unnamed)).isEqualTo(1f)
+            assertWithMessage(prev).that(lm.contextRatio(prev, unnamed)).isLessThan(1f)
+        }
+        // A common word that should have followed "the" and did not is still held back.
+        assertThat(SwipeSentenceContext.ratio(lm, "the", "am")).isLessThan(0.6f)
     }
 }
