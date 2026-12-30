@@ -47,11 +47,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A layout's `width` attribute (a keyboard wider than its rows, for a margin on the right) was
   ignored on the keyboard.
 
-### Fixed
-
-- A layout's `width` attribute (a keyboard wider than its rows, for a margin on the right) was
-  ignored on the keyboard.
-
 ### Planned for v2.1
 
 - 50,000-word dictionaries for the languages that ship fewer (most bundled and downloadable
