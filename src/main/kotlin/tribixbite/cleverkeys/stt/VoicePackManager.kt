@@ -7,6 +7,7 @@ import tribixbite.cleverkeys.langpack.PackFiles
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 
@@ -39,6 +40,8 @@ class VoicePackManager(
     private val log: (String) -> Unit = {},
     /** Free bytes available under [root]; injectable so tests can simulate a full disk. */
     private val usableSpace: (File) -> Long = { it.usableSpace },
+    /** [MAX_EXTRACTED_BYTES]; injectable so a test needs no archive of that size. */
+    private val maxExtractedBytes: Long = MAX_EXTRACTED_BYTES,
 ) {
 
     /** An installed, readable pack. */
@@ -111,6 +114,20 @@ class VoicePackManager(
         return root
     }
 
+    private val changeListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /**
+     * Call [listener] after every import or removal, on the thread that made it. Whoever holds
+     * something loaded from a pack (the voice controller, its model) checks it then.
+     */
+    fun addChangeListener(listener: () -> Unit) {
+        changeListeners += listener
+    }
+
+    fun removeChangeListener(listener: () -> Unit) {
+        changeListeners -= listener
+    }
+
     /** Drop the cached listing; called after every mutation of [root] by this manager. */
     private fun invalidateScan() {
         // Same monitor as the scan's check-and-store, so a store can never land after this.
@@ -118,14 +135,18 @@ class VoicePackManager(
             scanGeneration.incrementAndGet()
             cachedScan = null
         }
+        changeListeners.forEach { it() }
     }
 
-    /** Import a voice pack ZIP from [input] (closed here). */
-    fun import(input: InputStream): ImportResult {
+    /**
+     * Import a voice pack ZIP from [input] (closed here). [expectedId] is the pack the user agreed
+     * to, when they were asked about one: another is refused.
+     */
+    fun import(input: InputStream, expectedId: String? = null): ImportResult {
         val temp = File(scratchDir, "voicepack_import_${System.nanoTime()}")
         return try {
             temp.mkdirs()
-            input.use { importInto(it, temp) }
+            input.use { importInto(it, temp, expectedId) }
         } catch (e: Exception) {
             log("Voice pack import failed: $e")
             ImportResult.Error(VoicePackImportFailure.fromException(e))
@@ -134,7 +155,7 @@ class VoicePackManager(
         }
     }
 
-    private fun importInto(input: InputStream, temp: File): ImportResult {
+    private fun importInto(input: InputStream, temp: File, expectedId: String?): ImportResult {
         val extracted = HashSet<String>()
         var entries = 0
         var total = 0L
@@ -155,12 +176,15 @@ class VoicePackManager(
                     } else {
                         VoicePackManifest.MAX_FILE_BYTES
                     }
-                    val cap = minOf(memberCap, MAX_EXTRACTED_BYTES - total)
+                    val cap = minOf(memberCap, maxExtractedBytes - total)
                     val out = File(temp, fileName)
                     val fit = FileOutputStream(out).use { PackFiles.copyBounded(zis, it, cap) }
                     if (!fit) {
-                        val label = if (cap < memberCap) "ZIP" else fileName
-                        return error(VoicePackImportFailure.MemberTooLarge(label, cap))
+                        // The archive's cap by its own size, not by what the files before this one left.
+                        return error(
+                            if (cap < memberCap) VoicePackImportFailure.MemberTooLarge("ZIP", maxExtractedBytes)
+                            else VoicePackImportFailure.MemberTooLarge(fileName, memberCap)
+                        )
                     }
                     total += out.length()
                 }
@@ -174,6 +198,9 @@ class VoicePackManager(
         val manifest = when (val parsed = VoicePackManifest.parse(manifestText, appVersionCode)) {
             is VoicePackManifest.Result.Invalid -> return error(parsed.failure)
             is VoicePackManifest.Result.Valid -> parsed.manifest
+        }
+        if (expectedId != null && manifest.id != expectedId) {
+            return error(VoicePackImportFailure.InvalidManifest("id \"${manifest.id}\" is not the confirmed \"$expectedId\""))
         }
         // Refuse a pack this build cannot run BEFORE hashing 50 MB of it.
         val resolution = registry.resolve(manifest)

@@ -78,6 +78,7 @@ class PunctuationCorrectionTest {
         }
         val corrections = mapOf("teh" to "the", "Teh" to "The", "helo" to "hello", "wrold" to "world")
         every { predictor.autoCorrect(any()) } answers { corrections[firstArg<String>()] ?: firstArg() }
+        every { predictor.autoCorrectAfter(any(), any()) } answers { corrections[firstArg<String>()] ?: firstArg() }
         every { predictor.isInDictionary(any()) } returns true
         every { predictor.isInDictionary(any(), any()) } returns true
         every { predictor.correctionLanguages() } returns setOf("en")
@@ -315,6 +316,22 @@ class PunctuationCorrectionTest {
         tap("teh")
         assertWithMessage("restored, comma and space kept").that(editor.toString()).isEqualTo("on teh, ")
         assertWithMessage("the add offer follows").that(barWords).containsExactly(Suggestion.AddToDictionary("teh").wire)
+    }
+
+    /** The caret sync after every key asks whether the correction still stands before the caret. */
+    @Test
+    fun theCaretSyncKeepsTheOfferOnlyWhileTheCorrectionStandsBeforeTheCaret() {
+        for (text in listOf("on teh ", "on teh,", "on teh, ", "on teh. ")) {
+            typed(text)
+            assertWithMessage("kept after `%s`", text).that(handler.dropUndoPairTheCaretLeft(ic, info)).isFalse()
+            assertWithMessage("still offered after `%s`", text).that(barWords).containsExactly("teh", "the").inOrder()
+            editor.setLength(editor.length - 1)
+            assertWithMessage("the caret left the end of `%s`", text)
+                .that(handler.dropUndoPairTheCaretLeft(ic, info)).isTrue()
+        }
+        typed("on teh, ")
+        every { ic.getSelectedText(any()) } returns "on"
+        assertWithMessage("text is selected").that(handler.dropUndoPairTheCaretLeft(ic, info)).isTrue()
     }
 
     @Test

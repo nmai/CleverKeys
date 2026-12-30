@@ -3,9 +3,10 @@
 ## Feature Overview
 **Feature Name**: Voice input — offline dictation inside the keyboard
 **Priority**: P1
-**Status**: In Progress (engine, pack format, import, IME wiring and settings implemented
+**Status**: Implemented, ships in 2.0.0 (engine, pack format, import, IME wiring and settings
 2026-10-29; the pack is on the `langpacks` release since 2026-10-29; endpointing 2026-10-31;
-device checks outstanding)
+one field per period, threads and microphone ownership 2026-12-24). Device checks done are
+recorded below; Phase 3 lists what was not checked on a device)
 **Target Version**: 2.0.0 (maintainer decision 2026-10-29; first proposed for 2.1.0)
 
 ### Summary
@@ -107,6 +108,23 @@ see NFR-1 and research §6.7.1).
    `VoiceAction.Release`): the old field already finished its own composition on blur (Chrome
    and EditText keep the underlined words; the keyboard cannot reach that field any more), and
    the connection now belongs to the new field, where a clear would replace its selection.
+   - **One field** (2026-12-24): a period is bound to the field it starts in
+     (`VoiceHost.fieldToken`: the connection plus the editor's package, field id and input type;
+     for the keyboard's own fields, which field and which session of it). The token is compared
+     before the microphone opens and before every write; another field ends the period with no
+     write. `onStartInput` of a new editor ends it too, as an editor without an input view never
+     reaches `onStartInputView`. `VoiceInputBridge.apply` also asks again on every write and never
+     writes into a password field, nor into the app while an inline field owns typing.
+   - **An inline field takes over** (clipboard search/edit/tag, emoji or GIF search opened): a
+     dictation into the app ends and its underlined words stay as text. A dictation into an inline
+     field ends when that field closes or another replaces it.
+   - **The user edits while dictating** (a key, a paste, a swiped word, a custom short swipe): the
+     underlined words become ordinary text *before* the edit (`VoiceTextOp.FinishComposing`; the
+     edit would replace them) and the period goes on, also while it is finishing after a stop. For
+     the rest of that segment only confirmed words are written, without a new underline; spacing
+     and case follow the field's text read again after the edit.
+   - **The user selects text** in the middle of a phrase, with the underline gone: the period ends
+     without a write, since the next word (or a cancel's clear) would replace the selection.
 9. **FR-9** TalkBack: the key's content description carries the state; start/stop/cancel and
    errors are announced; partials are not announced.
 10. **FR-10** Endpointing (2026-10-31): a listening period is split into **speech segments** at
@@ -129,8 +147,10 @@ see NFR-1 and research §6.7.1).
      reaches no engine (no cost, nothing to hallucinate on).
    - **Bound**: in the last 2 s before `maxSegmentSeconds`, hops are held back; a pause there
      ends the segment as usual; reaching the bound cuts it after the quietest held hop (level
-     averaged over three hops) and the remaining held hops start the next segment at once.
-     Nothing is lost or sent twice at a boundary (`SpeechSegmenterTest`). Partials pause for at
+     averaged over three hops) and the remaining held hops start the next segment at once
+     when any of them is voiced. Only silence left over opens no segment (2026-12-24: it was decoded
+     as one); it becomes the pre-roll, and one voiced hop within the hangover opens the next.
+     Nothing said is lost or sent twice at a boundary (`SpeechSegmenterTest`). Partials pause for at
      most those 2 s, only in continuous speech approaching the bound.
    - **Text**: each segment's final is committed (TEXT fields: its composing tail becomes
      committed text); the next segment's spacing and capitalisation are decided from the text
@@ -153,7 +173,7 @@ see NFR-1 and research §6.7.1).
    app has no network permission.
 3. **NFR-3** Reliability: a pack can never be half-installed (manifest copied last, swap renames);
    an engine failure ends the session with a bar message, never a crash.
-4. **NFR-4** APK size: the model is never in the APK (pinned by `VoicePackAssetDriftTest`).
+4. **NFR-4** APK size: the model is never in the APK (pinned by `SttArchitectureDriftTest`).
 
 ## Technical Design
 
@@ -170,7 +190,7 @@ see NFR-1 and research §6.7.1).
    │                                       that knows Moonshine: five .ort graphs + tokenizer.bin)
    ├─ AudioCapture (AudioRecord, 16 kHz mono, VOICE_RECOGNITION) — only while listening
    ├─ VoiceSessionMachine (pure state machine)
-   └─ VoiceTextPolicy (pure) ──► VoiceTextSink: app InputConnection | inline field
+   └─ VoiceTextPolicy (pure) ──► VoiceHost.apply (VoiceInputBridge): app InputConnection | inline field
  SuggestionBar voice mode: "Listening…" + partial text + ✕ cancel
 ```
 
@@ -218,7 +238,13 @@ Plus `LICENSE` and `NOTICE.txt` members. Rules (`VoicePackManifest.parse`):
 - Archive: ≤ 48 entries, ≤ 300 MiB extracted, extraction streamed in 8 KiB chunks.
 
 The engine checks its own files at load (Moonshine: the eight files below must be present and
-`streaming_config.json` must parse); the integrity of every byte was established at import.
+`streaming_config.json` must parse); the integrity of every byte was established at import. The
+importer's hashes say nothing about what the numbers in those files ask for, so the engine bounds
+what they make it allocate (2026-12-24): config ≤ 64 KiB and `tokenizer.bin` ≤ 16 MiB, checked
+before reading; ≤ 262,144 tokens, empty slots included; each frontend state of 1–6 dimensions and
+≤ 16,777,216 values; `max_seq_len` ≤ 4,096; `bos_id`/`eos_id` inside the vocabulary. The published
+packs are far below all of them (`MoonshinePackLimitsTest`). Running out of memory while loading is
+"pack unreadable", in a recognition pass "engine error" and the model is freed.
 
 **Security note.** Unlike the CTC swipe encoders (`CtcPackModel`), the voice-pack model hashes
 are NOT pinned in the APK: the engine is meant to be swappable by pack, and a future model must
@@ -274,7 +300,7 @@ the downloaded asset was re-hashed), marked experimental, tiny still the recomme
 ### Data Structures
 ```kotlin
 data class SpeechHypothesis(val text: String, val stableWordCount: Int, val isFinal: Boolean)
-enum class VoiceState { IDLE, PREPARING, LISTENING, FINISHING, ERROR }
+enum class VoiceState { IDLE, PREPARING, LISTENING, FINISHING }
 sealed interface VoiceTextOp { SetComposing, Commit, FinishComposing, ClearComposing }
 enum class VoiceFieldKind { TEXT, BLIND, INLINE, PASSWORD }
 ```
@@ -297,9 +323,51 @@ segment finals) → FINISHING (stop: last audio flushed, final pass) → IDLE. A
 applies in LISTENING and FINISHING (one decoded just before stop arrives after it, ahead of the
 period's `Final`). Cancel from any state → IDLE with the
 composing text cleared; FieldChanged from any state → IDLE with no text operation (FR-8). Any
-engine/capture error → ERROR → IDLE after the bar message. Only the
+engine/capture error → IDLE after the bar message. Only the
 `voice_input_enabled` preference persists; the active pack is the installed pack whose languages
 contain the current language, else the first installed one.
+
+LISTENING means the period was accepted, not yet that the microphone is on: the bar keeps
+"Loading voice model…", and TalkBack stays silent, until the recorder has started.
+
+### Threads and the microphone (2026-12-24)
+
+| Thread | Does | Ends |
+|---|---|---|
+| main | `VoiceSessionMachine`, planner, bar, every editor write | – |
+| `voice-input` (one per controller) | loads and releases the model | `release()` |
+| `voice-capture` (one per period) | takes the microphone slot, opens the source, recognises, posts results | with its period |
+| `voice-mic-reader` (one per open recorder) | drains `AudioRecord` into the queue, 100 ms at a time | when the source closes |
+| `voice-mic-close` (one per ended period) | closes the period's source | at once |
+
+- **A period owns its capture.** `CapturePeriod` holds that period's recogniser, source and stop
+  flag; no flag is shared between periods, so starting one never revives another's thread. Results
+  carry the period's generation and are dropped on the main thread once it has moved on.
+- **One microphone.** A process-wide permit (`MIC_SLOT`, so it also covers a recreated keyboard
+  service) is taken before the source opens and given back only after the recorder is released and
+  the engine session closed. A period started while an abandoned one is still inside a pass waits
+  for it; after 10 s it reports the microphone as unavailable. Stopped or cancelled while waiting,
+  it never opens the microphone.
+- **The model follows the pack.** It is reused only while the active pack's manifest is the one it
+  was loaded from (a new build is installed in the same directory). `VoicePackManager` announces
+  every import and removal; an idle controller then frees a model whose pack is gone or replaced.
+- **Other sound and other recorders** (`MicEnvironment.kt`). An open recorder holds transient
+  exclusive audio focus, so music pauses instead of being recognised; a refusal is ignored. When a
+  call silences the recorder (API 29+, `isClientSilenced`) for more than 500 ms the stream ends:
+  what was said is kept, or the message is "microphone unavailable" when nothing was heard. Neither
+  needs a permission. One thread ends a recorder, in this order: recording callback removed,
+  recorder stopped and released, audio focus given back.
+- **Autofill chips wait.** Chips that arrive while the indicator is on the bar are shown when it
+  leaves; they never cover the control that stops the microphone.
+- **Ending closes the microphone now.** Stop, cancel, field change, failure and `release()` all set
+  the period's stop flag and close its source from `voice-mic-close`, whatever the capture thread
+  is doing (a pass can take a second, and a read can hang when a call or Bluetooth takes the
+  device).
+- **No words are lost at the end.** `BufferedPcmSource.close` lets the reader finish the block it
+  is in (up to 500 ms for a stuck one), then releases the recorder; audio queued before that is
+  still recognised after a stop. The stream then always ends, even if the reader never returns.
+- **`PcmSource.close`** is safe from any thread, during a blocked read, more than once, and before
+  or during `start()`, which then leaves nothing open.
 
 ## Implementation Plan
 
@@ -387,6 +455,8 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
   debug APKs uninstalled, verifier setting deleted); the release app was updated to `ee203b73` on
   the two Sagas and the Pixel.
 - Found: Settings → Remove deletes a voice pack without a confirmation.
+  Fixed 2026-12-24 (L-24): Remove asks first, naming the pack, and runs in `VoicePackImportTracker`, so
+  a rotation cannot drop it and it cannot run beside an import (`VoicePackRemoveConfirmationTest`).
 
 ### Engine setting, long-period check (2026-11-05 evening, research §6.7.1)
 - Both Sagas, `VoiceEngineDeviceBenchmark` with 6 rounds (12 min of audio), 20 reloads and
@@ -434,8 +504,14 @@ Research §6.7 has the tables. Release build of `ee203b73` on the Saga `192.168.
   the key-press gate and its explain-then-open second press, a dictation's commits and composing
   tail, stop, cancel, field change, a vanished field, an abandoned or stale model load, the bar
   message per failure, the idle stop, a microphone that ends by itself (2026-12-04 fix: the period
-  ends with its final text instead of staying LISTENING), the model's reuse and idle release.
-- `SttArchitectureDriftTest`, `VoicePackAssetDriftTest` (no model in APK assets).
+  ends with its final text instead of staying LISTENING), the model's reuse and idle release;
+  since 2026-12-24 a stalled recorder, a pass in flight at stop, a quick restart (at most one
+  microphone and one session open), a period ended before its microphone opened, another field's
+  token, edits and selections by hand, inline fields.
+- `VoiceInputBridgeTest` (tokens, refusals), `ServiceFieldStartTest` (the service's hooks),
+  `MicPermissionActivityRecreationTest` (the "blocked" dialog across a rotation; on a device
+  `MicPermissionActivityRotationInstrumentedTest`).
+- `SttArchitectureDriftTest` (engine isolation; no model in APK assets).
 - `MoonshineV2StreamingEngineTest`: real model on a LibriSpeech WAV when
   `~/.cache/cleverkeys-test/voicepack/` (or `-PvoicePackDir`) holds the pack; skipped otherwise.
 
@@ -476,7 +552,7 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 - Device: see Phase 3.
 
 ## Dependencies
-- Internal: `LanguagePackSwap`, `PackArchiveExtractor`, `TerminalUtils.editorKind`,
+- Internal: `LanguagePackSwap`, `langpack/PackFiles`, `TerminalUtils.editorKind`,
   `InlineTextTarget`/`InlineWordPlanner`, `SuggestionBar`, `CommandRegistry`, `ExtraKeysPreference`.
 - External: `com.microsoft.onnxruntime:onnxruntime-android:1.21.1` (already shipped).
 - Breaking changes: none. New permission `RECORD_AUDIO` (declared; requested only on opt-in).
@@ -499,7 +575,7 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 - `AudioRecord` init failure (mic busy) → bar message, nothing recorded.
 
 ## Documentation Updates
-- [x] This spec; wiki page `docs/wiki/voice-input.md`
+- [x] This spec; wiki page `docs/wiki/typing/voice-input.md`
 - [x] CHANGELOG 2.0.0 (moved from Unreleased 2.1.0 on 2026-10-29), fastlane 2.0.0 note,
       `docs/RELEASE_RECORD.md` v2.0.0 rows
 - [x] NOTICE (Moonshine, MIT — only for the pack; nothing of Moonshine ships in the APK)
@@ -523,5 +599,5 @@ ten further test-clean clips in `~/.cache/cleverkeys-test/voice-samples-long/` o
 ---
 
 **Created**: 2026-10-29
-**Last Updated**: 2026-11-05
+**Last Updated**: 2026-12-24
 **Owner**: CleverKeys maintainers

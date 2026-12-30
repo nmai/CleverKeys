@@ -252,12 +252,43 @@
     <!-- Emoji picker -->
     <string name="emoji_search_hint">Emoji zoeken…</string>
     <string name="emoji_close">Emojikiezer sluiten</string>
+    <string name="emoji_tab_recent">Recent gebruikt</string>
+    <string name="emoji_tab_smileys">Smileys</string>
+    <string name="emoji_tab_people">Mensen</string>
+    <string name="emoji_tab_animals">Dieren en natuur</string>
+    <string name="emoji_tab_food">Eten en drinken</string>
+    <string name="emoji_tab_travel">Reizen en plaatsen</string>
+    <string name="emoji_tab_activities">Activiteiten</string>
+    <string name="emoji_tab_objects">Objecten</string>
+    <string name="emoji_tab_symbols">Symbolen</string>
+    <string name="emoji_tab_flags">Vlaggen</string>
+    <string name="emoji_tab_new">Nieuwe emoji</string>
+    <string name="emoji_tab_emoticons">Emoticons</string>
     <string name="emoji_no_results_query">Geen emoji gevonden voor \"%1$s\"</string>
 
     <!-- GIF picker -->
     <string name="gif_search_hint">GIF\'s zoeken…</string>
     <string name="gif_close">GIF-kiezer sluiten</string>
     <string name="gif_no_results">Geen GIF\'s gevonden</string>
+    <string name="gif_category_recent">Recent gebruikt</string>
+    <string name="gif_category_all">Alle</string>
+    <string name="gif_category_funny">Grappig</string>
+    <string name="gif_category_angry">Boos</string>
+    <string name="gif_category_smug">Zelfvoldaan</string>
+    <string name="gif_category_relaxed">Ontspannen</string>
+    <string name="gif_category_disgusted">Walging</string>
+    <string name="gif_category_awkward">Ongemakkelijk</string>
+    <string name="gif_category_excited">Enthousiast</string>
+    <string name="gif_category_scared">Bang</string>
+    <string name="gif_category_sorry">Sorry</string>
+    <string name="gif_category_happy">Blij</string>
+    <string name="gif_category_love">Liefde</string>
+    <string name="gif_category_proud">Trots</string>
+    <string name="gif_category_relieved">Opgelucht</string>
+    <string name="gif_category_sad">Verdrietig</string>
+    <string name="gif_category_ashamed">Beschaamd</string>
+    <string name="gif_category_surprised">Verrast</string>
+    <string name="gif_category_approve">Goedkeuring</string>
 
     <!-- WP8: short-swipe, theme, extra-keys, settings chrome -->
     <string name="common_back">Terug</string>
@@ -299,7 +330,6 @@
     <string name="theme_delete_title">Thema verwijderen</string>
     <string name="theme_delete_confirm">Weet je zeker dat je dit aangepaste thema wilt verwijderen?</string>
     <string name="theme_edit_desc">Bewerken</string>
-    <string name="theme_selected_desc">Geselecteerd</string>
     <string name="theme_trail_label">Spoor</string>
     <string name="theme_name_label">Themanaam</string>
     <string name="theme_section_preview">Voorbeeld</string>
@@ -319,6 +349,12 @@
     <string name="theme_color_hex">Hex</string>
     <string name="theme_color_hex_desc">Hexadecimale kleurinvoer</string>
     <string name="theme_quick_colors">Snelkleuren</string>
+    <string name="theme_color_name_red">Rood</string>
+    <string name="theme_color_name_green">Groen</string>
+    <string name="theme_color_name_blue">Blauw</string>
+    <string name="theme_color_name_yellow">Geel</string>
+    <string name="theme_color_name_cyan">Cyaan</string>
+    <string name="theme_color_name_magenta">Magenta</string>
     <string name="settings_search_hint">Instellingen zoeken…</string>
     <string name="settings_swipe_data_title">Veeggegevens</string>
     <string name="settings_search_words_hint">Woorden zoeken…</string>
@@ -681,6 +717,8 @@
     <string name="swipe_engine_mode_desc">CTC: gebruikt CTC op het apparaat wanneer de gekozen taal en indeling worden ondersteund; bekijk hieronder de status van deze configuratie. Geometrisch: beschikbaar voor alle indelingen.</string>
     <string name="advanced_provenance_markers_title">Herkomstmarkeringen voor suggesties</string>
     <string name="advanced_provenance_markers_desc">Toont bij elke suggestie een gekleurde stip die aangeeft welke engine haar heeft gemaakt (houd een suggestie ingedrukt voor alle details)</string>
+    <string name="advanced_bar_scores_title">Suggestiescores</string>
+    <string name="advanced_bar_scores_desc">Toont de rangschikkingsscore onder elke suggestie</string>
     <string name="input_next_word_title">Voorspelling van volgend woord</string>
     <string name="input_next_word_desc">Het volgende woord voorstellen voordat je een letter typt. Gebruikt veelgebruikte zinsdelen, plus je geleerde zinsdelen tenzij uitgeschakeld in Privacy &amp; gegevens</string>
     <string name="input_context_source_title">Contextbron</string>
@@ -808,6 +846,7 @@
     <string name="backup_password_change_dialog_title">Back-upwachtwoord wijzigen</string>
     <string name="backup_password_remove_dialog_title">Back-upwachtwoord verwijderen</string>
     <string name="backup_password_remove_dialog_body">Back-up/herstel via automatisering werkt dan niet meer, en nieuwe exports zijn alleen via de handmatige opt-out onversleuteld. Voer het huidige wachtwoord in om te bevestigen.</string>
+    <string name="backup_password_remove_unreadable_body">Het opgeslagen wachtwoord kan op dit apparaat niet meer worden gelezen en wordt daarom niet gevraagd. Zonder wachtwoord werkt back-up/herstel via automatisering niet meer en worden nieuwe exports niet versleuteld. Voor back-ups die met het oude wachtwoord zijn gemaakt, blijft dat wachtwoord nodig.</string>
     <string name="backup_password_current_label">Huidig wachtwoord</string>
     <string name="backup_password_new_label">Nieuw wachtwoord</string>
     <string name="backup_password_confirm_label">Bevestig wachtwoord</string>
@@ -983,6 +1022,7 @@
     <string name="intent_editor_extra_value_label">Waarde</string>
     <string name="intent_editor_add_extra_desc">Extra toevoegen</string>
     <string name="intent_editor_extra_row">%1$s : %2$s</string>
+    <string name="intent_editor_too_long">Deze intent is te lang om op te slaan (%1$d van maximaal %2$d tekens). Maak de data of de extra\'s korter.</string>
     <string name="command_palette_title_select">Opdracht selecteren</string>
     <string name="command_palette_title_custom_text">Aangepaste tekst invoeren</string>
     <string name="command_palette_select_desc">Selecteren</string>
@@ -1016,11 +1056,11 @@
     <string name="command_palette_quick_suggestions">Snelle suggesties:</string>
     <string name="command_palette_use_text">Deze tekst gebruiken</string>
     <string name="command_palette_timestamp_dialog_title">Tijdstempelpatroon</string>
-    <string name="command_palette_timestamp_dialog_desc">Gebruikt java.text.SimpleDateFormat-patronen. Letters: y M d H h m s a E. Zet letterlijke tekst tussen enkele aanhalingstekens.</string>
+    <string name="command_palette_timestamp_dialog_desc">Gebruikt DateTimeFormatter-patronen. Letters: y M d H h m s a E. Zet letterlijke tekst tussen enkele aanhalingstekens.</string>
     <string name="command_palette_pattern_label">Patroon</string>
     <string name="command_palette_pattern_preview">Voorbeeld: %1$s</string>
     <string name="command_palette_pattern_blank">Patroon mag niet leeg zijn</string>
-    <string name="command_palette_pattern_invalid_format">Ongeldig SimpleDateFormat-patroon</string>
+    <string name="command_palette_pattern_invalid_format">Ongeldig DateTimeFormatter-patroon</string>
     <string name="command_palette_pattern_format_failed">Patroon opmaken mislukt</string>
     <string name="command_palette_pattern_invalid">Ongeldig patroon</string>
     <string name="command_palette_presets">Voorinstellingen</string>
@@ -1049,6 +1089,9 @@
     <string name="layout_manager_custom_desc">Een aangepaste toetsenbordlay-out maken in XML-formaat</string>
     <string name="layout_manager_create_custom">Aangepaste lay-out maken</string>
     <string name="layout_manager_editor_title">Editor voor aangepaste lay-out</string>
+    <string name="layout_manager_intents_title">Toetsen die andere apps starten</string>
+    <string name="layout_manager_intents_message">Als je op deze toetsen drukt, worden de volgende intents gestart. Sla alleen op als je de herkomst van deze lay-out vertrouwt.</string>
+    <string name="layout_manager_intents_save">Toch opslaan</string>
     <string name="layout_manager_xml_label">Lay-out-XML</string>
     <string name="layout_manager_import_xml">XML importeren</string>
     <string name="layout_manager_export_xml">XML exporteren</string>
@@ -1153,6 +1196,7 @@
     <string name="privacy_learned_data_desc">Modellen voor woordcombinaties en woordgebruik, op dit apparaat opgebouwd uit wat je typt.</string>
     <string name="privacy_learned_counts">Woordparen: %1$d • Woordtripletten: %2$d • Woorden: %3$d</string>
     <string name="privacy_learned_none">Nog niets geleerd.</string>
+    <string name="privacy_learned_other_only">Nog geen woordgroepen of woorden geleerd. Ook vastgelegd: %1$s</string>
     <string name="privacy_learned_sources">Wordt nu vastgelegd: %1$s</string>
     <string name="privacy_learned_sources_none">Er wordt op dit moment niets vastgelegd.</string>
     <string name="privacy_learned_source_swipe_corrections">Veegcorrecties</string>
@@ -1489,6 +1533,12 @@
     <string name="gif_replace_dialog_title">Pakket al geïnstalleerd</string>
     <string name="gif_replace_dialog_body">\'%1$s\' is al geïnstalleerd. Vervangen door het geselecteerde bestand? (Een opnieuw gebouwd pakket opnieuw importeren werkt de GIF\'s bij.)</string>
     <string name="gif_replace_dialog_confirm">Vervangen</string>
+    <string name="pack_share_confirm_title">Dit pakket importeren?</string>
+    <string name="pack_share_confirm_body_language">Een andere app heeft een taalpakket naar CleverKeys gestuurd: %1$s. Importeer het alleen als je de herkomst vertrouwt.</string>
+    <string name="pack_share_confirm_body_voice">Een andere app heeft een spraakpakket naar CleverKeys gestuurd: %1$s. Importeer het alleen als je de herkomst vertrouwt.</string>
+    <string name="pack_share_confirm_body_gif">Een andere app heeft een GIF-pakket naar CleverKeys gestuurd: %1$s. Importeer het alleen als je de herkomst vertrouwt.</string>
+    <string name="pack_share_confirm_replaces">Het vervangt het geïnstalleerde pakket %1$s.</string>
+    <string name="pack_share_confirm_import">Importeren</string>
     <string name="gif_toast_pack_removed">GIF-pakket verwijderd</string>
     <string name="gif_toast_all_removed">Alle GIF-gegevens verwijderd</string>
     <string name="privacy_error_loading_data">Fout bij laden van gegevens: %1$s</string>
@@ -1497,15 +1547,12 @@
     <string name="backup_headless_init_failed">Fout bij initialiseren: %1$s</string>
     <string name="backup_headless_no_password">Stel eerst een back-upwachtwoord in via Instellingen → Back-up &amp; herstel</string>
     <string name="backup_headless_throttled">Back-upactie vertraagd – probeer het zo opnieuw</string>
+    <string name="backup_intents_message">Deze back-up voegt toetsen toe die andere apps starten. Als je op deze toetsen drukt, worden de volgende intents gestart. Importeer alleen als je de herkomst van deze back-up vertrouwt.</string>
+    <string name="backup_intents_import">Toch importeren</string>
+    <string name="backup_intents_declined">Importeren geannuleerd. Er is niets gewijzigd.</string>
     <string name="backup_headless_plaintext_rejected">Import mislukt: onversleutelde back-ups worden niet geaccepteerd via automatisering – gebruik de importknop in de app</string>
     <string name="backup_headless_invalid_base64">Ongeldige base64-gegevens: %1$s</string>
-    <string name="backup_headless_failure_label">%1$s (%2$s)</string>
-    <string name="backup_headless_reason_malformed">ongeldige back-upgegevens</string>
     <string name="backup_headless_reason_unreadable">bestand niet leesbaar</string>
-    <string name="backup_headless_reason_access_denied">toegang geweigerd</string>
-    <string name="backup_headless_reason_io">I/O-fout</string>
-    <string name="backup_headless_reason_invalid_input">ongeldige invoer</string>
-    <string name="backup_headless_reason_see_logcat">zie logcat</string>
     <string name="backup_headless_result_with_path">%1$s: %2$s</string>
     <string name="backup_headless_dict_exported">Woordenboeken geëxporteerd: %1$d aangepast + %2$d uitgeschakeld</string>
     <string name="backup_headless_dict_export_failed">Woordenboekexport mislukt: %1$s</string>
@@ -1795,7 +1842,7 @@
     <string name="action_type_key_event">Toetsgebeurtenis</string>
     <string name="action_type_key_event_desc">Ruwe toetsgebeurtenis verzenden (geavanceerd)</string>
     <string name="action_type_intent_desc">Android-intent verzenden (geavanceerd)</string>
-    <string name="action_type_timestamp_desc">Opgemaakte datum/tijd invoegen met een SimpleDateFormat-patroon</string>
+    <string name="action_type_timestamp_desc">Opgemaakte datum/tijd invoegen met een DateTimeFormatter-patroon</string>
     <string name="swipe_direction_north">Noord</string>
     <string name="swipe_direction_northeast">Noordoost</string>
     <string name="swipe_direction_east">Oost</string>
@@ -1809,8 +1856,9 @@
     <string name="short_swipe_intent_no_app">Geen app gevonden voor: %1$s</string>
     <string name="short_swipe_intent_app_not_found">App voor intent niet gevonden</string>
     <string name="short_swipe_intent_permission_denied">Toestemming voor intent geweigerd</string>
+    <string name="short_swipe_intent_termux_refused">Geweigerd door Termux: CleverKeys heeft de Termux-toestemming RUN_COMMAND niet</string>
     <string name="short_swipe_intent_missing_target">Intent moet een actie of een pakketnaam hebben</string>
-    <string name="short_swipe_intent_package_missing">Pakket niet geïnstalleerd: %1$s</string>
+    <string name="short_swipe_intent_own_app">Een intent kan CleverKeys zelf of de interne acties ervan niet openen. Wijs in plaats daarvan de bijbehorende opdracht toe.</string>
     <string name="short_swipe_intent_uri_no_scheme">Ongeldige URI (schema ontbreekt): %1$s</string>
     <string name="short_swipe_pinned_read_failed">Kon vastgezet item niet lezen</string>
     <string name="intent_preset_open_browser">Browser openen</string>
@@ -2749,6 +2797,9 @@
     <string name="voice_pack_languages">Talen: %1$s</string>
     <string name="voice_pack_license">Licentie: %1$s</string>
     <string name="voice_pack_notice">Licentie en kennisgeving</string>
+    <string name="voice_pack_remove_title">%1$s verwijderen?</string>
+    <string name="voice_pack_remove_body">De bestanden van het pakket worden van dit apparaat verwijderd. Spraakinvoer heeft een spraakpakket nodig. Dit pakket kan later opnieuw worden geïmporteerd.</string>
+    <string name="voice_pack_busy">Er loopt nog een andere import of verwijdering van een spraakpakket. Probeer het opnieuw als die klaar is.</string>
     <string name="voice_pack_unsupported">%1$s vereist een nieuwere versie van CleverKeys en kan niet worden gebruikt.</string>
     <string name="voice_permission_blocked_desc">Microfoontoegang is geblokkeerd voor CleverKeys. Sta die toe in de systeeminstellingen om spraakinvoer te gebruiken.</string>
     <string name="voice_open_app_settings">App-instellingen openen</string>

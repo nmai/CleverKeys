@@ -566,6 +566,19 @@ keys passing and the no-field control), `Keyboard2ViewCustomSwipeDispatchTest`
 (`multiCharacterMacroGoesToTheOpenInlineFieldNotTheApp`, `timestampGoesToTheOpenClipboardEditorNotTheApp`,
 `actionMappingNeverSubmitsTheAppBehindAnInlineField`).
 
+## Modifiers with macros, custom swipes and inline chords (2026-12-24)
+
+- **Inline chords:** only Ctrl (with or without Shift) runs a shortcut in an inline field. Any chord
+  with Alt or Meta is swallowed (`handleInlineShortcut`).
+- **Custom short swipes** press their key with the user's modifiers, as a layout subkey does
+  (`IPointerEventHandler.onCustomShortSwipe(mapping, mods)`): locked Shift + a custom Home selects.
+  Auto-capitalisation's Shift is left out (`Pointers.userModifiers`).
+- **Macros** (`KeyEventHandler.MacroSession`): steps are 33 ms apart. Until the last running macro
+  ends, the user's modifiers stay up (`mods_changed` only remembers them) and auto-capitalisation is
+  paused once for all of them. The macro stops when another APP's field starts (unless a step was an
+  intent). Another field of the same app does not stop it: a Tab step, one-time-code boxes and apps
+  that restart their own field all change it on purpose. Tests: `ModifierKeyEventMetaStateTest`.
+
 ## Editor commands: case, share, process text, word/line (2026-10-17)
 
 From docs/research/2026-10-15-ime-editor-actions.md §4.2, all in `handleEditingKey`:
@@ -736,7 +749,12 @@ with the keyboard's own rules: active inline field (`KeyEventHandler.activeInlin
 PASSWORD (refused); `TerminalUtils.isTerminalApp` → BLIND (commitText of confirmed words only, no
 composing span, no read); else TEXT (composing tail + `commitText` of stable words). The pure
 `stt.VoiceTextPlanner` decides the ops (spacing/case from the text before the caret, read once;
-cancel = ClearComposing only). `onStartInputView`/`onFinishInputView`/`onWindowHidden` cancel.
+cancel = ClearComposing only). `onFinishInputView`/`onWindowHidden` cancel; `onStartInput` of a new
+editor and `onStartInputView` end it without a write. Each period is bound to the field it started in
+(`VoiceHost.fieldToken`), and what the user does meanwhile is reported to the controller: edits
+through `KeyEventHandler.onUserEdit` (a new key path that edits the app must go through
+`onUserEditStarting`, or the edit replaces the underlined words), swipes, selections, and inline
+fields opening or closing (spec FR-8, "Threads and the microphone").
 Dictation does not learn (it never enters `sendText`). Spec: `docs/specs/voice-input.md`.
 
 ## Inline fields and auto-capitalisation (2026-11-30, r37)
@@ -837,6 +855,24 @@ Rules, each pinned in `ModifierKeyEventMetaStateTest`:
 - a modifier still held or locked when the field closes goes DOWN to the app before the next key
   (`showAppTheHeldModifiers`, run by `updateMetaState` at each modifier change and key);
 - a system or media key sent from behind the field carries `appMetaState`.
+
+**Chords the keyboard makes itself (2026-12-24).** `send_key_down_up(keyCode, metaState)` with a
+modifier the app has not seen go down (terminal word delete Ctrl+W, undo Ctrl+Z, select-word Ctrl+Shift+Right)
+presses it before the key and releases it after, in `MetaKey` order and reversed:
+`Ctrl↓ W↓ W↑ Ctrl↑`, the same four events a tapped Ctrl then `w` gives. A modifier the app already
+saw (held, latched, locked: in `appMetaState`) gets no second DOWN and no early UP. One it saw that
+the chord does NOT have is released around the chord and pressed again (2026-12-25): with Shift
+locked, Undo is `Shift↑ Ctrl↓ Z↓ Z↑ Ctrl↑ Shift↓`, else a remote desktop reads Ctrl+Shift+Z, a redo.
+A call with meta state 0 is still two events, a held Shift left alone. Do not release held modifiers
+around such a plain key: it would put Shift UP/DOWN pairs around every terminal Backspace.
+
+**Backspace with only Shift on goes out plain (2026-12-26).** Compose's text field ignores
+Shift+Backspace, so with auto-capitalisation's Shift on after `abc. ` the first press did nothing.
+Ordinary editors get DEL with meta state 0 (auto-capitalisation then also sees a deletion);
+terminals, blind fields and Ctrl/Alt chords keep Shift.
+
+**A deleted selection moves only its END** ((0,5)→(0,0)): ask `InputCoordinator.leavesCaretToSync`,
+never `oldSelStart != newSelStart`, whether the typed word must be read again.
 
 ## Compose/navigation tap lifecycle (GH #188, 2026-10-05)
 

@@ -269,6 +269,7 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "next_word_use_learned_incognito" to PrefValue.Bool(Defaults.NEXT_WORD_USE_LEARNED_INCOGNITO),
     "completions_use_learned_incognito" to PrefValue.Bool(Defaults.COMPLETIONS_USE_LEARNED_INCOGNITO),
     // Task B Tier 2: opt-in suggestion origin markers
+    "suggestion_bar_scores" to PrefValue.Bool(Defaults.SUGGESTION_BAR_SCORES),
     "suggestion_provenance_markers" to PrefValue.Bool(Defaults.SUGGESTION_PROVENANCE_MARKERS),
     "privacy_collect_swipe" to PrefValue.Bool(Defaults.PRIVACY_COLLECT_SWIPE),
     "privacy_collect_performance" to PrefValue.Bool(Defaults.PRIVACY_COLLECT_PERFORMANCE),
@@ -324,7 +325,7 @@ internal fun lookupDefault(key: String): PrefValue? = SETTINGS_DEFAULTS[key]
  */
 internal fun lookupStorageType(key: String): PrefValue? = lookupDefault(key) ?: when {
     key == "clipboard_custom_rules_uri" -> PrefValue.Str("")
-    key in KeyboardHeightPrefs.UNFOLDED_KEYS -> PrefValue.IntV(0)
+    key in KeyboardHeightPrefs.UNFOLDED_KEYS || key in MarginPrefKeys.UNFOLDED_KEYS -> PrefValue.IntV(0)
     // `ExtraKeysPreference.prefKeyOfKeyName` prefix, spelled out: that class is an Android
     // PreferenceCategory and this file runs in pure-JVM tests.
     key.startsWith("extra_key_") -> PrefValue.Bool(false)
@@ -349,7 +350,8 @@ internal val NON_DEFAULTED_KEYS: Set<String> = setOf(
     // (KeyboardHeightPrefs), so Reset removes them and never seeds a value.
     KeyboardHeightPrefs.PORTRAIT_UNFOLDED,
     KeyboardHeightPrefs.LANDSCAPE_UNFOLDED,
-)
+    // Inner-screen margins, the same rule (MarginPrefKeys): Reset left them behind (M-51).
+) + MarginPrefKeys.UNFOLDED_KEYS
 
 /**
  * Keys of [SETTINGS_DEFAULTS] whose ABSENCE is a state of its own: the device gives them a value

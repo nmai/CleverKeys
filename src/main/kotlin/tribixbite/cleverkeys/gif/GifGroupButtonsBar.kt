@@ -38,7 +38,8 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LayoutParams(
                 LayoutParams.WRAP_CONTENT,
-                LayoutParams.WRAP_CONTENT
+                // Fills the bar where it is taller than a tab (beside the search field in landscape).
+                LayoutParams.MATCH_PARENT
             )
         }
 
@@ -47,7 +48,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
             GifGroupButton(context, GifCategory.RECENTLY_USED),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.MATCH_PARENT
             ).apply {
                 width = dpToPx(44)
             }
@@ -58,7 +59,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
             GifGroupButton(context, GifCategory.ALL),
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.MATCH_PARENT
             ).apply {
                 width = dpToPx(44)
             }
@@ -70,7 +71,7 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
                 GifGroupButton(context, category),
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    LinearLayout.LayoutParams.MATCH_PARENT
                 ).apply {
                     width = dpToPx(44)
                 }
@@ -86,6 +87,15 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
      */
     fun setOnCategorySelectedListener(listener: () -> Unit) {
         this.onCategorySelected = listener
+    }
+
+    /** Draw the tabs in a runtime theme's key and label colours; 0 leaves the XML theme's. */
+    fun applyRuntimeTheme(background: Int, textColor: Int) {
+        for (i in 0 until buttonContainer.childCount) {
+            val tab = buttonContainer.getChildAt(i) as? Button ?: continue
+            if (background != 0) tab.setBackgroundColor(background)
+            if (textColor != 0) tab.setTextColor(textColor)
+        }
     }
 
     private fun dpToPx(dp: Int): Int {
@@ -120,17 +130,20 @@ class GifGroupButtonsBar(context: Context, attrs: AttributeSet) : HorizontalScro
 
         init {
             text = EmojiCompatGlyphs.process(category.icon)
-            contentDescription = category.displayName
-            setOnTouchListener(this)
-        }
-
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            if (tapDetector.feed(event.action, event.x, event.y)) {
+            contentDescription = context.getString(category.labelRes)
+            // TalkBack, Switch Access and a keyboard click the tab; only a finger touches it.
+            isFocusable = true
+            setOnClickListener {
                 // Notify search clear callback
                 onCategorySelected?.invoke()
                 // Notify category change callback
                 onCategoryChanged?.invoke(category)
             }
+            setOnTouchListener(this)
+        }
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            if (tapDetector.feed(event.action, event.x, event.y)) performClick()
             return true
         }
     }

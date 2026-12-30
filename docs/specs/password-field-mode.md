@@ -9,7 +9,8 @@ Password field mode disables predictions/autocorrect and provides a visibility t
 | File | Class/Function | Purpose |
 |------|----------------|---------|
 | `src/main/kotlin/tribixbite/cleverkeys/SuggestionBar.kt` | Password mode UI | RelativeLayout, eye toggle, text display |
-| `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt` | `isPasswordField()` | Password field detection |
+| `src/main/kotlin/tribixbite/cleverkeys/SuggestionBar.kt` | `SuggestionBar.isPasswordField()` (companion) | Password field detection |
+| `src/main/kotlin/tribixbite/cleverkeys/SuggestionHandler.kt` | `setPasswordMode()` | Prediction bypass while the field is a password field |
 | `src/main/kotlin/tribixbite/cleverkeys/CleverKeysService.kt` | Password mode wiring | InputConnectionProvider, field detection |
 | `res/drawable/ic_visibility.xml` | Eye icon | Material Design eye (visible state) |
 | `res/drawable/ic_visibility_off.xml` | Eye with slash | Material Design eye (hidden state) |
@@ -73,7 +74,8 @@ fun isPasswordField(info: EditorInfo?): Boolean {
 When in password mode:
 - Word predictions are disabled
 - Autocorrect is disabled
-- Swipe typing predictions are disabled
+- Swipe typing is disabled: a swipe types its first letter only, unless "Swipe on Password Fields"
+  (`swipe_on_password_fields`, default off, Settings → Swipe Typing) is on
 - SuggestionHandler bypasses all prediction logic
 
 ### Eye Toggle UI
@@ -97,8 +99,8 @@ SuggestionBar (LinearLayout)
 ```
 
 **Icon States:**
-- Hidden: `ic_visibility_off.xml` - Eye with slash, `theme.subLabelColor` (gray)
-- Visible: `ic_visibility.xml` - Open eye, `theme.activatedColor` (cyan/accent)
+- Hidden: `ic_visibility_off.xml` - Eye with slash, `theme.suggestionSecondaryTextColor` (gray fallback)
+- Visible: `ic_visibility.xml` - Open eye, `theme.suggestionHighConfidenceColor` (cyan fallback)
 
 **Password Display:**
 - Hidden: Shows bullet dots `●●●●●●●●` with letter spacing `0.15f`
@@ -163,7 +165,14 @@ val height = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 40f,
     context.resources.displayMetrics).toInt()
 ```
 
-Padding is restored when autofill mode exits via `clearInlineAutofillView()`.
+When the chips go (`clearInlineAutofillView()`), a normal field gets its 8 dp padding back. A password
+field keeps padding 0 and gets its password text and eye toggle back (`restorePasswordModeViews()`):
+the chips had replaced them. The chips go on the platform's empty response, when the field is left
+(`onFinishInputView`, password mode included) and when the next password field starts without the old
+one's view being finished (Chrome's input restart, `setPasswordMode(true)` again); the platform
+sends the new field's own chips after its input view starts. With no suggestion bar yet,
+`onInlineSuggestionsResponse` answers false. With predictions and swipe typing off, see "Strip
+height" in `suggestion-bar-content-pane.md`.
 
 ### Security Considerations
 

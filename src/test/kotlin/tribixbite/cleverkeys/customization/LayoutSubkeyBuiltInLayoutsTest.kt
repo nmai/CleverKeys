@@ -106,22 +106,26 @@ class LayoutSubkeyBuiltInLayoutsTest {
     @Test
     fun layoutValuesOfTheCatalogueReadBackAsTheSameKey() {
         // Every command a layout can hold (XmlAttributeMapper.layoutValue non-null) parses back to
-        // the key the catalogue names — a name-only command is refused instead of typing its name.
+        // the key the catalogue names, showing the mapping's label (L-22, 2026-12-24) — a name-only
+        // command is refused instead of typing its name.
         val xml = "<keyboard><row><key key0=\"a\"/></row></keyboard>"
         for (cmd in CommandRegistry.ALL_COMMANDS) {
             val mapping = ShortSwipeMapping("a", SwipeDirection.N, "x", ActionType.COMMAND, cmd.name)
             val value = XmlAttributeMapper.layoutValue(mapping) ?: continue
             val parsed = KeyboardData.load_string_exn(LayoutSubkeyXml.setSubkey(xml, 0, 0, SwipeDirection.N, value))
             assertWithMessage(cmd.name).that(parsed.rows[0].keys[0].keys[SwipeDirection.N.subLabelIndex])
-                .isEqualTo(KeyValue.getSpecialKeyByName(cmd.name))
+                .isEqualTo(KeyValue.getSpecialKeyByName(cmd.name)!!.let { key ->
+                    // A name with a backslash (`\t`) cannot follow a label: the parser drops it there.
+                    key.withSymbol("x").takeIf { it.getKind() == key.getKind() && '\\' !in cmd.name } ?: key
+                })
         }
         assertThat(XmlAttributeMapper.layoutValue(
             ShortSwipeMapping("a", SwipeDirection.N, "1", ActionType.COMMAND, "paste_pinned_1")
         )).isNull()
-        // Since 2026-10-30 an intent can live in a layout: KeyEventHandler starts the string key
+        // Since 2026-10-30 an intent can live in a layout: KeyEventHandler starts the intent key
         // `label:intent:'…'` parses to (KeyEventHandlerLayoutIntentTest).
         val intent = readBack(ShortSwipeMapping("a", SwipeDirection.N, "x", ActionType.INTENT, "{}"))!!
-        assertThat(intent.getMacro().single().getString()).isEqualTo(IntentDefinition.INTENT_PREFIX + "{}")
+        assertThat(intent.getIntentFormat().json).isEqualTo("{}")
     }
 
     /** [mapping]'s layout value written into a one-key layout and read back by the parser. */

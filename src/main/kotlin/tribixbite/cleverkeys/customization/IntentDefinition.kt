@@ -17,18 +17,20 @@ data class IntentDefinition(
     val className: String? = null,
     val extras: Map<String, String>? = null
 ) {
+    /** This intent as the JSON a short swipe stores, or null when that is longer than [maxChars]. */
+    fun serializedJsonOrNull(maxChars: Int = ShortSwipeMapping.MAX_ACTION_LENGTH): String? =
+        toJson().takeIf { it.length <= maxChars }
+
+    /** The JSON a short swipe stores for this intent. */
+    fun toJson(): String = com.google.gson.Gson().toJson(this)
+
     companion object {
         /**
-         * Prefix used by KeyValueParser to mark intent JSON in KeyValue strings.
-         * When a layout XML contains `label:intent:'json'` (Export XML of an INTENT short swipe),
-         * parsing produces a string key with this prefix prepended; `KeyEventHandler` starts the
-         * intent when that key is pressed instead of typing it ([layoutIntentJson]).
+         * What marked an intent inside a text key before intents had a key kind of their own
+         * ([tribixbite.cleverkeys.KeyValue.Kind.Intent]). Never saved or exported, and no longer
+         * read: text starting with it is ordinary text, and the tests pin that it is only typed.
          */
         const val INTENT_PREFIX = "__intent__:"
-
-        /** The intent JSON a layout key's string [value] carries, or null when it is ordinary text. */
-        fun layoutIntentJson(value: String): String? =
-            if (value.startsWith(INTENT_PREFIX)) value.substring(INTENT_PREFIX.length) else null
 
         /**
          * Parse an IntentDefinition from JSON with null-safety.
@@ -59,6 +61,83 @@ data class IntentDefinition(
         }
 
         /**
+         * [value] as the type the receiving app reads for the extra [key]. Every extra is stored
+         * as text and sent as a string, except the ones Termux's `RunCommandService` reads as a
+         * string array or a boolean (a string there is ignored): its arguments are split at
+         * commas, `\,` being a comma inside an argument, as `am --esa` writes them.
+         */
+        internal fun typedExtra(key: String, value: String): Any = when (key) {
+            TERMUX_ARGUMENTS -> splitArguments(value)
+            TERMUX_BACKGROUND, TERMUX_REPLACE_COMMAS -> value.trim().lowercase().toBooleanStrictOrNull() ?: value
+            else -> value
+        }
+
+        private fun splitArguments(value: String): Array<String> =
+            if (value.isEmpty()) emptyArray()
+            else value.split(UNESCAPED_COMMA).map { it.replace("\\,", ",") }.toTypedArray()
+
+        private val UNESCAPED_COMMA = Regex("""(?<!\\),""")
+
+        /** The action Termux's `RunCommandService` answers, and the permission it asks its callers for. */
+        internal const val TERMUX_RUN_COMMAND = "com.termux.RUN_COMMAND"
+        internal const val TERMUX_PERMISSION = "com.termux.permission.RUN_COMMAND"
+
+        private const val TERMUX_ARGUMENTS = "com.termux.RUN_COMMAND_ARGUMENTS"
+        private const val TERMUX_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND"
+        private const val TERMUX_REPLACE_COMMAS =
+            "com.termux.RUN_COMMAND_REPLACE_COMMA_ALTERNATIVE_CHARS_IN_ARGUMENTS"
+
+        /**
+         * Presets that run a Termux command. Not in [PRESET_ENTRIES]: Termux answers only an app
+         * holding `com.termux.permission.RUN_COMMAND`, which this one does not request, so they can
+         * only fail (audit H-29). To offer them once it does, append `+ TERMUX_PRESETS` to that list.
+         */
+        // The "/data/data/com.termux/files/usr/bin/echo" paths below are Termux's OWN
+        // binary path (a foreign package), passed as the RUN_COMMAND_PATH extra to Termux's
+        // RunCommandService. They are intentionally absolute Termux paths — NOT this app's
+        // storage — so Context.getFilesDir() is inapplicable here.
+        @SuppressLint("SdCardPath")
+        internal val TERMUX_PRESETS: List<Preset> = listOf(
+            // Termux background command (runs silently, no visible tab)
+            Preset(
+                R.string.intent_preset_termux_background,
+                IntentDefinition(
+                    name = "Termux Command (Background)",
+                    targetType = IntentTargetType.SERVICE,
+                    action = "com.termux.RUN_COMMAND",
+                    packageName = "com.termux",
+                    className = "com.termux.app.RunCommandService",
+                    extras = mapOf(
+                        "com.termux.RUN_COMMAND_PATH" to "/data/data/com.termux/files/usr/bin/echo",
+                        "com.termux.RUN_COMMAND_ARGUMENTS" to "Hello from CleverKeys",
+                        "com.termux.RUN_COMMAND_BACKGROUND" to "true",
+                        // SESSION_ACTION=0 shows the terminal session tab (required when BACKGROUND=false)
+                        // For background commands it's ignored, but included for documentation
+                        "com.termux.RUN_COMMAND_SESSION_ACTION" to "0"
+                    )
+                )
+            ),
+            // Termux visible tab (opens terminal showing command output)
+            Preset(
+                R.string.intent_preset_termux_visible,
+                IntentDefinition(
+                    name = "Termux Tab (Visible)",
+                    targetType = IntentTargetType.SERVICE,
+                    action = "com.termux.RUN_COMMAND",
+                    packageName = "com.termux",
+                    className = "com.termux.app.RunCommandService",
+                    extras = mapOf(
+                        "com.termux.RUN_COMMAND_PATH" to "/data/data/com.termux/files/usr/bin/echo",
+                        "com.termux.RUN_COMMAND_ARGUMENTS" to "Hello from CleverKeys",
+                        "com.termux.RUN_COMMAND_BACKGROUND" to "false",
+                        // SESSION_ACTION: 0=new tab, 1=new tab (switch), 2=attach to existing
+                        "com.termux.RUN_COMMAND_SESSION_ACTION" to "0"
+                    )
+                )
+            )
+        )
+
+        /**
          * Common intent presets for quick selection, each with its localized chip label.
          *
          * The preset's [IntentDefinition.name] stays the stable English identifier (tests and
@@ -66,11 +145,6 @@ data class IntentDefinition(
          * name field with that localized label. Names already saved in a user's mappings are
          * never rewritten.
          */
-        // The "/data/data/com.termux/files/usr/bin/echo" paths below are Termux's OWN
-        // binary path (a foreign package), passed as the RUN_COMMAND_PATH extra to Termux's
-        // RunCommandService. They are intentionally absolute Termux paths — NOT this app's
-        // storage — so Context.getFilesDir() is inapplicable here.
-        @SuppressLint("SdCardPath")
         val PRESET_ENTRIES: List<Preset> = listOf(
             // Browser
             Preset(
@@ -156,43 +230,6 @@ data class IntentDefinition(
                 IntentDefinition(
                     name = "Web Search",
                     action = "android.intent.action.WEB_SEARCH"
-                )
-            ),
-            // Termux background command (runs silently, no visible tab)
-            Preset(
-                R.string.intent_preset_termux_background,
-                IntentDefinition(
-                    name = "Termux Command (Background)",
-                    targetType = IntentTargetType.SERVICE,
-                    action = "com.termux.RUN_COMMAND",
-                    packageName = "com.termux",
-                    className = "com.termux.app.RunCommandService",
-                    extras = mapOf(
-                        "com.termux.RUN_COMMAND_PATH" to "/data/data/com.termux/files/usr/bin/echo",
-                        "com.termux.RUN_COMMAND_ARGUMENTS" to "Hello from CleverKeys",
-                        "com.termux.RUN_COMMAND_BACKGROUND" to "true",
-                        // SESSION_ACTION=0 shows the terminal session tab (required when BACKGROUND=false)
-                        // For background commands it's ignored, but included for documentation
-                        "com.termux.RUN_COMMAND_SESSION_ACTION" to "0"
-                    )
-                )
-            ),
-            // Termux visible tab (opens terminal showing command output)
-            Preset(
-                R.string.intent_preset_termux_visible,
-                IntentDefinition(
-                    name = "Termux Tab (Visible)",
-                    targetType = IntentTargetType.SERVICE,
-                    action = "com.termux.RUN_COMMAND",
-                    packageName = "com.termux",
-                    className = "com.termux.app.RunCommandService",
-                    extras = mapOf(
-                        "com.termux.RUN_COMMAND_PATH" to "/data/data/com.termux/files/usr/bin/echo",
-                        "com.termux.RUN_COMMAND_ARGUMENTS" to "Hello from CleverKeys",
-                        "com.termux.RUN_COMMAND_BACKGROUND" to "false",
-                        // SESSION_ACTION: 0=new tab, 1=new tab (switch), 2=attach to existing
-                        "com.termux.RUN_COMMAND_SESSION_ACTION" to "0"
-                    )
                 )
             )
         )

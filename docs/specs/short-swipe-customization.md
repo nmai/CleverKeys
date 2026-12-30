@@ -1,7 +1,7 @@
 # Short Swipe Customization
 
 > **Status (2026-10-23):** API blocks below re-transcribed from `customization/` at HEAD
-> (6 `ActionType`s, `CustomShortSwipeExecutor(context)`, 246 commands / 21 categories (2026-11-29) / 12 presets).
+> (6 `ActionType`s, `CustomShortSwipeExecutor(context)`, 246 commands / 21 categories (2026-11-29) / 10 intent presets).
 >
 > Canonical public documentation: [per-key actions guide](../wiki/customization/per-key-actions.md)
 > and [paired specification](../wiki/specs/customization/per-key-actions-spec.md).
@@ -33,9 +33,9 @@ Short Swipe Customization allows users to fully customize the 8-direction swipe 
 | `src/main/kotlin/tribixbite/cleverkeys/customization/CommandRouting.kt` | `CommandRouting.editingValue` | which COMMAND names are editing keys owned by `KeyEventHandler.handleEditingKey` |
 | `src/main/kotlin/tribixbite/cleverkeys/customization/XmlAttributeMapper.kt` | `XmlAttributeMapper` | XML round-trip for all action types incl. INTENT |
 | `src/main/kotlin/tribixbite/cleverkeys/KeyValueParser.kt` | `parseIntentKeydef()` | Parses `intent:'json'` from layout XML |
-| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | short-swipe branch of `onTouchUp` (`:534-544`), `resolveShortSwipe` scan (`:920-930`), `executeCustomShortSwipe` (`:948`) | `_customSwipeManager.getMapping(keyCode, dir)` is checked before built-in subkeys |
-| `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `onCustomShortSwipe(mapping)` (`:1088`), `drawCustomSubLabel` (`:2135`) | routes editing commands / templates through `KeyEventHandler`, everything else to the executor; draws the custom sublabel |
-| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `handleEditingKey`, `handlePaste`, `execute_template` (`:1330`) | the one implementation of editing commands and templates |
+| `src/main/kotlin/tribixbite/cleverkeys/Pointers.kt` | short-swipe branch of `onTouchUp` (`:922-930`), the ±1 scan `resolveNearestShortSwipe` (`:1404`), `executeCustomShortSwipe` (`:1437`) | `_customSwipeManager.getMapping(keyCode, dir)` is checked before built-in subkeys |
+| `src/main/kotlin/tribixbite/cleverkeys/Keyboard2View.kt` | `onCustomShortSwipe(mapping, mods)` (`:1288`), `drawCustomSubLabel` (`:2896`) | routes editing commands / templates through `KeyEventHandler`, everything else to the executor; draws the custom sublabel |
+| `src/main/kotlin/tribixbite/cleverkeys/KeyEventHandler.kt` | `handleEditingKey`, `handlePaste`, `execute_template` (`:1756`) | the one implementation of editing commands and templates |
 
 ## Architecture
 
@@ -69,7 +69,7 @@ Settings UI
        v (if INTENT)
 +----------------------------------+
 | IntentDefinition.parseFromGson() | -- Null-safe JSON deserialization
-| validateIntent()                 | -- URI scheme, package existence
+| validateIntent()                 | -- URI scheme, not this app
 | context.startActivity/Service/   | -- Dispatch by IntentTargetType
 |   sendBroadcast                  |
 +----------------------------------+
@@ -101,7 +101,7 @@ enum class ActionType(@StringRes val displayNameRes: Int, @StringRes val descrip
     COMMAND,    // actionValue = command name (CommandRegistry / legacy AvailableCommand)
     KEY_EVENT,  // actionValue = key event code
     INTENT,     // actionValue = JSON-serialized IntentDefinition
-    TIMESTAMP,  // actionValue = SimpleDateFormat pattern, formatted at execution
+    TIMESTAMP,  // actionValue = timestamp pattern (TimestampFormatter), formatted at execution
     TEMPLATE,   // actionValue = dynamic template; run by KeyEventHandler.execute_template, never by the executor
 }
 ```
@@ -116,7 +116,7 @@ data class ShortSwipeMapping(
     val keyCode: String,           // Key identifier (e.g., "a", "e", "shift")
     val direction: SwipeDirection, // One of 8 directions
     val displayText: String,       // Max 4 chars for visual display
-    val actionType: ActionType,    // TEXT, COMMAND, KEY_EVENT, or INTENT
+    val actionType: ActionType,    // one of the six ActionType values
     val actionValue: String,       // Text content, command name, keycode, or JSON IntentDefinition
     val useKeyFont: Boolean = false // Use special_font.ttf for icons
 )
@@ -139,9 +139,9 @@ File: `short_swipe_customizations.json`
     },
     "t": {
       "N": {
-        "displayText": "term",
+        "displayText": "wifi",
         "actionType": "INTENT",
-        "actionValue": "{\"name\":\"Termux Command\",\"targetType\":\"SERVICE\",\"action\":\"com.termux.RUN_COMMAND\",\"packageName\":\"com.termux\",\"className\":\"com.termux.app.RunCommandService\",\"extras\":{\"com.termux.RUN_COMMAND_PATH\":\"/data/data/com.termux/files/usr/bin/echo\",\"com.termux.RUN_COMMAND_ARGUMENTS\":\"Hello\",\"com.termux.RUN_COMMAND_BACKGROUND\":\"true\"}}",
+        "actionValue": "{\"name\":\"Wi-Fi Settings\",\"action\":\"android.settings.WIFI_SETTINGS\"}",
         "useKeyFont": false
       }
     }
@@ -213,6 +213,12 @@ Storage is `filesDir/short_swipe_customizations.json`; writes are suspend functi
 in-memory cache is what `Pointers` reads on every short swipe (see `settings-layout-integration.md`
 for the cache + change-listener model).
 
+The file is read entry by entry (`StoredShortSwipes`): one this version cannot use (an unknown
+direction, a missing field, a value over its limit) is left out of the mappings, kept as stored and
+written back on every save until a mapping takes its key and direction or Reset All. A file that
+cannot be read as a whole is copied to `short_swipe_customizations.json.corrupt` (`-2`, `-3` … when
+that exists) before the first save. A save replaces the file in one step.
+
 ### CustomShortSwipeExecutor
 
 ```kotlin
@@ -238,7 +244,7 @@ resolved through the legacy `AvailableCommand` enum, then `CommandRegistry.getBy
 ### Terminal-Aware Paste
 
 `paste` is an editing command, so a custom short swipe reaches `KeyEventHandler.handlePaste`
-(`KeyEventHandler.kt:~757`), the same path as the paste key. There is no Ctrl+V: terminal-style
+(`KeyEventHandler.kt:1100`), the same path as the paste key. There is no Ctrl+V: terminal-style
 editors (Termux, ConnectBot, and BLIND remote fields such as RustDesk — `isTerminalStyleEditor()`,
 backed by `TerminalUtils.editorKind`) get `pasteFromSystemClipboard()`, which reads the OS clip
 and commits its text through the `InputConnection`; every other editor gets
@@ -253,8 +259,7 @@ Five commands (`paste_pinned_1` through `paste_pinned_5`) allow direct insertion
 
 ```kotlin
 // Category.CLIPBOARD entries in CommandRegistry
-Command("paste_pinned_1", "Paste Pin #1", "Insert 1st pinned clipboard entry", Category.CLIPBOARD,
-    keywords = listOf("pin", "pinned", "clipboard", "paste", "1", "first")),
+Command("paste_pinned_1", R.string.cmd_paste_pinned_1, R.string.cmd_paste_pinned_1_desc, Category.CLIPBOARD, …),
 // ... through paste_pinned_5
 ```
 
@@ -264,12 +269,13 @@ Command("paste_pinned_1", "Paste Pin #1", "Insert 1st pinned clipboard entry", C
 private fun executePastePinned(commandName: String, inputConnection: InputConnection): Boolean {
     val index = commandName.removePrefix("paste_pinned_").toIntOrNull()
     if (index == null || index < 1) return false
+    // refused while the device is locked (DirectBootManager): the clipboard pane is closed there too
 
     val db = ClipboardDatabase.getInstance(context)
     val pinnedEntries = db.getPinnedEntries()
 
     if (index > pinnedEntries.size) {
-        showToast("Pinned entry #$index not found (${pinnedEntries.size} pinned)")
+        showToast(/* R.plurals.short_swipe_pinned_entry_missing: index and pinned count */)
         return false
     }
 
@@ -281,7 +287,7 @@ private fun executePastePinned(commandName: String, inputConnection: InputConnec
 
 Key implementation details:
 - Uses `ClipboardDatabase.getInstance(context)` singleton to access the clipboard database
-- `getPinnedEntries()` returns entries ordered by timestamp DESC (most recently pinned first)
+- `getPinnedEntries()` returns entries in the pinned tab's order (`position` ASC, then id; `ClipboardDatabase.kt`)
 - Index is 1-based in the command name, converted to 0-based for list access
 - Graceful failure: shows a toast with the actual pinned count if the index exceeds available entries
 - All exceptions caught and surfaced as a toast ("Failed to read pinned entry"), never crashes
@@ -347,12 +353,12 @@ object CommandRegistry {
 }
 ```
 
-Search over names, localized descriptions and keywords is done by the palette UI
-(`CommandPaletteDialog`), not by a `CommandRegistry.search` function.
+Search over names, localized names and descriptions, and keywords is `CommandRegistry.search` /
+`searchRanked` (internal; the palette UI `CommandPaletteDialog` supplies the localized text).
 
 ## Intent Action Type
 
-The INTENT action type allows users to fire Android Intents directly from a swipe gesture. This enables launching apps, starting services, sending broadcasts, and integrating with automation tools like Termux.
+The INTENT action type allows users to fire Android Intents directly from a swipe gesture. This enables launching apps, starting services and sending broadcasts.
 
 ### IntentDefinition
 
@@ -402,7 +408,7 @@ Before execution, `CustomShortSwipeExecutor.validateIntent()` checks:
 | Check | Rule |
 |-------|------|
 | Action or package | Must have at least one of `action` or `packageName` |
-| Package installed | If `packageName` set, verify via `PackageManager.getPackageInfo()` |
+| Not CleverKeys itself | `packageName` is not this app, `className` and `action` do not start with one of its package names (either build). An intent to itself also reaches components closed to other apps, and a definition may come from somebody else's layout file |
 | URI scheme | If `data` set, `Uri.parse()` result must have a non-blank scheme |
 
 Note: `Uri.parse()` on Android never throws; it silently produces an opaque URI. The scheme check catches malformed URIs like `"not a uri"`.
@@ -420,11 +426,21 @@ when {
 ```
 
 Dispatch by target type:
-- **ACTIVITY**: `context.startActivity(intent)` with `FLAG_ACTIVITY_NEW_TASK`. Pre-checks `resolveActivity()` unless an explicit component is set.
-- **SERVICE**: `context.startService(intent)`.
+- **ACTIVITY**: `context.startActivity(intent)` with `FLAG_ACTIVITY_NEW_TASK`; `ActivityNotFoundException` becomes a message. There is no pre-check: since Android 11 `resolveActivity()` and `getPackageInfo()` report every app outside the manifest's `<queries>` as missing, while `startActivity()` reaches it.
+- **SERVICE**: `context.startService(intent)`; a `null` result (no such service, or not visible to this app) is reported as "app not found".
 - **BROADCAST**: `context.sendBroadcast(intent)`.
 
-### Intent Presets (12 built-in, `IntentDefinition.PRESET_ENTRIES`)
+Extras are stored as text and sent as strings, except the three `com.termux.RUN_COMMAND_*` ones
+Termux reads as a string array (`ARGUMENTS`, split at commas, `\,` for a literal comma) or a
+boolean (`BACKGROUND`, `REPLACE_COMMA_ALTERNATIVE_CHARS_IN_ARGUMENTS`): `IntentDefinition.typedExtra`.
+
+Termux commands do not run in 2.0. Termux protects `RunCommandService` with the permission
+`com.termux.permission.RUN_COMMAND`, which this app does not request (nor `com.termux` in
+`<queries>`), so the two Termux presets are not offered (`IntentDefinition.TERMUX_PRESETS`; once the
+permission is requested, append them to `PRESET_ENTRIES`). A mapping saved earlier, or typed by hand,
+is still sent; its failure is reported as the missing permission.
+
+### Intent Presets (10 built-in, `IntentDefinition.PRESET_ENTRIES`)
 
 | Preset | Target | Action | Use Case |
 |--------|--------|--------|----------|
@@ -438,8 +454,6 @@ Dispatch by target type:
 | Open Camera | ACTIVITY | `IMAGE_CAPTURE` | Launch camera |
 | Open Maps | ACTIVITY | `VIEW` (geo:) | Open maps with query |
 | Web Search | ACTIVITY | `WEB_SEARCH` | Web search |
-| Termux Command (Background) | SERVICE | `RUN_COMMAND` | Execute a Termux CLI command in the background |
-| Termux Tab (Visible) | SERVICE | `RUN_COMMAND` | Run a Termux command in a visible session |
 
 ### XML Round-Trip (Layout Import/Export)
 
@@ -450,10 +464,14 @@ Intent mappings are written into layout XML (Export XML, modified layout copies)
 Open:intent:'{"name":"Open Browser","action":"android.intent.action.VIEW","data":"https://google.com"}'
 ```
 
-`KeyValueParser.parseIntentKeydef()` reads it as a string key carrying `IntentDefinition.INTENT_PREFIX`
-(`__intent__:`) + the JSON; when that key is pressed `KeyEventHandler` starts the intent through
+`KeyValueParser.parseIntentKeydef()` reads it as a `KeyValue.Kind.Intent` key holding the JSON; when
+that key is pressed `KeyEventHandler` starts the intent through
 `CustomShortSwipeExecutor.executeIntent` (the custom short swipe's implementation) and types nothing
-(`KeyEventHandlerLayoutIntentTest`, 2026-10-30; before, the key typed `__intent__:{…}`). Without the
+(`KeyEventHandlerLayoutIntentTest`). Only this syntax makes such a key: text is always typed, also
+text beginning `__intent__:`, which marked an intent inside a text key from 2026-10-30 to
+2026-12-24. Before Layout Manager's editor saves a layout with intents it did not have when opened
+(anywhere in the file, `LayoutIntents`), it lists them and asks; a backup import does the same for
+the intents it would add (profile_system_restoration.md). Without the
 `label:` prefix the parser reads `intent:'…'` as a key LABELLED "intent" that types the JSON — the
 form Export XML wrote before 2026-10-30 (profile_system_restoration.md "Export XML values").
 
@@ -473,7 +491,7 @@ fun getIntentDefinition(): IntentDefinition? {
 }
 ```
 
-The `actionValue` for INTENT mappings is a JSON string capped at `MAX_ACTION_LENGTH` (4096 chars).
+The `actionValue` for INTENT mappings is a JSON string of at most `MAX_ACTION_LENGTH` (4096 chars). A longer one is refused, not cut: the intent editor says so and disables Save.
 
 ## Implementation Details
 
@@ -482,7 +500,7 @@ The `actionValue` for INTENT mappings is a JSON string capped at `MAX_ACTION_LEN
 Custom mappings are checked before built-in subkeys:
 
 ```kotlin
-// Pointers.kt:534-544 (onTouchUp, short-swipe branch) — abridged
+// Pointers.kt:922-930 (onTouchUp, short-swipe branch) — abridged
 val swipeDir = directionToSwipeDirection(direction)          // 16 → 8 directions
 val keyCode = ptr.key.keys[0]?.getString() ?: ""
 val customMapping = _customSwipeManager.getMapping(keyCode, swipeDir)
@@ -526,7 +544,7 @@ runtime key code except where a mapping made since the reset holds the same key 
 and no undo (Saga finding, todo item 31). Tests: `ShortSwipeResetUndoTest` (pure),
 `ShortSwipeChangeListenerTest.resetAllCanBeUndone` (mock: persisted, listeners notified).
 
-The forgiving ±1 scan that resolves built-in subkeys (`resolveShortSwipe`, `Pointers.kt:920-930`)
+The forgiving ±1 scan that resolves built-in subkeys (`resolveNearestShortSwipe`, `Pointers.kt:1404`)
 also checks a custom mapping at each scanned direction, in the same 0, −1, +1 order.
 
 ### Modifier Key Support
@@ -538,13 +556,13 @@ modifier gating), which is deliberate; built-in subkeys go through `modifyKey(�
 
 Custom mappings can use `special_font.ttf` for icon display:
 
-`Keyboard2View.drawCustomSubLabel(…, useKeyFont, …)` (`Keyboard2View.kt:2135`) uses the same base
+`Keyboard2View.drawCustomSubLabel(…, useKeyFont, …)` (`Keyboard2View.kt:2896`) uses the same base
 size and factors as layout sublabels (`drawSubLabel`); `useKeyFont` only selects the paint
 (`tc_key.sublabel_paint(useKeyFont, color, textSize, alpha)`), i.e. `special_font.ttf` for icons.
 
 ### Direction Zone Colors (UI)
 
-The customization UI uses distinct colors for each direction:
+The customization UI tints each direction zone (`ShortSwipeCustomizationActivity.kt:891-898`, each colour at alpha 0x40):
 
 | Direction | Color |
 |-----------|-------|
@@ -563,7 +581,7 @@ The customization UI uses distinct colors for each direction:
 - UI response time: < 16ms (60fps)
 - JSON storage load: < 100ms
 
-## Dynamic templates (development)
+## Dynamic templates
 
 The canonical [per-key guide](../wiki/customization/per-key-actions.md) and
 [paired spec](../wiki/specs/customization/per-key-actions-spec.md) describe the explicit
