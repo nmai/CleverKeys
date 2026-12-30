@@ -14,9 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Split keyboard for unfolded phones and tablets.** On a wide screen the keyboard shows in two
   halves, one for each thumb, with any layout; the symbol and number pages are split too. Keys keep
   their usual size and order, so they are where you expect them after unfolding, and swipe typing
-  works across the gap. **Settings → Appearance → Split keyboard** is on by default on foldable phones
-  and off on tablets. **Repeat middle letters when split** puts the letters in the middle (G and V
-  on QWERTY) on both halves. A custom layout can choose its own cut with `split_at` (#115).
+  works across the gap. **Settings → Appearance → Split keyboard** chooses where: never, on foldable
+  phones (the default), or on foldable phones and tablets. **Repeat middle keys when split** puts the keys in the middle (G and V on
+  QWERTY, the colon on symbol pages) on both halves. A custom layout can choose its own cut with `split_at` (#115).
 - **Gboard's number pad on the split keyboard.** On QWERTY (Gboard-style) the 0-9 key opens it in two
   halves, operators on the left and digits on the right.
 - **Gboard-style symbol pages.** On QWERTY (Gboard-style), ?123 opens Gboard's two symbol pages
